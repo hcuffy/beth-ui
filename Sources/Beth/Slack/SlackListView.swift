@@ -1,0 +1,80 @@
+import BethCore
+import SwiftUI
+
+struct SlackListView: View {
+    let coordinator: SlackCoordinator
+    @Bindable var appModel: AppModel
+
+    private var store: SlackStore { coordinator.store }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            headerRow
+            SlackStatusView(store: store, settings: coordinator.settings) {
+                ActivationPolicy.bringToFront()
+                appModel.selection = .settings
+            }
+            content
+        }
+        .navigationTitle("Slack")
+        .onAppear { store.viewerAppeared() }
+        .onDisappear { store.viewerDisappeared() }
+    }
+
+    private var headerRow: some View {
+        HStack(spacing: 8) {
+            Text(store.totalUnread == 0 ? "No unread messages" : "\(store.totalUnread) unread")
+                .font(.headline)
+            Spacer()
+            if store.isRefreshing {
+                ProgressView().controlSize(.small)
+            }
+            Button {
+                Task { await store.refresh() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .help("Refresh (⌘R)")
+            .accessibilityLabel("Refresh Slack")
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(store.isRefreshing)
+        }
+        .padding(8)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.conversations.isEmpty && store.unreadMentions.isEmpty {
+            emptyState
+        } else {
+            List(selection: $appModel.selectedSlackId) {
+                if !store.conversations.isEmpty {
+                    Section("Direct messages") {
+                        ForEach(store.conversations) { conversation in
+                            SlackConversationRowView(conversation: conversation).tag(conversation.id)
+                        }
+                    }
+                }
+                if !store.unreadMentions.isEmpty {
+                    Section("Mentions") {
+                        ForEach(store.unreadMentions) { mention in
+                            SlackMentionRowView(mention: mention).tag(mention.id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if store.isRefreshing && store.lastRefresh == nil {
+            ProgressView("Loading Slack")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ContentUnavailableView(
+                SidebarSection.slack.emptyTitle, systemImage: SidebarSection.slack.symbolName,
+                description: Text(SidebarSection.slack.emptyDescription))
+        }
+    }
+}

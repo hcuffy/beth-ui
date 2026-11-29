@@ -1,0 +1,110 @@
+import BethCore
+import SwiftUI
+
+struct VoiceSettingsView: View {
+    @Bindable var settings: AppSettings
+    @State private var permissions = VoicePermissions(microphone: .notDetermined, speechRecognition: .notDetermined)
+    @State private var hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess
+
+    var body: some View {
+        Form {
+            Section("Voice input") {
+                Toggle("Turn on voice input", isOn: $settings.voiceEnabled)
+                    .onChange(of: settings.voiceEnabled) { VoiceCoordinator.shared.apply() }
+                Picker("When you let go", selection: $settings.voiceReleaseAction) {
+                    ForEach(VoiceReleaseAction.allCases) { action in Text(action.title).tag(action) }
+                }
+                Text(
+                    "Hold the key, speak, and let go. Beth turns your speech into text on this Mac. With Run commands, a clear match from ⌘K runs; anything that changes something asks first, and anything unclear opens ⌘K with your words. If the cursor is in a Beth text field or the terminal when you start, the text is typed there instead; Beth never presses Return for you. Nothing is sent anywhere."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            Section("Push to talk") {
+                Picker("Hold this key", selection: $settings.pushToTalkKey) {
+                    ForEach(PushToTalkKey.allCases) { key in Text(key.title).tag(key) }
+                }
+                .onChange(of: settings.pushToTalkKey) { VoiceCoordinator.shared.apply() }
+                Picker("Language", selection: $settings.voiceLanguage) {
+                    ForEach(VoiceLanguage.allCases) { language in Text(language.title).tag(language) }
+                }
+                .onChange(of: settings.voiceLanguage) { VoiceCoordinator.shared.apply() }
+                globalKeyRow
+            }
+            Section("Permissions") {
+                ForEach(VoicePermissionKind.allCases, id: \.self) { kind in
+                    permissionRow(kind)
+                }
+                Text("Beth asks the first time you use voice, not when it starts.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task { await refresh() }
+        .onAppear { hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess }
+    }
+
+    private var globalKeyRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(
+                hasGlobalAccess ? "The key works in every app." : "The key works only while Beth is in front.",
+                systemImage: hasGlobalAccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+            )
+            .foregroundStyle(hasGlobalAccess ? .green : .orange)
+            if !hasGlobalAccess {
+                Text("To use it in every app, allow Beth under System Settings → Privacy & Security → Input Monitoring.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Allow in every app") {
+                    PushToTalkMonitor.requestGlobalAccess()
+                    hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess
+                }
+            }
+        }
+    }
+
+    private func permissionRow(_ kind: VoicePermissionKind) -> some View {
+        let status = permissions.status(of: kind)
+        return HStack {
+            Label(kind.title, systemImage: symbol(for: status))
+                .foregroundStyle(color(for: status))
+            Spacer()
+            Text(verbatim: text(for: status))
+                .foregroundStyle(.secondary)
+            if status == .denied, let url = URL(string: kind.settingsUrl) {
+                Button("Open System Settings") { NSWorkspace.shared.open(url) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func refresh() async {
+        permissions = await SystemVoicePermissions().current()
+    }
+
+    private func text(for status: VoicePermissionStatus) -> String {
+        switch status {
+        case .notDetermined: "Not asked yet"
+        case .granted: "Allowed"
+        case .denied: "Off"
+        case .restricted: "Restricted by this Mac"
+        }
+    }
+
+    private func symbol(for status: VoicePermissionStatus) -> String {
+        switch status {
+        case .notDetermined: "questionmark.circle"
+        case .granted: "checkmark.circle.fill"
+        case .denied, .restricted: "xmark.octagon.fill"
+        }
+    }
+
+    private func color(for status: VoicePermissionStatus) -> Color {
+        switch status {
+        case .notDetermined: .secondary
+        case .granted: .green
+        case .denied, .restricted: .red
+        }
+    }
+}

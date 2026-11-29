@@ -1,0 +1,43 @@
+import BethCore
+import Foundation
+
+extension BethApp {
+    static func makeCustomAccountsStore(secretStore: VaultSecretStore, oauth: McpOAuthServices) -> CustomAccountsStore {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let store = CustomAccountsStore(
+            storage: CustomAccountsStorage(),
+            secretStore: secretStore,
+            tester: CustomAccountTester(
+                secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version), tokenSources: oauth.tokenSources)
+        )
+        store.oauthSessions = oauth.provider
+        return store
+    }
+
+    static func makeTMetricStore(settings: AppSettings, accounts: CustomAccountsStore, secretStore: VaultSecretStore) -> TMetricStore {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        var configuration = McpClientConfiguration()
+        configuration.clientVersion = version
+        let tester = CustomAccountTester(secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version))
+        return TMetricStore(
+            settings: settings, accounts: accounts,
+            dependencies: TMetricStoreDependencies(
+                tester: tester, makeClient: { [configuration] launch in McpClient(launch: launch, configuration: configuration) }))
+    }
+
+    static func makeMcpServersStore(accounts: CustomAccountsStore, secretStore: VaultSecretStore, oauth: McpOAuthServices) -> McpServersStore {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        var configuration = McpClientConfiguration()
+        configuration.clientVersion = version
+        configuration.callTimeout = .seconds(60)
+        let tester = CustomAccountTester(secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version))
+        let store = McpServersStore(
+            accounts: accounts,
+            dependencies: McpServersDependencies(
+                makeClient: { [configuration] endpoint in McpClient(endpoint: endpoint, configuration: configuration) },
+                resolveEndpoint: { config in tester.mcpRequest(for: config, pending: [:]) },
+                tokenSources: oauth.tokenSources))
+        oauth.attachLogin(to: store)
+        return store
+    }
+}

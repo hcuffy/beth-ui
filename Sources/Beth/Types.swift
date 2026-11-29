@@ -1,0 +1,50 @@
+import BethCore
+import Foundation
+import Observation
+
+struct WaitingItem: Identifiable {
+    let id: String
+    let title: String
+    let status: AgentStatus
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    var selection: SidebarSection = .agents
+    var settingsTab: SettingsTab = .general
+    var selectedProjectId: String?
+    var selectedSessionId: String?
+    var selectedMeetingId: String?
+    var selectedTaskId: String?
+    var tasksScope: TaskScope = .all
+    var selectedSlackId: String?
+    var selectedInboxId: String?
+    var selectedMcpToolId: String?
+    var mcpSheet: McpSheetTarget?
+    var selectedPluginId: String?
+    var pluginRun: PluginRunnable?
+    var pluginAction: PluginCommandPlan?
+    var startTaskItem: WorkItem?
+    var isPaletteVisible = false
+    var paletteAfterDismiss: (@MainActor () -> Void)?
+    var paletteSeed: PaletteSeed?
+    var pendingVoiceCommand: String?
+}
+
+struct PaletteSeed: Equatable {
+    var query: String
+    var selectedId: String?
+}
+
+struct ApprovalActions {
+    let approve: () -> Void
+    let revoke: () -> Void
+}
+
+struct McpSheetTarget: Identifiable, Equatable {
+    let serverId: UUID
+    let toolName: String?
+
+    var id: String { "\(serverId.uuidString)/\(toolName ?? "")" }
+}

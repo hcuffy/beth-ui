@@ -1,0 +1,18 @@
+#!/bin/sh
+
+leakcheckAction=commit
+. "$(git rev-parse --show-toplevel)/.githooks/leakcheck.sh"
+leakcheckLoad
+
+stagedFiles=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
+leakcheckScan "a staged file name" "$stagedFiles"
+
+while IFS= read -r stagedFile <&3; do
+  [ -z "$stagedFile" ] && continue
+  addedLines=$(git diff --cached --text --no-color --unified=0 -- "$stagedFile" | LC_ALL=C awk '/^@@/ { inHunk = 1; next } inHunk && /^\+/ { print substr($0, 2) }')
+  leakcheckScan "$stagedFile" "$addedLines"
+done 3<<STAGED
+$stagedFiles
+STAGED
+
+leakcheckFinish

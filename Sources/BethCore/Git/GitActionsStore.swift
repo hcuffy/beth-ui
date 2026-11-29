@@ -1,0 +1,83 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class GitActionsStore {
+    public private(set) var runningPath: String?
+    public private(set) var runningTitle: String?
+    public private(set) var report: GitActionReport?
+    public private(set) var details: GitRepositoryDetails?
+    public var sheet: GitSheet?
+
+    @ObservationIgnored public let service: GitActionService
+    @ObservationIgnored public let queries: GitRepositoryQueries
+    @ObservationIgnored private let onChanged: @MainActor @Sendable (String) async -> Void
+
+    public init(service: GitActionService, queries: GitRepositoryQueries, onChanged: @escaping @MainActor @Sendable (String) async -> Void) {
+        self.service = service
+        self.queries = queries
+        self.onChanged = onChanged
+    }
+
+    public var isBusy: Bool { runningPath != nil }
+
+    public func run(_ action: GitAction, in repository: GitRepository) async {
+        guard !isBusy else { return }
+        runningPath = repository.path
+        runningTitle = action.title
+        report = nil
+        let outcome = await service.perform(action, in: repository)
+        report = GitActionReport(path: repository.path, title: action.title, outcome: outcome)
+        runningPath = nil
+        runningTitle = nil
+        await onChanged(repository.path)
+        await loadDetails(for: repository)
+    }
+
+    public func clearReport() {
+        report = nil
+    }
+
+    public func loadDetails(for repository: GitRepository) async {
+        guard repository.errorMessage == nil, repository.trust != .needsApproval else {
+            details = GitRepositoryDetails(path: repository.path, operation: nil, unmerged: [], stashes: [])
+            return
+        }
+        let operation = RepositoryOperationDetector.detect(repositoryPath: repository.path)
+        async let unmerged = queries.unmergedFiles(path: repository.path)
+        async let stashes = queries.stashes(path: repository.path)
+        let loaded = GitRepositoryDetails(path: repository.path, operation: operation, unmerged: await unmerged, stashes: await stashes)
+        guard !Task.isCancelled else { return }
+        details = loaded
+    }
+
+    public func presentPush(for repository: GitRepository) async {
+        guard !isBusy, !repository.isDetached else { return }
+        let hasUpstream = repository.aheadBehind != nil
+        let action: GitAction = hasUpstream ? .push : .pushToOrigin(branch: repository.currentBranch)
+        if let blocked = await service.blockedPushBranch(for: action, in: repository) {
+            report = GitActionReport(path: repository.path, title: action.title, outcome: .refused(GitPushPolicy.message(for: blocked)))
+            return
+        }
+        let commits = await queries.commitsToPush(path: repository.path, hasUpstream: hasUpstream)
+        let preview = PushPreview(
+            path: repository.path,
+            action: action,
+            aheadCount: repository.aheadBehind?.ahead ?? commits.count,
+            commits: commits,
+            destination: hasUpstream ? "its upstream" : "origin/\(repository.currentBranch)"
+        )
+        sheet = .push(preview)
+    }
+
+    public func presentReset(for repository: GitRepository, isHard: Bool) {
+        guard !isBusy else { return }
+        sheet = .reset(GitResetRequest(path: repository.path, isHard: isHard))
+    }
+
+    public func presentStash(for repository: GitRepository) {
+        guard !isBusy else { return }
+        sheet = .stash(path: repository.path)
+    }
+}

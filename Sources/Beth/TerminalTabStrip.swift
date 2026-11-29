@@ -1,0 +1,77 @@
+import BethCore
+import SwiftUI
+
+struct TerminalTabStrip: View {
+    let opener: TerminalOpener
+
+    private var store: TerminalSessionStore { opener.terminalStore }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(store.tabs) { tab in
+                TerminalTabButton(tab: tab, isSelected: tab.id == store.selectedTabId, store: store)
+            }
+            Button {
+                opener.openNewTab()
+            } label: {
+                Image(systemName: "plus")
+            }
+            .buttonStyle(.borderless)
+            .help("New terminal tab")
+            .accessibilityLabel("New terminal tab")
+            Spacer()
+            Button {
+                store.isDrawerVisible = false
+            } label: {
+                Image(systemName: "chevron.down")
+            }
+            .buttonStyle(.borderless)
+            .help("Hide terminal")
+            .accessibilityLabel("Hide terminal")
+        }
+        .foregroundStyle(.white.opacity(0.75))
+        .padding(.horizontal, 8)
+        .frame(height: 30)
+        .background(TerminalTheme.stripColor)
+    }
+}
+
+struct TerminalTabButton: View {
+    let tab: TerminalTab
+    let isSelected: Bool
+    let store: TerminalSessionStore
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+                .accessibilityLabel(tab.status?.accessibilityLabel ?? (tab.isProcessAlive ? "Shell running" : "Process ended"))
+            Text(tab.title)
+                .font(.callout)
+                .lineLimit(1)
+            Button {
+                store.closeTab(id: tab.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Close tab")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(isSelected ? Color.white.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+        .onTapGesture {
+            store.selectedTabId = tab.id
+        }
+    }
+
+    private var dotColor: Color {
+        if let status = tab.status {
+            return status.color
+        }
+        return tab.isProcessAlive ? Color.green.opacity(0.8) : Color.gray.opacity(0.5)
+    }
+}

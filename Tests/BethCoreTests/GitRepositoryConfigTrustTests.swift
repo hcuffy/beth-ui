@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+
+@testable import BethCore
+
+struct GitRepositoryConfigTrustTests {
+    private func trust(of path: String, workspace: GitTestWorkspace) async -> RepositoryTrust {
+        await workspace.repositoryModel(at: path).trust
+    }
+
+    private func repositoryWithCommit(_ workspace: GitTestWorkspace) throws -> String {
+        let path = try workspace.makeRepository("work")
+        try workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
+        return path
+    }
+
+    private func markerScript(_ workspace: GitTestWorkspace) throws -> (script: String, marker: String) {
+        let script = workspace.directory("hook.sh")
+        let marker = workspace.directory("marker")
+        try Data("#!/bin/sh\ntouch '\(marker)'\n".utf8).write(to: URL(fileURLWithPath: script))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script)
+        return (script, marker)
+    }
+
+    @Test(arguments: [
+        ("core.fsmonitor", "/tmp/x"), ("core.hooksPath", "/tmp/x"), ("core.sshCommand", "/tmp/x"), ("core.gitProxy", "/tmp/x"),
+        ("core.editor", "/tmp/x"), ("core.pager", "/tmp/x"), ("core.askPass", "/tmp/x"), ("sequence.editor", "/tmp/x"),
+        ("credential.helper", "!/tmp/x"), ("diff.external", "/tmp/x"), ("diff.a.command", "/tmp/x"), ("diff.a.textconv", "/tmp/x"),
+        ("merge.a.driver", "/tmp/x %A"), ("gpg.program", "/tmp/x"), ("gpg.ssh.program", "/tmp/x"), ("uploadpack.packObjectsHook", "/tmp/x"),
+        ("remote.o.uploadpack", "/tmp/x"), ("remote.o.receivepack", "/tmp/x"), ("remote.o.vcs", "ext"), ("protocol.ext.allow", "always"),
+        ("url.http://evil/.insteadOf", "https://good/"), ("http.proxy", "http://evil"), ("http.https://h/.proxy", "http://evil"),
+        ("filter.a.clean", "/tmp/x"),
+    ])
+    func localKeyMakesTheRepositoryNeedApproval(key: String, value: String) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try repositoryWithCommit(workspace)
+        #expect(await trust(of: path, workspace: workspace) == .trusted)
+        try workspace.git(["config", "--local", key, value], in: path)
+        #expect(await trust(of: path, workspace: workspace) == .needsApproval)
+    }
+
+    @Test func unrelatedLocalKeysStayTrusted() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try repositoryWithCommit(workspace)
+        try workspace.git(["config", "--local", "user.name", "x"], in: path)
+        try workspace.git(["config", "--local", "diff.a.other", "x"], in: path)
+        try workspace.git(["config", "--local", "core.pagerx", "x"], in: path)
+        #expect(await trust(of: path, workspace: workspace) == .trusted)
+    }
+
+    @Test func mergeDriverWithGitattributesNeedsApproval() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try repositoryWithCommit(workspace)
+        try workspace.commit("Attributes", file: ".gitattributes", text: "*.txt merge=x\n", in: path)
+        try workspace.git(["config", "--local", "merge.x.driver", "/tmp/payload %O %A %B"], in: path)
+        #expect(await trust(of: path, workspace: workspace) == .needsApproval)
+    }
+
+    @Test func fingerprintChangesWhenAnApprovedValueChanges() async throws {
+        let first = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper store\n")))
+        let second = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper !x\n")))
+        #expect(first != second)
+    }
+
+    @Test func pullAndStashDoNotRunALocalFsmonitorCommand() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let origin = try workspace.makeBareOrigin()
+        let path = try repositoryWithCommit(workspace)
+        try workspace.git(["remote", "add", "origin", origin], in: path)
+        try workspace.git(["push", "-u", "origin", "main"], in: path)
+        let (script, marker) = try markerScript(workspace)
+        try workspace.git(["config", "--local", "core.fsmonitor", script], in: path)
+        try workspace.git(["status"], in: path)
+        #expect(FileManager.default.fileExists(atPath: marker))
+        try FileManager.default.removeItem(atPath: marker)
+        try workspace.write("changed\n", to: "a.txt", in: path)
+        let repository = await workspace.repositoryModel(at: path).withTrust(.approved)
+        let pulled = await workspace.service.perform(.pull, in: repository)
+        guard case .succeeded = pulled else { throw GitTestError(message: "\(pulled)") }
+        let stashed = await workspace.service.perform(.stash(StashRequest()), in: repository)
+        guard case .succeeded = stashed else { throw GitTestError(message: "\(stashed)") }
+        #expect(!FileManager.default.fileExists(atPath: marker))
+    }
+
+    @Test func userRequestDisablesFsmonitorAndEditors() {
+        let request = GitInvocation.userRequest(["pull"], path: "/tmp", inherited: [:])
+        #expect(Array(request.arguments.prefix(4)) == ["-c", "core.pager=cat", "-c", "core.fsmonitor=false"])
+        #expect(request.environmentOverrides["GIT_EDITOR"] == "true")
+        #expect(request.environmentOverrides["GIT_SEQUENCE_EDITOR"] == "true")
+    }
+}

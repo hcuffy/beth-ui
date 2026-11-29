@@ -1,0 +1,122 @@
+import Foundation
+import Observation
+
+public struct McpWidgetsDependencies: Sendable {
+    public var storage: McpWidgetsStorage
+    public var now: @Sendable () -> Date
+    public var notifyChange: @MainActor @Sendable (McpWidget) -> Void
+    public var tickInterval: Duration
+
+    public init(
+        storage: McpWidgetsStorage = McpWidgetsStorage(), now: @escaping @Sendable () -> Date = { Date() },
+        notifyChange: @escaping @MainActor @Sendable (McpWidget) -> Void = { _ in }, tickInterval: Duration = .seconds(30)
+    ) {
+        self.storage = storage
+        self.now = now
+        self.notifyChange = notifyChange
+        self.tickInterval = tickInterval
+    }
+}
+
+@MainActor
+@Observable
+public final class McpWidgetsStore {
+    public static let previewCharacterLimit = 2_000
+
+    public internal(set) var widgets: [McpWidget] = []
+    public internal(set) var states: [UUID: McpWidgetState] = [:]
+    public internal(set) var storageProblem: String?
+
+    @ObservationIgnored let servers: McpServersStore
+    @ObservationIgnored let dependencies: McpWidgetsDependencies
+    @ObservationIgnored var lastAttempts: [UUID: Date] = [:]
+    @ObservationIgnored var lastHashes: [UUID: String] = [:]
+    @ObservationIgnored var fullTexts: [UUID: String] = [:]
+    @ObservationIgnored var visibleCounts: [McpWidgetPlacement: Int] = [:]
+    @ObservationIgnored var schedulerTask: Task<Void, Never>?
+    @ObservationIgnored var isRefreshingDue = false
+
+    public init(servers: McpServersStore, dependencies: McpWidgetsDependencies) {
+        self.servers = servers
+        self.dependencies = dependencies
+        do {
+            widgets = try dependencies.storage.load()
+        } catch {
+            storageProblem = error.message
+        }
+    }
+
+    public var isPinningDisabled: Bool { storageProblem != nil }
+
+    public func widgets(placedIn placement: McpWidgetPlacement) -> [McpWidget] {
+        widgets.filter { $0.placements.contains(placement) }
+    }
+
+    public func widget(id: UUID) -> McpWidget? {
+        widgets.first { $0.id == id }
+    }
+
+    public func isPinned(serverId: UUID, toolName: String) -> Bool {
+        widgets.contains { $0.serverId == serverId && $0.toolName == toolName }
+    }
+
+    public func state(for id: UUID) -> McpWidgetState {
+        guard let widget = widget(id: id) else { return .idle }
+        guard servers.enabledServers.contains(where: { $0.id == widget.serverId }) else { return .serverMissing }
+        return states[id] ?? .idle
+    }
+
+    public func fullText(for id: UUID) -> String? {
+        fullTexts[id]
+    }
+
+    public func pin(_ widget: McpWidget, tool: McpToolDescriptor) throws(McpWidgetError) {
+        try ensureStorageAvailable()
+        guard !widget.placements.isEmpty else { throw .noPlacement }
+        switch McpWidgetEligibility.evaluate(tool: tool, arguments: widget.arguments) {
+        case .allowed: break
+        case .notReadOnly: throw .notReadOnly
+        case .secretLike(let field): throw .secretLike(field)
+        }
+        try persist(widgets + [widget])
+    }
+
+    public func update(_ widget: McpWidget) throws(McpWidgetError) {
+        try ensureStorageAvailable()
+        guard !widget.placements.isEmpty else { throw .noPlacement }
+        guard let index = widgets.firstIndex(where: { $0.id == widget.id }) else { throw .unknownWidget }
+        var changed = widgets
+        let previous = changed[index]
+        changed[index] = widget
+        try persist(changed)
+        if previous.arguments != widget.arguments || previous.toolName != widget.toolName || previous.serverId != widget.serverId {
+            forgetResult(of: widget.id)
+        }
+    }
+
+    public func unpin(id: UUID) throws(McpWidgetError) {
+        try ensureStorageAvailable()
+        try persist(widgets.filter { $0.id != id })
+        forgetResult(of: id)
+    }
+
+    private func forgetResult(of id: UUID) {
+        states[id] = nil
+        lastAttempts[id] = nil
+        lastHashes[id] = nil
+        fullTexts[id] = nil
+    }
+
+    private func ensureStorageAvailable() throws(McpWidgetError) {
+        if let storageProblem { throw .storageUnavailable(storageProblem) }
+    }
+
+    private func persist(_ changed: [McpWidget]) throws(McpWidgetError) {
+        do {
+            try dependencies.storage.save(changed)
+        } catch {
+            throw .saveFailed(error.message)
+        }
+        widgets = changed
+    }
+}

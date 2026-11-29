@@ -1,0 +1,181 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class McpServersStore {
+    public private(set) var states: [UUID: McpServerState] = [:]
+    public private(set) var runningServerIds: Set<UUID> = []
+    public private(set) var lastResults: [String: McpRunOutcome] = [:]
+
+    @ObservationIgnored private let accounts: CustomAccountsStore
+    @ObservationIgnored private let dependencies: McpServersDependencies
+    @ObservationIgnored private var clients: [UUID: any McpToolClient] = [:]
+    @ObservationIgnored private var configs: [UUID: CustomMcpConfig] = [:]
+
+    public init(accounts: CustomAccountsStore, dependencies: McpServersDependencies) {
+        self.accounts = accounts
+        self.dependencies = dependencies
+    }
+
+    public static func resultKey(serverId: UUID, toolName: String) -> String {
+        "\(serverId.uuidString)/\(toolName)"
+    }
+
+    public var enabledServers: [CustomAccount] {
+        accounts.mcpServers.filter { account in
+            if case .mcp(let config) = account.kind { config.isEnabled } else { false }
+        }
+    }
+
+    public var failedCount: Int {
+        enabledServers.filter {
+            switch states[$0.id] {
+            case .failed, .needsLogin: true
+            default: false
+            }
+        }.count
+    }
+
+    @ObservationIgnored public var loginCoordinator: McpLoginCoordinator?
+
+    public func state(for id: UUID) -> McpServerState {
+        states[id] ?? .idle
+    }
+
+    public func sync() async {
+        let enabled = enabledServers
+        let enabledIds = Set(enabled.map(\.id))
+        for id in Set(states.keys).union(clients.keys).subtracting(enabledIds) { await discard(id) }
+        for account in enabled {
+            guard let config = Self.config(of: account) else { continue }
+            if states[account.id] == nil {
+                states[account.id] = .idle
+            } else if let known = configs[account.id], known != config {
+                await discard(account.id)
+                states[account.id] = .idle
+            }
+        }
+    }
+
+    public func connectAll() async {
+        await sync()
+        let pending = enabledServers.map(\.id).filter { id in
+            switch state(for: id) {
+            case .idle, .needsConfirmation: true
+            default: false
+            }
+        }
+        let tasks = pending.map { id in Task { await self.connect(id: id) } }
+        for task in tasks { await task.value }
+    }
+
+    public func connect(id: UUID) async {
+        guard let account = enabledServers.first(where: { $0.id == id }), let config = Self.config(of: account) else { return }
+        if state(for: id) == .connecting { return }
+        if let line = accounts.commandLineNeedingConfirmation(for: account) {
+            await discard(id)
+            states[id] = .needsConfirmation(commandLine: line)
+            return
+        }
+        guard let resolved = dependencies.resolveEndpoint(config) else {
+            await discard(id)
+            states[id] = .missingSecret
+            return
+        }
+        let endpoint = dependencies.tokenSources?.attaching(to: resolved, accountId: id) ?? resolved
+        states[id] = .connecting
+        let client = await client(for: id, config: config, endpoint: endpoint)
+        do {
+            let summary = try await client.connect()
+            let tools = try await client.listTools()
+            guard isCurrent(id, config: config) else { return }
+            states[id] = .connected(summary, tools)
+        } catch {
+            guard isCurrent(id, config: config) else { return }
+            if case McpTestError.needsLogin(let challenge) = error {
+                states[id] = .needsLogin(challenge)
+                return
+            }
+            states[id] = .failed(message: Self.message(for: error), standardErrorTail: await client.lastStandardErrorTail())
+        }
+    }
+
+    public func reconnect(id: UUID) async {
+        if let client = clients.removeValue(forKey: id) { await client.shutdown() }
+        configs[id] = nil
+        await connect(id: id)
+    }
+
+    public func confirmAndConnect(id: UUID) async {
+        guard let account = enabledServers.first(where: { $0.id == id }) else { return }
+        if let line = accounts.commandLineNeedingConfirmation(for: account) { accounts.confirmCommandLine(line) }
+        await connect(id: id)
+    }
+
+    public func run(_ request: McpRunRequest, recordsResult: Bool = true) async -> McpRunOutcome {
+        let id = request.serverId
+        guard !runningServerIds.contains(id) else { return .busy }
+        guard let client = clients[id], case .connected = state(for: id) else { return .failed("The server is not connected.") }
+        runningServerIds.insert(id)
+        defer { runningServerIds.remove(id) }
+        let outcome: McpRunOutcome
+        do {
+            let call = McpToolCall(name: request.toolName, arguments: request.arguments, isSafeToRetry: isReadOnly(request))
+            outcome = .finished(try await client.call(call))
+        } catch {
+            if case McpTestError.needsLogin(let challenge) = error { states[id] = .needsLogin(challenge) }
+            outcome = .failed(Self.message(for: error))
+        }
+        if recordsResult { lastResults[Self.resultKey(serverId: id, toolName: request.toolName)] = outcome }
+        return outcome
+    }
+
+    private func isReadOnly(_ request: McpRunRequest) -> Bool {
+        guard case .connected(_, let tools) = state(for: request.serverId),
+            let tool = tools.first(where: { $0.name == request.toolName })
+        else { return false }
+        return McpToolRisk.classify(tool) == .readOnly
+    }
+
+    func markFailed(id: UUID, message: String) {
+        guard enabledServers.contains(where: { $0.id == id }) else { return }
+        states[id] = .failed(message: ControlCharacterSanitizer.singleLine(message), standardErrorTail: nil)
+    }
+
+    public func shutdownAll() async {
+        for id in Array(clients.keys) { await discard(id, keepingResults: true) }
+        for id in Array(states.keys) { states[id] = .idle }
+    }
+
+    private func client(for id: UUID, config: CustomMcpConfig, endpoint: McpEndpoint) async -> any McpToolClient {
+        if let existing = clients[id], configs[id] == config { return existing }
+        if let stale = clients.removeValue(forKey: id) { await stale.shutdown() }
+        let created = dependencies.makeClient(endpoint)
+        clients[id] = created
+        configs[id] = config
+        return created
+    }
+
+    private func discard(_ id: UUID, keepingResults: Bool = false) async {
+        states[id] = nil
+        configs[id] = nil
+        if !keepingResults { lastResults = lastResults.filter { !$0.key.hasPrefix(id.uuidString) } }
+        if let client = clients.removeValue(forKey: id) { await client.shutdown() }
+    }
+
+    private func isCurrent(_ id: UUID, config: CustomMcpConfig) -> Bool {
+        guard let account = enabledServers.first(where: { $0.id == id }) else { return false }
+        return Self.config(of: account) == config && configs[id] == config
+    }
+
+    private static func config(of account: CustomAccount) -> CustomMcpConfig? {
+        if case .mcp(let config) = account.kind { config } else { nil }
+    }
+
+    private static func message(for error: any Error) -> String {
+        if let known = error as? McpTestError { return known.message }
+        if error is CancellationError { return McpTestError.closed.message }
+        return error.localizedDescription
+    }
+}

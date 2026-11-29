@@ -1,0 +1,9 @@
+#!/bin/sh
+
+leakcheckAction=commit
+. "$(git rev-parse --show-toplevel)/.githooks/leakcheck.sh"
+leakcheckLoad
+
+message=$(grep -v '^#' "$1")
+leakcheckScan "the commit message" "$message"
+leakcheckFinish

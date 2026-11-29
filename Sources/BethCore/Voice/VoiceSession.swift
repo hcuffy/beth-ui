@@ -1,0 +1,164 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class VoiceSession {
+    public private(set) var phase: VoicePhase = .idle
+    public private(set) var transcript = ""
+    public private(set) var level: Double = 0
+    public var language: VoiceLanguage
+
+    @ObservationIgnored private let permissions: any VoicePermissionProviding
+    @ObservationIgnored private let capture: any SpeechCapturing
+    @ObservationIgnored private var finalSegments: [String] = []
+    @ObservationIgnored private var volatileSegment = ""
+    @ObservationIgnored private var endRequested = false
+    @ObservationIgnored private var consumeTask: Task<Void, Never>?
+    @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var endTask: Task<Void, Never>?
+    @ObservationIgnored private var isStarting = false
+
+    public init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, language: VoiceLanguage) {
+        self.permissions = permissions
+        self.capture = capture
+        self.language = language
+    }
+
+    public func press() {
+        guard !phase.isBusy, !isStarting else { return }
+        isStarting = true
+        endRequested = false
+        resetTranscript()
+        startTask = Task { [weak self] in
+            await self?.begin()
+            self?.isStarting = false
+        }
+    }
+
+    public func release() {
+        endRequested = true
+        endTask = Task { [weak self] in await self?.end() }
+    }
+
+    public func waitUntilSettled() async {
+        await startTask?.value
+        await endTask?.value
+    }
+
+    private func begin() async {
+        var wasPrompted = false
+        var current = await permissions.current()
+        if current.access == .needsPrompt {
+            wasPrompted = true
+            phase = .requestingPermission
+            current = await permissions.request()
+        }
+        switch current.access {
+        case .blocked(let block):
+            phase = .blocked(block)
+            return
+        case .needsPrompt:
+            phase = .notice("Voice needs microphone and speech recognition access before it can listen.")
+            return
+        case .ready:
+            break
+        }
+        if endRequested {
+            phase = wasPrompted ? .notice("Voice is ready. Hold the key and speak.") : .idle
+            return
+        }
+        await startCapture()
+    }
+
+    private func end() async {
+        endRequested = true
+        guard phase == .listening else { return }
+        phase = .finishing
+        await capture.stop()
+        await consumeTask?.value
+        consumeTask = nil
+        finish()
+    }
+
+    public func cancel() async {
+        endRequested = true
+        consumeTask?.cancel()
+        consumeTask = nil
+        await capture.stop()
+        resetTranscript()
+        phase = .idle
+    }
+
+    public func announce(_ text: String) {
+        guard !phase.isBusy, !isStarting else { return }
+        phase = .notice(text)
+    }
+
+    public func dismiss() {
+        guard !phase.isBusy else { return }
+        resetTranscript()
+        phase = .idle
+    }
+
+    public func installModel() async {
+        guard case .needsModel(let missing) = phase else { return }
+        phase = .installingModel(missing)
+        do {
+            try await capture.installModel(for: missing)
+            phase = .notice("The \(missing.title) speech model is installed. Hold the key and speak.")
+        } catch {
+            phase = .failed(error.message)
+        }
+    }
+
+    private func startCapture() async {
+        phase = .preparing
+        do {
+            let events = try await capture.start(language: language)
+            phase = .listening
+            consumeTask = Task { [weak self] in
+                for await event in events {
+                    guard !Task.isCancelled else { break }
+                    self?.handle(event)
+                }
+            }
+            if endRequested { await end() }
+        } catch {
+            if case .modelNotInstalled(let missing) = error {
+                phase = .needsModel(missing)
+            } else {
+                phase = .failed(error.message)
+            }
+        }
+    }
+
+    private func handle(_ event: VoiceCaptureEvent) {
+        switch event {
+        case .level(let value):
+            level = value
+        case .transcript(let text, let isFinal):
+            if isFinal {
+                if !text.isEmpty { finalSegments.append(text) }
+                volatileSegment = ""
+            } else {
+                volatileSegment = text
+            }
+            transcript = (finalSegments + [volatileSegment]).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+    }
+
+    private func finish() {
+        level = 0
+        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        phase = text.isEmpty ? .notice("I did not hear anything.") : .review(text)
+    }
+
+    private func resetTranscript() {
+        finalSegments = []
+        volatileSegment = ""
+        transcript = ""
+        level = 0
+    }
+}

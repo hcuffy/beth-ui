@@ -1,0 +1,244 @@
+import AppKit
+import BethCore
+import SwiftUI
+
+@main
+struct BethApp: App {
+    @NSApplicationDelegateAdaptor(BethApplicationDelegate.self) private var applicationDelegate
+    @State private var appModel: AppModel
+    @State private var settings: AppSettings
+    @State private var projectsStore: ProjectsStore
+    @State private var terminalStore: TerminalSessionStore
+    @State private var terminalRegistry: TerminalViewRegistry
+    @State private var coordinator: AgentCoordinator
+    @State private var gitActions: GitActionsStore
+    @State private var customAccountsStore: CustomAccountsStore
+    @State private var calendarCoordinator: CalendarCoordinator
+    @State private var tmetricStore: TMetricStore
+    @State private var tasksCoordinator: TasksCoordinator
+    @State private var slackCoordinator: SlackCoordinator
+    @State private var discoveryStore: McpDiscoveryStore
+    @State private var mcpStore: McpServersStore
+    @State private var mcpWidgets: McpWidgetsStore
+    @State private var pluginsStore = PluginsStore()
+    @State private var connectionStatus: ConnectionStatus
+    @State private var inboxStore = InboxStore(storage: InboxTriageStorage())
+    @State private var localTasksStore = LocalTasksStore(storage: LocalTaskStorage())
+    @State private var helperHost = HelperServerHost()
+    @State private var connectorHost: ConnectorHost
+    @State private var hotkeyHost = GlobalHotkeyHost(settings: GlobalHotkeySettings())
+    @State private var insightStore: InsightStore
+    @State private var insightSchedule: InsightScheduleCoordinator
+    @Environment(\.openWindow) private var openWindow
+    private let secretStore: VaultSecretStore
+
+    init() {
+        let keychain = VaultSecretStore(backing: KeychainSecretStore())
+        secretStore = keychain
+        LegacyKeychainCleanup.removeNotionToken(secretStore: keychain)
+        let oauth = McpOAuthServices(secretStore: keychain)
+        let accountsStore = Self.makeCustomAccountsStore(secretStore: keychain, oauth: oauth)
+        _customAccountsStore = State(initialValue: accountsStore)
+        let servers = Self.makeMcpServersStore(accounts: accountsStore, secretStore: keychain, oauth: oauth)
+        _mcpStore = State(initialValue: servers)
+        let loadedSettings = AppSettings()
+        VoiceCoordinator.shared.configure(settings: loadedSettings)
+        NotificationService.shared.quietHours = { [loadedSettings] in loadedSettings.quietHours }
+        _mcpWidgets = State(initialValue: McpWidgetsFactory.make(servers: servers, settings: loadedSettings))
+        let calendar = CalendarCoordinator(store: CalendarCoordinator.makeStore(settings: loadedSettings))
+        _calendarCoordinator = State(initialValue: calendar)
+        let probes = Self.makeConnectionProbes(accounts: accountsStore, calendarStore: calendar.store)
+        _connectionStatus = State(
+            initialValue: ConnectionStatus(sources: ConnectionSources(secretStore: keychain, settings: loadedSettings, probes: probes)))
+        _tmetricStore = State(initialValue: Self.makeTMetricStore(settings: loadedSettings, accounts: accountsStore, secretStore: keychain))
+        let loadedTerminalStore = TerminalSessionStore()
+        _settings = State(initialValue: loadedSettings)
+        let loadedInsightStore = InsightStore(settings: loadedSettings.insights, storage: InsightStorage(), scanner: InsightScanner())
+        _insightStore = State(initialValue: loadedInsightStore)
+        _insightSchedule = State(initialValue: InsightScheduleCoordinator(store: loadedInsightStore))
+        _connectorHost = State(initialValue: ConnectorHost(settings: loadedSettings.connector, secretStore: keychain))
+        _terminalStore = State(initialValue: loadedTerminalStore)
+        _terminalRegistry = State(initialValue: TerminalViewRegistry(store: loadedTerminalStore))
+        let loadedProjectsStore = ProjectsStore(
+            scanner: ProjectScanner(runner: ProcessCommandRunner(), approvals: UserDefaultsRepositoryApprovals()),
+            folderPath: loadedSettings.projectsFolderPath
+        )
+        loadedProjectsStore.onFolderApplied = { [weak loadedSettings] path in
+            loadedSettings?.projectsFolderPath = path
+        }
+        _projectsStore = State(initialValue: loadedProjectsStore)
+        _discoveryStore = State(
+            initialValue: McpDiscoveryStore(
+                accounts: accountsStore,
+                dependencies: McpDiscoveryDependencies(projectFolders: { loadedProjectsStore.repositories.map(\.path) })))
+        _gitActions = State(initialValue: Self.makeGitActions(projectsStore: loadedProjectsStore, settings: loadedSettings))
+        let model = AppModel()
+        _appModel = State(initialValue: model)
+        VoiceCoordinator.shared.attach(appModel: model)
+        _tasksCoordinator = State(
+            initialValue: TasksCoordinator(
+                factory: TaskClientFactory(secrets: keychain, settings: loadedSettings), appModel: model, settings: loadedSettings))
+        _slackCoordinator = State(
+            initialValue: SlackCoordinator(factory: SlackClientFactory(secrets: keychain), appModel: model, settings: loadedSettings))
+        _coordinator = State(
+            initialValue: Self.makeCoordinator(appModel: model, settings: loadedSettings, terminalStore: loadedTerminalStore))
+    }
+
+    private static func makeGitActions(projectsStore: ProjectsStore, settings: AppSettings) -> GitActionsStore {
+        GitActionsStore(
+            service: GitActionService(pushPolicy: { await MainActor.run { GitPushPolicy(protectedBranches: settings.protectedBranches) } }),
+            queries: GitRepositoryQueries(runner: ProcessCommandRunner(timeout: 30)),
+            onChanged: { path in await projectsStore.refreshRepository(at: path) }
+        )
+    }
+
+    private static func makeConnectionProbes(accounts: CustomAccountsStore, calendarStore: CalendarStore) -> ConnectionProbes {
+        ConnectionProbes(
+            mcpServerIds: {
+                accounts.mcpServers.filter { account in
+                    if case .mcp(let config) = account.kind { config.isEnabled } else { false }
+                }
+                .map(\.id)
+            },
+            calendarAccessGranted: { calendarStore.accessState == .granted })
+    }
+
+    private var settingsServices: SettingsServices {
+        SettingsServices(
+            settings: settings, projectsStore: projectsStore, secretStore: settingsSecretStore,
+            customAccountsStore: customAccountsStore, tmetricStore: tmetricStore, discoveryStore: discoveryStore,
+            coordinator: coordinator, calendarCoordinator: calendarCoordinator, connectorHost: connectorHost, hotkeyHost: hotkeyHost,
+            insightStore: insightStore)
+    }
+
+    private var settingsSecretStore: NotifyingSecretStore {
+        NotifyingSecretStore(base: secretStore) { [connectionStatus] in
+            Task { @MainActor in connectionStatus.refreshTokens() }
+        }
+    }
+
+    private static func makeCoordinator(appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) -> AgentCoordinator {
+        let paths = BethSupportPaths()
+        let discovery = SessionDiscovery()
+        let herdr = HerdrClient.locate().map { HerdrClient(executable: $0, runner: ProcessCommandRunner(timeout: 2)) }
+        let sources = SessionSources(
+            indexer: SessionIndexer(discovery: discovery),
+            hookReader: HookEventReader(paths: paths),
+            paths: paths,
+            processDetector: OpenSessionDetector(runner: ProcessCommandRunner(), defaultConfigPath: discovery.defaultConfigPath),
+            herdr: herdr
+        )
+        return AgentCoordinator(
+            sessionsStore: SessionsStore(sources: sources),
+            hooksManager: HooksManager(installer: HooksInstaller(command: paths.hookCommand), paths: paths),
+            appModel: appModel,
+            settings: settings,
+            terminalStore: terminalStore
+        )
+    }
+
+    private var inboxContext: InboxContext {
+        InboxContext(
+            appModel: appModel, store: inboxStore, agents: coordinator, tasks: tasksCoordinator, slack: slackCoordinator, tmetric: tmetricStore,
+            widgets: mcpWidgets, localTasks: localTasksStore)
+    }
+
+    private var helperDependencies: HelperAppDependencies {
+        HelperAppDependencies(
+            coordinator: coordinator, tasksCoordinator: tasksCoordinator, slackCoordinator: slackCoordinator, tmetricStore: tmetricStore,
+            projectsStore: projectsStore, opener: opener, settings: settings, connectionStatus: connectionStatus)
+    }
+
+    private var connectorData: ConnectorDataSource {
+        ConnectorDataSource(
+            ConnectorDependencies(
+                sessions: coordinator.sessionsStore, calendar: calendarCoordinator.store, inbox: inboxContext, tmetric: tmetricStore,
+                connectionStatus: connectionStatus, localTasks: localTasksStore, gate: connectorHost.gate))
+    }
+
+    private var opener: TerminalOpener {
+        TerminalOpener(appModel: appModel, projectsStore: projectsStore, terminalStore: terminalStore)
+    }
+
+    private var conflictDependencies: ConflictWindowDependencies {
+        ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
+    }
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuBarPanel(
+                coordinator: coordinator, opener: opener, calendarCoordinator: calendarCoordinator, tmetricStore: tmetricStore,
+                tasksCoordinator: tasksCoordinator, slackCoordinator: slackCoordinator,
+                inboxContext: inboxContext, connectionStatus: connectionStatus)
+        } label: {
+            MenuBarLabel(severity: coordinator.sessionsStore.severity, inboxContext: inboxContext)
+                .task {
+                    applicationDelegate.shutdownServers = { [mcpStore, mcpWidgets, helperHost, connectorHost] in
+                        mcpWidgets.stop()
+                        helperHost.stop()
+                        await connectorHost.shutdown()
+                        await mcpStore.shutdownAll()
+                    }
+                    coordinator.openMainWindow = { openWindow(id: "main") }
+                    hotkeyHost.start { openWindow(id: "main") }
+                    tasksCoordinator.openMainWindow = { openWindow(id: "main") }
+                    slackCoordinator.openMainWindow = { openWindow(id: "main") }
+                    mcpWidgets.start()
+                    insightStore.load()
+                    insightSchedule.start()
+                    NotificationService.shared.delegate.setMcpWidgetResponseHandler { [appModel] _ in
+                        appModel.selection = .inbox
+                        openWindow(id: "main")
+                        ActivationPolicy.bringToFront()
+                    }
+                    helperHost.start(responder: AppHelperResponder(dependencies: helperDependencies))
+                    connectorHost.start(data: connectorData)
+                    coordinator.start()
+                    tasksCoordinator.start()
+                    slackCoordinator.start()
+                    calendarCoordinator.start()
+                    await pluginsStore.refresh()
+                    pluginsStore.startWatching()
+                    await projectsStore.refresh()
+                    projectsStore.startWatching()
+                    await discoveryStore.runFirstLaunchScanIfNeeded()
+                }
+        }
+        .menuBarExtraStyle(.window)
+
+        Window("Beth", id: "main") {
+            MainWindowView(
+                appModel: appModel,
+                projectsStore: projectsStore,
+                settings: settings,
+                opener: opener,
+                registry: terminalRegistry,
+                coordinator: coordinator,
+                calendarCoordinator: calendarCoordinator,
+                tmetricStore: tmetricStore,
+                tasksCoordinator: tasksCoordinator,
+                slackCoordinator: slackCoordinator,
+                discoveryStore: discoveryStore,
+                mcpStore: mcpStore,
+                mcpWidgets: mcpWidgets,
+                pluginsStore: pluginsStore,
+                inboxContext: inboxContext,
+                connectionStatus: connectionStatus,
+                settingsServices: settingsServices
+            )
+            .environment(gitActions)
+        }
+        .defaultSize(width: 1000, height: 680)
+        .commands {
+            NavigationCommands(appModel: appModel, connectionStatus: connectionStatus)
+            TerminalCommands(opener: opener, registry: terminalRegistry)
+        }
+
+        WindowGroup("Resolve Conflicts", id: "conflicts", for: ConflictWindowRequest.self) { $request in
+            if let request {
+                ConflictResolverWindow(request: request, dependencies: conflictDependencies)
+            }
+        }
+        .defaultSize(width: 1280, height: 800)
+    }
+}

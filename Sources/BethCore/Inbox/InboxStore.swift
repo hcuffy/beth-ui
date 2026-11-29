@@ -1,0 +1,106 @@
+import Foundation
+import Observation
+
+public enum InboxSnooze {
+    public static func oneHour(from date: Date) -> Date {
+        date.addingTimeInterval(3600)
+    }
+
+    public static func tomorrowMorning(from date: Date, calendar: Calendar) -> Date {
+        let startOfToday = calendar.startOfDay(for: date)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(86400)
+        return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow.addingTimeInterval(9 * 3600)
+    }
+}
+
+public struct InboxIssueObservation: Sendable {
+    public var issues: [WorkItem]
+    public var loadedSources: Set<TaskSource>
+
+    public init(issues: [WorkItem], loadedSources: Set<TaskSource>) {
+        self.issues = issues
+        self.loadedSources = loadedSources
+    }
+}
+
+@MainActor
+@Observable
+public final class InboxStore {
+    public private(set) var memory: InboxMemory
+
+    @ObservationIgnored private let storage: InboxTriageStorage?
+    @ObservationIgnored private let now: () -> Date
+    private static let refreshAge: TimeInterval = 24 * 60 * 60
+
+    public init(storage: InboxTriageStorage? = nil, now: @escaping () -> Date = { Date() }) {
+        self.storage = storage
+        self.now = now
+        memory = storage?.load(now: now()) ?? .empty
+    }
+
+    public var records: [String: InboxTriageRecord] { memory.records }
+
+    public func visible(_ entries: [InboxEntry]) -> [InboxEntry] {
+        let current = now()
+        return entries.filter { entry in
+            guard let record = memory.records[entry.id] else { return true }
+            switch record.state {
+            case .done(let revision): return revision != entry.revision
+            case .snoozed(let until): return until <= current
+            }
+        }
+    }
+
+    public func newIssueIds(in items: [WorkItem]) -> Set<String> {
+        Set(
+            Self.trackedIssues(items).filter { memory.baselinedSources.contains($0.source.rawValue) && memory.knownIssues[$0.id] == nil }
+                .map(\.id))
+    }
+
+    public func observe(_ observation: InboxIssueObservation) {
+        let current = now()
+        var updated = memory
+        for source in observation.loadedSources where source != .linear && !updated.baselinedSources.contains(source.rawValue) {
+            updated.baselinedSources.insert(source.rawValue)
+            for issue in Self.trackedIssues(observation.issues) where issue.source == source { updated.knownIssues[issue.id] = current }
+        }
+        for issue in Self.trackedIssues(observation.issues) {
+            guard let seen = updated.knownIssues[issue.id], current.timeIntervalSince(seen) > Self.refreshAge else { continue }
+            updated.knownIssues[issue.id] = current
+        }
+        guard updated != memory else { return }
+        memory = updated
+        persist()
+    }
+
+    public func markDone(_ entry: InboxEntry) {
+        if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
+            memory.knownIssues[item.id] = now()
+            persist()
+            return
+        }
+        record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
+    }
+
+    public func snooze(_ entry: InboxEntry, until date: Date) {
+        record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
+    }
+
+    public func restore(id: String) {
+        guard memory.records.removeValue(forKey: id) != nil else { return }
+        persist()
+    }
+
+    private static func trackedIssues(_ items: [WorkItem]) -> [WorkItem] {
+        items.filter { $0.kind == .issue && ($0.source == .github || $0.source == .gitlab) }
+    }
+
+    private func record(_ record: InboxTriageRecord, for id: String) {
+        memory.records[id] = record
+        persist()
+    }
+
+    private func persist() {
+        try? storage?.save(memory, now: now())
+    }
+}

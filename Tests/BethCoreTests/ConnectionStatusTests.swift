@@ -1,0 +1,114 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import BethCore
+
+@MainActor
+struct ConnectionStatusTests {
+    private func makeSettings() throws -> AppSettings {
+        let name = "beth.tests.connection.\(UUID().uuidString)"
+        let userDefaults = try #require(UserDefaults(suiteName: name))
+        userDefaults.removePersistentDomain(forName: name)
+        return AppSettings(userDefaults: userDefaults)
+    }
+
+    private func probes(_ serverIds: [UUID] = [], calendar: Bool = false) -> ConnectionProbes {
+        ConnectionProbes(mcpServerIds: { serverIds }, calendarAccessGranted: { calendar })
+    }
+
+    @Test func calendarNeedsRemindersAndAccess() throws {
+        let settings = try makeSettings()
+        let granted = Mutex(false)
+        let status = ConnectionStatus(
+            sources: ConnectionSources(
+                secretStore: InMemorySecretStore(), settings: settings,
+                probes: ConnectionProbes(mcpServerIds: { [] }, calendarAccessGranted: { granted.withLock { $0 } })))
+        settings.calendarRemindersEnabled = true
+        #expect(!status.services.hasCalendar)
+        granted.withLock { $0 = true }
+        #expect(status.services.hasCalendar)
+        settings.calendarRemindersEnabled = false
+        #expect(!status.services.hasCalendar)
+    }
+
+    @Test func nothingSetUpMeansNothingConnected() throws {
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: InMemorySecretStore(), settings: try makeSettings(), probes: probes()))
+        #expect(status.services == .none)
+    }
+
+    @Test func insightsAreConnectedOnlyWhenEnabled() throws {
+        let settings = try makeSettings()
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: InMemorySecretStore(), settings: settings, probes: probes()))
+        #expect(!status.services.isInsightsEnabled)
+        settings.insights.isEnabled = true
+        #expect(status.services.isInsightsEnabled)
+        settings.insights.isEnabled = false
+        #expect(status.services == .none)
+    }
+
+    @Test func anyTaskTokenConnectsTasks() throws {
+        let secrets = InMemorySecretStore()
+        try secrets.saveToken("test-token", for: .gitlab)
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        #expect(status.services.hasTaskSource)
+        #expect(!status.services.hasSlack)
+    }
+
+    @Test func slackCalendarAndMcpAreDetected() throws {
+        let secrets = InMemorySecretStore()
+        try secrets.saveToken("test-token", for: .slack)
+        let settings = try makeSettings()
+        settings.calendarRemindersEnabled = true
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: settings, probes: probes([UUID()], calendar: true)))
+        #expect(status.services.hasSlack)
+        #expect(status.services.hasCalendar)
+        #expect(status.services.hasMcpServers)
+        #expect(!status.services.hasTMetric)
+    }
+
+    @Test func tmetricNeedsItsLinkedServerToExist() throws {
+        let settings = try makeSettings()
+        let serverId = UUID()
+        settings.tmetricMcpServerId = serverId
+        let serverIds = Mutex<[UUID]>([])
+        let status = ConnectionStatus(
+            sources: ConnectionSources(
+                secretStore: InMemorySecretStore(), settings: settings,
+                probes: ConnectionProbes(mcpServerIds: { serverIds.withLock { $0 } }, calendarAccessGranted: { false })))
+        #expect(!status.services.hasTMetric)
+        serverIds.withLock { $0 = [serverId] }
+        #expect(status.services.hasTMetric)
+    }
+
+    @Test func removedTokenDisconnectsOnRefresh() throws {
+        let secrets = InMemorySecretStore()
+        try secrets.saveToken("test-token", for: .github)
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        #expect(status.services.hasTaskSource)
+        try secrets.deleteToken(for: .github)
+        status.refreshTokens()
+        #expect(!status.services.hasTaskSource)
+    }
+
+    @Test func notifyingStoreReportsSavesAndDeletes() throws {
+        let base = InMemorySecretStore()
+        let counter = ChangeCounter()
+        let store = NotifyingSecretStore(base: base) { counter.increment() }
+        try store.saveToken("test-token", for: .slack)
+        #expect(base.hasToken(for: .slack))
+        try store.deleteToken(for: .slack)
+        #expect(!store.hasToken(for: .slack))
+        #expect(counter.value == 2)
+    }
+}
+
+private final class ChangeCounter: Sendable {
+    private let state = Mutex(0)
+
+    var value: Int { state.withLock { $0 } }
+
+    func increment() {
+        state.withLock { $0 += 1 }
+    }
+}

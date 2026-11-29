@@ -1,0 +1,32 @@
+#!/bin/sh
+
+leakcheckAction=push
+. "$(git rev-parse --show-toplevel)/.githooks/leakcheck.sh"
+leakcheckLoad
+
+zeroHash=0000000000000000000000000000000000000000
+repoRoot=$(git rev-parse --show-toplevel)
+while read -r localRef localHash remoteRef remoteHash; do
+  [ -z "$localRef" ] && continue
+  case "$remoteRef" in
+    refs/heads/main | refs/heads/master)
+      echo "pre-push: pushing to ${remoteRef#refs/heads/} is blocked. Push a branch and open a pull request." >&2
+      exit 1
+      ;;
+  esac
+  [ "$localHash" = "$zeroHash" ] && continue
+  sh "$repoRoot/scripts/checkManualUpdated.sh" "" "$localHash" || exit 1
+  if [ "$remoteHash" = "$zeroHash" ]; then
+    range="$localHash --not --remotes"
+  else
+    range="$remoteHash..$localHash"
+  fi
+  messages=$(git log --format='%an %ae%n%cn %ce%n%B' $range)
+  leakcheckScan "a commit message or author in the push" "$messages"
+  names=$(git -c core.quotePath=false log --name-only --format= $range | sort -u)
+  leakcheckScan "a file name in the push" "$names"
+  addedLines=$(git log -p --text --no-color --unified=0 --format= $range | LC_ALL=C awk '/^\+\+\+ / { next } /^\+/ { print substr($0, 2) }')
+  leakcheckScan "a change in the push" "$addedLines"
+done
+
+leakcheckFinish

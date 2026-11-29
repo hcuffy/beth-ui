@@ -1,0 +1,59 @@
+import CryptoKit
+import Foundation
+
+public enum GitInvocation {
+    public static let executable = "/usr/bin/git"
+    public static let safetyArguments = [
+        "-c", "core.fsmonitor=false",
+        "-c", "core.hooksPath=/dev/null",
+        "-c", "core.pager=cat",
+        "--no-optional-locks",
+    ]
+    public static let environment = [
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_TERMINAL_PROMPT": "0",
+        "LC_ALL": "C",
+    ]
+    public static let configProbePattern =
+        "^(filter\\.|include\\.|includeif\\.|core\\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|pager|askpass)$|sequence\\.editor$|credential\\."
+        + "|diff\\.external$|diff\\..+\\.(command|textconv)$|merge\\..+\\.driver$|gpg\\.program$|gpg\\..+\\.program$|uploadpack\\."
+        + "|remote\\..+\\.(uploadpack|receivepack|vcs)$|protocol\\..+\\.allow$|url\\..+\\.(push)?insteadof$|http\\.(.+\\.)?proxy$)"
+    public static let configProbeArguments = ["config", "--show-scope", "--get-regexp", configProbePattern]
+    public static let statusArguments = ["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"]
+    private static let untrustedScopes: Set<Substring> = ["local", "worktree"]
+
+    public static func request(_ arguments: [String], path: String) -> CommandRequest {
+        var request = CommandRequest(executable: executable, arguments: safetyArguments + arguments, workingDirectory: path)
+        request.environmentOverrides = environment
+        return request
+    }
+
+    public static func subcommand(of request: CommandRequest) -> String? {
+        request.arguments.dropFirst(safetyArguments.count).first
+    }
+
+    public static func configProbe(from result: CommandResult) throws(GitReadError) -> GitConfigProbe? {
+        switch result.exitCode {
+        case 0: GitConfigProbe(output: result.standardOutput, untrustedScopes: untrustedScopes)
+        case 1: nil
+        default: throw .commandFailed(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+}
+
+public struct GitConfigProbe: Sendable, Equatable {
+    public let fingerprint: String
+
+    init?(output: String, untrustedScopes: Set<Substring>) {
+        let relevant = output.split(whereSeparator: \.isNewline).filter { line in
+            line.split(separator: "\t", maxSplits: 1).first.map { untrustedScopes.contains($0) } ?? false
+        }
+        guard !relevant.isEmpty else { return nil }
+        let joined = relevant.map(String.init).sorted().joined(separator: "\n")
+        fingerprint = SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+public enum GitReadError: Error, Equatable {
+    case commandFailed(String)
+}

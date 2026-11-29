@@ -1,0 +1,151 @@
+import Foundation
+
+public enum RepositoryOperation: Sendable, Equatable {
+    case merge
+    case rebase
+    case cherryPick
+    case revert
+
+    public var title: String {
+        switch self {
+        case .merge: "Merge"
+        case .rebase: "Rebase"
+        case .cherryPick: "Cherry-pick"
+        case .revert: "Revert"
+        }
+    }
+
+    public var commandName: String {
+        switch self {
+        case .merge: "merge"
+        case .rebase: "rebase"
+        case .cherryPick: "cherry-pick"
+        case .revert: "revert"
+        }
+    }
+}
+
+public struct StashRequest: Sendable, Equatable {
+    public var message: String
+    public var includesUntracked: Bool
+
+    public init(message: String = "", includesUntracked: Bool = false) {
+        self.message = message
+        self.includesUntracked = includesUntracked
+    }
+}
+
+public struct WorktreeRequest: Sendable, Equatable {
+    public var branch: String
+    public var path: String
+    public var defaultBranch: String
+
+    public init(branch: String, path: String, defaultBranch: String) {
+        self.branch = branch
+        self.path = path
+        self.defaultBranch = defaultBranch
+    }
+}
+
+public enum GitAction: Sendable, Equatable {
+    case pull
+    case pullRebase
+    case push
+    case pushToOrigin(branch: String)
+    case stash(StashRequest)
+    case stashApply(index: Int)
+    case stashPop(index: Int)
+    case stashDrop(index: Int)
+    case resetSoft(target: String)
+    case resetHard(target: String)
+    case continueOperation(RepositoryOperation)
+    case abortOperation(RepositoryOperation)
+    case fetchOrigin
+    case switchToNewBranch(branch: String, defaultBranch: String)
+    case addWorktree(WorktreeRequest)
+
+    public var usesNetwork: Bool {
+        switch self {
+        case .pull, .pullRebase, .push, .pushToOrigin, .fetchOrigin: true
+        default: false
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .pull: "Pull"
+        case .pullRebase: "Pull (rebase)"
+        case .push: "Push"
+        case .pushToOrigin: "Push to origin"
+        case .stash: "Stash"
+        case .stashApply: "Apply stash"
+        case .stashPop: "Pop stash"
+        case .stashDrop: "Drop stash"
+        case .resetSoft: "Reset (soft)"
+        case .resetHard: "Reset (hard)"
+        case .continueOperation(let operation): "Continue \(operation.commandName)"
+        case .abortOperation(let operation): "Abort \(operation.commandName)"
+        case .fetchOrigin: "Fetch"
+        case .switchToNewBranch: "Create branch"
+        case .addWorktree: "Add worktree"
+        }
+    }
+}
+
+public enum GitActionError: Error, Equatable {
+    case invalidBranch(String)
+    case invalidTarget(String)
+    case invalidStashIndex(Int)
+}
+
+public struct GitActionFailure: Sendable, Equatable {
+    public let message: String
+    public let needsCredentials: Bool
+}
+
+public enum GitActionOutcome: Sendable, Equatable {
+    case succeeded(String)
+    case failed(GitActionFailure)
+    case refused(String)
+}
+
+public struct CommitSummary: Sendable, Equatable, Identifiable {
+    public let hash: String
+    public let shortHash: String
+    public let subject: String
+
+    public var id: String { hash }
+    public var display: String { "\(shortHash) \(subject)" }
+
+    public init(hash: String, shortHash: String, subject: String) {
+        self.hash = hash
+        self.shortHash = shortHash
+        self.subject = subject
+    }
+}
+
+public struct StashEntry: Sendable, Equatable, Identifiable {
+    public let index: Int
+    public let message: String
+
+    public var id: Int { index }
+}
+
+public struct ResetImpact: Sendable, Equatable {
+    public let uncommittedFiles: [String]
+    public let leavingCommits: [CommitSummary]
+}
+
+public enum UnmergedKind: Sendable, Equatable {
+    case bothModified
+    case bothAdded
+    case deletedByUs
+    case deletedByThem
+}
+
+public struct UnmergedFile: Sendable, Equatable, Identifiable {
+    public let path: String
+    public let kind: UnmergedKind
+
+    public var id: String { path }
+}

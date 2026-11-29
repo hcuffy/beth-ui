@@ -1,0 +1,17 @@
+.build/
+build/
+dist/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+.DS_Store
+.leakcheck
+.claude/settings.local.json
+
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.dmg

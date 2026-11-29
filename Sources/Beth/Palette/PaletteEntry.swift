@@ -1,0 +1,31 @@
+import BethCore
+import Foundation
+
+struct PaletteEntry {
+    let item: PaletteItem
+    let run: @MainActor () -> Void
+}
+
+@MainActor
+struct PaletteContext {
+    let appModel: AppModel
+    let opener: TerminalOpener
+    let settings: AppSettings
+    let projectsStore: ProjectsStore
+    let coordinator: AgentCoordinator
+    let tasksCoordinator: TasksCoordinator
+    let mcpStore: McpServersStore
+    let mcpWidgets: McpWidgetsStore
+    let pluginsStore: PluginsStore
+    let connectionStatus: ConnectionStatus
+    let openSettings: () -> Void
+
+    var services: ConnectedServices { connectionStatus.services }
+
+    var askDirectory: String { opener.askDirectory }
+}
+
+struct PendingAsk: Equatable {
+    let prompt: String
+    let directory: String
+}

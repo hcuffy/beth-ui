@@ -1,0 +1,87 @@
+import Foundation
+
+struct SlackEnvelope: Decodable, Sendable {
+    var ok: Bool
+    var error: String?
+    var needed: String?
+}
+
+struct SlackAuthWire: Decodable, Equatable, Sendable {
+    var userId: String
+    var teamId: String
+    var team: String?
+    var url: String?
+}
+
+struct SlackCursorWire: Decodable, Equatable, Sendable {
+    var nextCursor: String?
+}
+
+struct SlackChannelWire: Decodable, Equatable, Sendable {
+    var id: String
+    var user: String?
+    var name: String?
+    var isMpim: Bool?
+    var updated: Double?
+    var unreadCountDisplay: Int?
+    var lastRead: String?
+}
+
+struct SlackChannelListWire: Decodable, Equatable, Sendable {
+    var channels: [SlackChannelWire]?
+    var responseMetadata: SlackCursorWire?
+}
+
+struct SlackChannelInfoWire: Decodable, Equatable, Sendable {
+    var channel: SlackChannelWire
+}
+
+struct SlackMessageWire: Decodable, Equatable, Sendable {
+    var ts: String
+    var user: String?
+    var username: String?
+    var text: String?
+}
+
+struct SlackHistoryWire: Decodable, Equatable, Sendable {
+    var messages: [SlackMessageWire]?
+}
+
+struct SlackSearchChannelWire: Decodable, Equatable, Sendable {
+    var id: String
+    var name: String?
+    var isIm: Bool?
+    var isMpim: Bool?
+}
+
+struct SlackSearchMatchWire: Decodable, Equatable, Sendable {
+    var ts: String
+    var user: String?
+    var username: String?
+    var text: String?
+    var permalink: String?
+    var channel: SlackSearchChannelWire
+}
+
+struct SlackSearchMessagesWire: Decodable, Equatable, Sendable {
+    var matches: [SlackSearchMatchWire]?
+}
+
+struct SlackSearchWire: Decodable, Equatable, Sendable {
+    var messages: SlackSearchMessagesWire?
+}
+
+struct SlackUserProfileWire: Decodable, Equatable, Sendable {
+    var displayName: String?
+    var realName: String?
+}
+
+struct SlackUserWire: Decodable, Equatable, Sendable {
+    var name: String?
+    var realName: String?
+    var profile: SlackUserProfileWire?
+}
+
+struct SlackUserInfoWire: Decodable, Equatable, Sendable {
+    var user: SlackUserWire
+}

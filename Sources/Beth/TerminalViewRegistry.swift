@@ -1,0 +1,83 @@
+import AppKit
+import BethCore
+import SwiftTerm
+
+@MainActor
+final class TerminalViewRegistry: NSObject, LocalProcessTerminalViewDelegate {
+    private let store: TerminalSessionStore
+    private var views: [UUID: LocalProcessTerminalView] = [:]
+    private var identifiers: [ObjectIdentifier: UUID] = [:]
+    private var clipboardGuards: [UUID: TerminalClipboardGuard] = [:]
+
+    private static let scrollbackLines = 10000
+    private static let helperDirectory = HelperInstaller.bundledDirectory(bundlePath: Bundle.main.bundlePath)
+
+    init(store: TerminalSessionStore) {
+        self.store = store
+    }
+
+    var isTerminalFocused: Bool {
+        NSApplication.shared.keyWindow?.firstResponder is TerminalView
+    }
+
+    func view(for tab: TerminalTab) -> LocalProcessTerminalView {
+        if let existing = views[tab.id] {
+            return existing
+        }
+        var options = TerminalOptions.default
+        options.scrollback = Self.scrollbackLines
+        let created = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 240), font: nil, options: options)
+        created.processDelegate = self
+        let clipboardGuard = TerminalClipboardGuard(view: created)
+        created.terminalDelegate = clipboardGuard
+        clipboardGuards[tab.id] = clipboardGuard
+        TerminalTheme.apply(to: created)
+        views[tab.id] = created
+        identifiers[ObjectIdentifier(created)] = tab.id
+        start(created, for: tab)
+        return created
+    }
+
+    func syncWithTabs(_ tabs: [TerminalTab]) {
+        let liveIdentifiers = Set(tabs.map(\.id))
+        for (identifier, view) in views where !liveIdentifiers.contains(identifier) {
+            view.terminate()
+            view.removeFromSuperview()
+            identifiers[ObjectIdentifier(view)] = nil
+            clipboardGuards[identifier] = nil
+            views[identifier] = nil
+        }
+    }
+
+    private func start(_ view: LocalProcessTerminalView, for tab: TerminalTab) {
+        let environment = ProcessInfo.processInfo.environment.merging(tab.environment) { _, override in override }
+        view.startProcess(
+            executable: TerminalLaunch.executable(for: tab.launchCommand, environment: environment),
+            args: TerminalLaunch.shellArguments(for: tab.launchCommand),
+            environment: TerminalLaunch.shellEnvironment(base: environment, helperDirectory: Self.helperDirectory),
+            currentDirectory: tab.workingDirectory
+        )
+    }
+
+    nonisolated func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+
+    nonisolated func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
+        let key = ObjectIdentifier(source)
+        Task { @MainActor in
+            if let identifier = identifiers[key] {
+                store.setTitle(title, for: identifier)
+            }
+        }
+    }
+
+    nonisolated func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+
+    nonisolated func processTerminated(source: TerminalView, exitCode: Int32?) {
+        let key = ObjectIdentifier(source)
+        Task { @MainActor in
+            if let identifier = identifiers[key] {
+                store.markProcessEnded(id: identifier)
+            }
+        }
+    }
+}

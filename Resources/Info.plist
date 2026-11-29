@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Beth</string>
+	<key>CFBundleExecutable</key>
+	<string>Beth</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.hcuffy.beth</string>
+	<key>CFBundleName</key>
+	<string>Beth</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__BUILD__</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Beth reads your calendar events to remind you of upcoming meetings. Events stay on this Mac.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Beth listens to your microphone only while you hold the push-to-talk key. The audio is turned into text on this Mac and is never sent anywhere.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Beth turns what you say into text on this Mac while you hold the push-to-talk key. Nothing is sent to a server.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Beth reads git repositories in your projects folder when it is inside Desktop. It changes nothing without asking.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Beth reads git repositories in your projects folder when it is inside Documents. It changes nothing without asking.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Apache License 2.0</string>
+</dict>
+</plist>

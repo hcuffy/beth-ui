@@ -1,0 +1,539 @@
+# Decisions
+
+## B1: Native Swift and SwiftUI
+
+Beth lives in the menu bar all day and uses the menu bar, notifications, Keychain, launch at login, global hotkeys and the macOS 26 look. Swift calls these directly, keeps the app small and needs one language. Electron and Tauri were rejected for size, extra layers and two languages.
+
+## B2: Swift Package Manager, no Xcode project
+
+No project generator is installed and a hand-written `.xcodeproj` is hard to review. `scripts/buildApp.sh` assembles `Beth.app` from the SwiftPM binary and `Resources/Info.plist`.
+
+## B3: Menu bar agent app
+
+`LSUIElement` is true, so Beth has no Dock icon by default. The menu bar panel is the quick view; the main window opens from it.
+
+## B4: Ad-hoc signing for local builds
+
+Local builds are signed ad-hoc (`codesign --sign -`) so notifications and Keychain work. Public releases need a Developer ID signature and notarization, set with `SIGNING_IDENTITY`.
+
+## B5: Install to `~/Applications`
+
+`make install` copies to `~/Applications` so no admin password is needed. `INSTALL_DIRECTORY=/Applications` overrides it.
+
+## B6: Secrets only in the Keychain
+
+Service tokens are stored as generic passwords under the service `io.github.hcuffy.beth`, one account per integration. Nothing secret goes to `UserDefaults`, files or logs.
+
+## B7: No code comments
+
+Same rule as the author's other public repos: code explains itself through names, and reasons live here. `scripts/checkNoComments.swift` enforces it and the 250-line file limit.
+
+## B8: Model routing
+
+Opus 5.5 plans and delegates, Sonnet 5.5 codes and writes, Haiku 5.5 does bulk jobs, Fable 5.2 only on escalation. This is our own split based on how Anthropic describes the models, not an Anthropic recommendation.
+
+## B10: Original app icon drawn in code
+
+The icon is an original mark: a bright point sending signal arcs to both sides (blue working, amber waiting, green done) under a colour band, on a dark glass tile. It does not copy any existing character or franchise artwork, because the app is public. `scripts/makeIcon.swift` draws it with Core Graphics at every size and `scripts/makeIcon.sh` packs `Resources/AppIcon.icns`, so the icon is reviewable as code and needs no design tool. Sizes of 32 px and below use a simplified mark.
+
+## B9: SwiftTerm for the built-in terminal
+
+Beth's terminal drawer needs a real terminal emulator (pseudo-terminal, escape sequences, colours, selection) to run a login shell and Claude Code. Writing one is out of scope. SwiftTerm is a maintained Swift terminal emulator whose `LocalProcessTerminalView` wraps an AppKit view and a local process, so it fits `NSViewRepresentable` directly. It is the only added dependency. Pinned to `1.99.2` with `.exact`: the newer 1.99.3 is younger than the 14-day rule in CONTRIBUTING.md, so the newest release older than 14 days is used. Raise the pin once a newer release is at least 14 days old.
+
+## B11: Git safety config and trust approval
+
+Beth runs git on every repository in the projects folder without asking, and a repository's own config can make git run commands (`core.fsmonitor`, `filter.<name>.clean` and `.process` together with `.gitattributes`, includes that pull those in). Every git call is built by `GitInvocation`: `-c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat --no-optional-locks`, plus `GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0` and `LC_ALL=C`. The system and global config stay active (`GIT_CONFIG_NOSYSTEM` is not set) because the user's own filters, such as Git LFS, are legitimate. Filters cannot be switched off with one flag, so before `git status` Beth runs one `git config --show-scope --get-regexp` with `GitInvocation.configProbePattern`, which executes nothing. The pattern covers every key through which a repository can make git run a program or redirect it: `filter.*`, `include*`, `core.fsmonitor|hookspath|sshcommand|gitproxy|editor|pager|askpass`, `sequence.editor`, `credential.*`, `diff.external`, `diff.*.command|textconv`, `merge.*.driver`, `gpg.program`, `gpg.*.program`, `uploadpack.*`, `remote.*.uploadpack|receivepack|vcs`, `protocol.*.allow`, `url.*.insteadof|pushinsteadof` and `http.*proxy`. If any matching line has scope `local` or `worktree` (this covers `.git/config`, `config.worktree` with `extensions.worktreeConfig`, linked worktrees and `.git` files pointing to another git directory), `status` and `worktree list` are skipped: the repository gets `trust: .needsApproval` and shows branches only (`for-each-ref` runs no filters). Global and system lines are ignored so Git LFS keeps working. The fingerprint covers all matched local and worktree lines, so a changed value invalidates an approval. `status` runs with `--ignore-submodules=all`, so submodule configs are never used; submodule configs are not probed. Approval stores the normalized path together with a SHA-256 fingerprint of the local and worktree probe lines (values included) under `approvedRepositories`. The probe runs on every scan, so a config that changes after approval needs approval again, and approved repositories show a "Revoke approval" button. Verified against hostile repositories (worktree config, worktree include, linked worktree, gitdir file, submodule, fsmonitor): no payload ran.
+
+## B12: Non-blocking command runner and one shared limiter
+
+The first runner blocked three GCD threads per git process (`waitUntilExit` and two `readDataToEndOfFile` readers behind a `DispatchGroup.wait()` with no timeout). With about 64 concurrent processes the global pool was exhausted and everything hung. `ProcessCommandRunner` now blocks no thread: output arrives through `readabilityHandler`, exit through `terminationHandler`, and one checked continuation is resumed exactly once. The 10 s timeout is a `Task` that resumes with `timedOut`, closes Beth's read ends (so a grandchild that keeps a pipe open cannot hold the call), sends SIGTERM and then SIGKILL after 1 s. After a normal exit the runner waits at most 1 s for the pipes to reach end of file and returns what it has. Task cancellation terminates the process. Starting, the cancelled/finished check and `process.run()` happen under one lock, so a cancel that arrives first never launches the process and one that arrives later always terminates it (verified: 2000 racing runs left no orphan processes). A single actor semaphore (`AsyncSemaphore.git`, limit 8) wraps every git call in `GitRepositoryReader`, including single-repository rescans, so the number of git processes is bounded no matter how many scans and file events overlap.
+
+## B13: No typed commands in terminal tabs
+
+Sending `command + "\r"` into a live shell lets control characters in the text (for example Ctrl-C) break out of the quoting. A tab that needs a command now starts the shell with `-l -i -c '<fixed script>' beth <arguments>`; the script is a constant (`claude --model "$1"; exec "$SHELL" -l`, so the tab stays usable after Claude exits) and the values are passed as argv, never interpolated. Model IDs must use only ASCII letters, digits and `._:[]-` and must not start with `-` (`ClaudeModel.isValidIdentifier`); otherwise the launch is refused with a message and the Settings custom field shows an invalid state and does not save the value. The script runs under the user's `$SHELL` only when it is sh, bash, zsh, ksh or dash; other shells (fish, nushell) get `/bin/zsh`, and the script still ends in the user's own shell. `ControlCharacterSanitizer` strips C0 and C1 controls and DEL except tab and newline; tab titles pass through it and are capped at 80 characters. The old typed-command path is removed.
+
+## B14: OSC 52 clipboard policy
+
+SwiftTerm 1.99.2 answers an OSC 52 read request with the contents of the system clipboard and lets terminal output overwrite the clipboard. The view's own `clipboardRead` and `clipboardCopy` are not overridable, but the view calls them through its public `terminalDelegate`. `TerminalClipboardGuard` is installed as that delegate: it forwards every other callback to the original view and returns nothing for clipboard reads and drops clipboard writes. Kitty clipboard (OSC 5522) stays disabled by reporting no capabilities. Copying with the mouse selection and pasting with the keyboard are unaffected. Scrollback is set to 10000 lines through `TerminalOptions`.
+
+## B15: Hardened runtime on every build
+
+`scripts/buildApp.sh` signs ad-hoc builds with `--options runtime`, as release builds already were, so local builds run under the same runtime restrictions as shipped ones. Spawning shells needs no entitlement under the hardened runtime, so there is no entitlements file. Release notarization steps are in the README.
+
+## B16: Projects folder is applied by the store
+
+The folder text field no longer drives scans per keystroke. `ProjectsStore` owns the typed value and applies it on submit, on "Choose…" or after a 600 ms pause (the pause only applies a path that exists and is a folder), so it works with the main window closed. A new folder cancels the running scan and starts a new one. `/` and the home folder itself are refused with an inline message and are never scanned or watched. Rescans are coalesced per repository (one in flight, one more if an event arrived meanwhile) and every result carries a start-order token, so a slower older scan cannot overwrite newer data. File watching uses directory-level FSEvents (no per-file events), filters on a background queue and only reports the affected repository paths to the main actor; repositories whose `.git` is a file are matched through their resolved git directory.
+
+## B17: Hook script stores no prompt text
+
+The Claude Code hook payload contains the user's prompt and tool data. `hook.sh` (in `~/Library/Application Support/Beth`, mode 0700 in a 0700 folder) reads the payload from stdin and extracts only `hook_event_name`, `session_id`, `notification_type` and `transcript_path` with `/usr/bin/plutil -extract <key> raw`, which ships with macOS and needs no `jq`. Control characters, including tabs and newlines, are stripped from each field, so a value cannot add a column or a line. One `printf` appends `epoch<TAB>event<TAB>sessionId<TAB>notificationType<TAB>transcriptPath` to `events.tsv` (created 0600 through `umask 077`), and the script always exits 0 so a Beth problem never blocks Claude Code. TSV was chosen over JSON lines because it needs no JSON encoder in shell and a field cannot carry an unescaped quote. Beth rejects lines whose session id is not a UUID, reads only the bytes added since its last read, keeps the reduced state in memory and rotates the file to `events.1.tsv` above 1 MB. The `notification_type` values `permission_prompt` and `idle_prompt` are taken from Claude Code's hook documentation; any other value counts as "waiting for a reply", except `auth_success`, which changes nothing. This could not be confirmed against a running Claude Code in this phase.
+
+## B18: settings.json merge, backup and consent
+
+Installing hooks edits `<config>/settings.json` in every Claude config folder, which is outside Beth's own folders. `HooksSettingsPlanner` is pure JSON in, JSON out: it adds one group per event (`SessionStart`, `UserPromptSubmit`, `PostToolUse` with matcher `*`, `Notification`, `Stop`, `SessionEnd`) running the quoted `hook.sh` path with a 5 s timeout, keeps every other key and every existing hook, does nothing when its command is already present, and removes only its own entries (dropping groups, events and `hooks` that become empty). Keys are written sorted, so a first install may reorder keys; the diff compares the normalized before and after text, so the reordering is not shown as a change. A settings file that is invalid JSON or has an unexpected shape is reported as unreadable and never touched. The Settings sheet shows the diff and the backup path and asks first. Applying copies the file to `settings.json.beth-backup-<yyyyMMdd-HHmmss>` (with a counter if that name exists), refuses to write if the file changed since the preview, writes atomically and restores the original file permissions. A missing file starts from `{}`. If `settings.json` is a symbolic link (for example from a dotfiles repository), Beth resolves it and writes to the real target, so the link survives: the preview says "settings.json → <real path>" and the backup sits next to the real target. The target must be a regular file inside the user's home folder; anything else (outside home, a directory, a dangling link) is refused with an explanation, and applying re-resolves the link and refuses if it now points elsewhere.
+
+## B19: Status merge priority
+
+A session is live when a running `claude` process is matched to it (process fallback), a herdr agent is matched to it, or its latest hook event is newer than its `SessionEnd`. A hook-only session stops being live once the process scan has completed, does not list it and its last hook event is older than 120 s, so a crashed Claude Code without a `SessionEnd` does not stay live forever. A `SessionEnd` newer than the transcript removes the session from the live list. Status priority: the latest hook event, unless the transcript was written more than 5 s after it (the hook is then stale, for example after Esc, which fires no `Stop`); then herdr; then a heuristic (transcript written under 15 s ago means working, last entry an assistant text-only reply means waiting for a reply, anything else idle). Hooks win because they are events, not guesses. The 5 s window covers the delay between a hook firing and Claude Code flushing the transcript. A herdr agent is matched to the newest session with the same folder, preferring sessions already known to be open. Process detection works like common transcript picker scripts: `--resume` names a session, other processes claim the newest sessions in their folder and config folder written after they started.
+
+## B20: Incremental transcript parsing and no transcript text on disk
+
+Active transcripts grow to many MB. `SessionIndexer` keeps, per file in memory only, the inode, the byte offset after the last complete line and the parser state. A file that only grew is parsed from the stored offset (a partial last line waits for its newline); a different inode or a smaller file is parsed again in full. Files unchanged in size are not read at all. Lines are first filtered by a cheap byte search for the entry types Beth reads before they are decoded. Only files modified in the last 30 days are indexed. Unlike such scripts, Beth saves no index, archive or copy: titles, branches and the last assistant message (cut to about 400 characters) live in memory and are rebuilt from the transcripts at start, so no conversation text outlives Claude Code's own cleanup. Parsing runs inside an actor off the main thread and skips malformed lines.
+
+## B21: Menu bar icon severity colour
+
+The menu bar icon shows how urgently the user must act through colour, in four levels: green (nothing needs the user), yellow (a session is done and not yet seen), orange (a session waits for a reply), red (a session needs permission). The most severe level present wins. Within a level the colour gets more saturated and brighter as more sessions are at that level: one session is muted, three or more are fully vivid. Red starts at 0.8 of full intensity, so it is always the most vivid. `MenuBarSeverity` in BethCore computes level, intensity (0 to 1) and the VoiceOver label (for example "Beth: 2 need permission") from the status counts and is unit tested. Template images cannot hold colour, so the icon is a non-template `NSImage` drawn with a drawing handler, which runs again for the current appearance. It repeats the app icon in small form and in its colours, so it reads as Beth and not as a signal glyph: an amber arc on the left, a green one on the right, and the blue to amber to green sweep on top. The app icon's blue inner arcs are left out so the centre point can be large enough (6.8 pt) to tell yellow from orange at a glance. Only the centre point changes: it carries the severity colour with a soft glow and a small white highlight. Colour is the only visual cue for the state at 18 pt; the VoiceOver label and the menu bar panel's summary line carry the state in words. The colours stay vivid on light and dark menu bars, so the icon does not follow the menu bar ink colour. With "Increase contrast" on, the centre is fully saturated and the arcs are thicker.
+
+## B22: Custom accounts, secret split and a minimal MCP handshake tester
+
+Settings → Accounts has a "Custom" section for two kinds of entry that Beth only stores for now: a custom service (base URL, bearer or custom-header auth, token) and a custom MCP server (stdio command with arguments and environment, or Streamable HTTP URL with headers). The non-secret configuration is `~/Library/Application Support/Beth/custom-accounts.json` (folder 0700, file 0600): `CustomAccountsStorage` writes a 0600 temporary file and renames it over the old one, so the file is never visible with wider permissions and a crash leaves the old file intact. The document has a `version` (1); a file that cannot be read or has a newer version is left untouched, shown as an error and blocks saving, so Beth never overwrites data it does not understand. Secrets never enter this file, UserDefaults, logs or tests: a service token is a Keychain item `custom.<uuid>.token`, and an env or header value marked secret is a Keychain item `custom.<uuid>.env.<name>` or `custom.<uuid>.header.<name>`; the JSON holds only the reference (`secret(reference:)`). To allow this, `SecretStore` is now keyed by a plain account string and the `Integration` methods are thin wrappers. Editing keeps a secret when its field is left empty, and a secret that is removed or turned into a plain value is deleted from the Keychain on save. Removing an entry, after a confirm, deletes all its Keychain items first and the entry second. URLs must be https; http is only accepted for `localhost`, `127.0.0.1` and `::1`, and URLs with embedded credentials are refused. Header names must be RFC 7230 tokens.
+
+"Test connection" for a service sends one GET with the auth header through an ephemeral `URLSession` with no cookies, no cache, a 10 s timeout and a delegate that follows a redirect only to the same host and never from https to http, so the token cannot be sent to another host. The MCP "Test" runs a minimal JSON-RPC 2.0 handshake written for this purpose (`initialize` with protocol version 2025-06-18, `notifications/initialized`, `tools/list`) and shows the server name, version, tool count and the first tool names, or the error and the last 20 lines of stderr. Stdio servers are started with `Process` and argv directly, never a shell; the command is resolved on `PATH` plus the usual Homebrew folders, the exact command line is confirmed once per command line and app run (environment values are not shown and secret arguments appear masked, see B30), requests are newline-delimited JSON on stdin and stdout, total output is capped at 1 MB, and after 15 s the process gets SIGTERM and then SIGKILL after 1 s. HTTP posts with `Accept: application/json, text/event-stream`, reads a JSON body or the first SSE event that carries the matching id, and carries `Mcp-Session-Id` (and `MCP-Protocol-Version`) to later requests. No SDK is used yet because Phase 6 has not chosen the MCP client (the SDK's current version and OAuth support still have to be verified, see docs/PLAN.md), and this check needs about 300 lines, no new dependency and no commitment. It stays behind `McpConnectionTester` and is a connection test only; Phase 6 may replace it.
+
+## B23: Git quick actions run the user's git, but only on trusted or approved repositories
+
+Pull (`--ff-only` and `--rebase`), push, stash, reset and continue/abort are write actions the user starts on purpose. They are allowed only when the repository is `trusted` or `approved`; for `needsApproval` repositories they are disabled with a hint to approve first (`GitActionService.refusal`, also checked again when an action runs). For those repositories the actions run git without the scan's `core.hooksPath=/dev/null`, so the user's own hooks (pre-push, post-merge, ...) and config apply, as they would in a terminal, but always with `-c core.fsmonitor=false` (git runs `status` inside pull and stash, and an approved repository's fsmonitor command is exactly what a later config edit would abuse; approval is a one-time decision, not a licence for every future value). `GIT_EDITOR=true` and `GIT_SEQUENCE_EDITOR=true` are set for every write action, so a repository `core.editor` or `sequence.editor` never starts. The hardened flags stay on every scan and every read-only query (`GitRepositoryQueries`: log, stash list, ls-files, diff names, cat-file, show), because those also run on repositories that are not approved yet. Nothing can wait for input: `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, `GIT_EDITOR=true` and `GIT_MERGE_AUTOEDIT=no` are always set, and `GIT_SSH_COMMAND` is `ssh -o BatchMode=yes` unless the environment already has one (then it is kept as is). An authentication failure (matched on git's wording) shows the hint "Run it in a Beth terminal to enter credentials" with a button that opens a terminal tab in the repository. Network actions time out after 120 s, others after 30 s; the existing `ProcessCommandRunner` is used with argv only, never a shell. Branch names (`GitRefValidator.isValidBranchName`, following `git check-ref-format`, never starting with `-`), commit hashes and reset targets (hash or `HEAD~n`) are validated before they reach argv, and `reset` and the log range use `--end-of-options`. There is no force push. Push and Push to origin refuse when the branch is in the protected list (Settings → General, default `main`, `master`, `trunk`, `develop`) or is the target of `refs/remotes/origin/HEAD`; the current branch and, for a plain push, the upstream branch name are both checked, and the message is "Pushing to <branch> is blocked in Beth. Open a pull request instead." It is checked when the push sheet opens and again in `GitActionService.perform`. The list is a guard against mistakes, not a security boundary: the user can still push in a terminal. The actions do not take an `AsyncSemaphore.git` permit: only one action runs at a time (the UI disables the rest), and a 120 s network call would hold one of the 8 shared permits.
+
+Merge, rebase, cherry-pick and revert in progress are detected from the git directory (`MERGE_HEAD`, `rebase-merge`, `rebase-apply` without `applying`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`); the git directory is resolved through the `.git` file, so linked worktrees work.
+
+## B24: Conflict resolver
+
+The three-way merge is written in BethCore without a dependency: a line-based Myers diff (common prefix and suffix are trimmed first; the edit trace is kept as `Int32` slices; above an edit distance of 3000 the middle is treated as fully replaced instead of using quadratic memory) and a diff3 that walks the base lines that both diffs keep. Edits to neighbouring base lines are one conflict, as in git. The chunks are `unchanged`, `oursOnly`, `theirsOnly`, `bothSame` and `conflict`. `MergeSession` holds the per-chunk resolutions, per-chunk manual edits and one undo stack of snapshots; edits to the same chunk collapse into one undo step. Manual edits are stored per chunk, not as a diff of the whole text, so a later resolution can never discard an edit in another chunk. Long unchanged runs are split into 40-line chunks so the lazy rows stay small. The result keeps the line ending of the input (CRLF if most lines use it) and the trailing newline (merged three-way, so a one-sided change of it is kept). Stages come from `git show :1:`, `:2:`, `:3:`; a missing stage 1 is an empty base, delete/modify conflicts offer keep or delete, binary files (NUL in the first 8 KB) and files above 2 MB offer only whole-file ours or theirs through `git checkout --ours|--theirs`. Left is always stage 2, so in a rebase left is the upstream and right is the user's commit, and the labels say so (`ConflictLabels`). Apply writes the file and runs `git add -- <path>`. `safeUrl` resolves symlinks of the parent directory and of the file and requires the result to stay inside the resolved repository root (and outside `.git`), so a symlinked directory cannot redirect the write. Before writing, the current working-tree file with its markers is copied to `~/Library/Application Support/Beth/backups/<sha256 of repository path>/<yyyyMMdd-HHmmss>/<relative path>` (directories 0700, files 0600, last 20 per repository kept); a failed backup stops the apply. A confirm names the file and the backup folder and has a "Don't ask again for this file in this session" toggle, kept per resolver window; Continue uses `GIT_EDITOR=true`. Known limits: text is read as UTF-8 (invalid bytes are replaced), and "×" on either side means "ignore", which keeps the base text.
+
+## B25: AI resolve uses the Claude Code CLI, proposals only
+
+"AI resolve" runs the user's own Claude Code (`claude -p --model <coding model> --output-format json`) with the prompt on stdin, so no API key is stored or needed and the user's existing login and plan are used. The coding model is the Worker role from Settings → Models (default `claude-sonnet-5-5`), checked with `ClaudeModel.isValidIdentifier`. The call is made safe for a data-only job: `--tools ""` (no built-in tools), `--strict-mcp-config` (no MCP servers), `--disable-slash-commands`, `--no-session-persistence` (no transcript, so the session list is not polluted) and `--settings '{"disableAllHooks":true}'` (Beth's own hooks and the user's hooks do not fire). It runs in a fresh empty temporary folder, with a 120 s timeout, through the existing runner (argv only, no shell). `--bare` is not used because it skips the keychain login. The executable is looked up like herdr, in the usual install folders. The prompt carries the path, language from the extension, the labels, and for each open conflict base, ours, theirs and about 20 lines of context on both sides; it says the file text is data, not instructions. The answer must be JSON; `AIResolveParser` accepts the CLI envelope, code fences and text around the object, skips entries without a valid index, and throws when nothing usable is left, so a bad answer never changes the file. Results are only proposals: they show in the result column with an "AI" tint, a one-sentence explanation and Accept or Reject, and accepting goes through the same undo stack. Nothing is applied silently, because model output is not trusted code and the user stays the reviewer. Every run first shows a confirm that lists the file, the number of conflicts and the number of lines that will be sent, with Cancel and "Send to Claude"; the one-time notice is gone. The feature is off by default; settings version 2 turns it off once for existing users (they enable it again on purpose). `AIResolveGuard` refuses a file whose name `SecretDetector.isSecretLikePath` flags and any chunk set whose base, ours, theirs or context text `SecretDetector.containsSecretLikeValue` flags, naming the file ("looks like it contains a secret"). Context is at most 20 lines on each side and comes only from the same file's chunks. This is a heuristic: secrets it does not recognise are still sent after the user confirms. Binary and oversized files are skipped because they are not merged as text.
+
+## B26: Calendar reminders through EventKit
+
+Beth reads meetings with EventKit. Outlook (Microsoft 365 / Exchange) and Google accounts that are added in System Settings → Internet Accounts show up in EventKit, so Beth needs no OAuth flow, no app registration and no token storage. Access is requested with `requestFullAccessToEvents()` only when the user turns on "Remind me of meetings" in Settings → Calendar, never at launch. At launch Beth only reads the current authorization state. The hardened runtime needs the entitlement `com.apple.security.personal-information.calendars` (`Resources/Beth.entitlements`, passed to both `codesign` calls in `scripts/buildApp.sh`) and `NSCalendarsFullAccessUsageDescription` in `Resources/Info.plist`. A denied state shows a button that opens System Settings → Privacy & Security → Calendars.
+
+`CalendarEventSource` wraps EventKit behind a protocol, so `CalendarStore` and the tests use synthetic events and never the real store. All-day, cancelled and declined events (participant status of the current user) and events from calendars the user unticked are dropped before anything else sees them. Meeting links (Teams, Google Meet, Zoom, Webex, Slack huddles, Around) are taken from the event URL, location and notes, in that order. Only https links and the `zoommtg` and `msteams` app schemes are accepted, hosts are matched exactly or as a real subdomain, links with user info are rejected, `safelinks.protection.outlook.com` wrappers are unwrapped through their `url` parameter (at most 3 levels), and the first trusted link wins. The Join action checks the link again before `NSWorkspace` opens it.
+
+Reminders come from a timer that re-evaluates every 30 s and on `NSWorkspace.didWakeNotification`, not from pre-scheduled `UNNotificationRequest`s, so moved and cancelled events stay correct. `ReminderScheduler` is a pure value type: the key is the event identifier plus the start date, so a recurring event reminds once per occurrence and a moved event gets a new key (the delivered notification of the old key is withdrawn). On wake it skips meetings that started more than 5 min ago and still shows "starting now" for ones that started less than 5 min ago. Snooze (1 min) clears the key and re-posts after the interval. The posted keys live in memory, so a restart inside a lead window can post one reminder again. The event store is refreshed every 5 min, on `EKEventStoreChanged` and on wake.
+
+"Time-sensitive meeting reminders" only sets the notification interruption level. The `com.apple.developer.usernotifications.time-sensitive` entitlement needs a provisioning profile, which ad-hoc builds do not have, so macOS may treat the notification as a normal one until Beth is signed with a Developer ID. The sidebar shortcuts are now ⌘1…9 in sidebar order, with Calendar at ⌘5 (Slack, Notion, Time and MCP moved down by one; those sections are still placeholders).
+
+TCC ties a calendar grant to the code signature. Ad-hoc signed rebuilds have a new signature each time, so macOS can ask for calendar access again after `make app` or `make install`. A Developer ID signature keeps the grant.
+
+Possible later fallback: Microsoft Graph or the Google Calendar API for calendars that exist only in the Outlook app and not in Internet Accounts. Not built.
+
+## B27: Notion dropped
+
+Notion was removed at the user's request: the `Integration` case, the sidebar section, its shortcut (the sections after Slack moved up by one, so ⌘1 to ⌘8 follow the sidebar order), the empty state and the plan entries are gone. On launch Beth deletes the leftover Keychain item `integration.notion` once (`LegacyKeychainCleanup`, best effort: the done flag is only set when the delete succeeded, a missing item counts as success).
+
+## B28: TMetric through its MCP server, a reusable stdio client, and the login shell PATH
+
+TMetric no longer asks for a raw API token. Settings → Accounts → TMetric picks one of the user's stdio MCP servers (from the custom accounts store), opens the discovery sheet focused on TMetric-looking servers, or opens the custom MCP sheet prefilled with `node`, one argument and a secret `TMETRIC_API_TOKEN` entry. The link is the server's account id in `AppSettings` (`tmetricMcpServerId`); the token stays in the Keychain with the server entry. A legacy `integration.tmetric` Keychain item is left alone.
+
+`McpClient` keeps one stdio session open behind the `McpToolClient` protocol (`connect`, `callTool`, `shutdown`), so Phase 6 can swap in the official SDK without touching `TMetricService`. It reuses `McpStdioTransport` and `McpHandshake`. Calls are serialized (the stdio reader is not re-entrant), each call has a 15 s timeout that closes the transport, the 1 MB line cap of the transport applies, the session shuts down after 60 s without use, and a crash restarts it with backoff (0.5 s, 2 s, 8 s, 30 s, reset by a successful call); a call that meets a dead session retries once on a fresh one. Tool arguments are strings only for now.
+
+GUI apps start with a minimal PATH, so a bare `node` is often not found. For bare command names the resolver searches the process PATH, then the user's login shell PATH, `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/homebrew/opt/*/bin`, `/usr/bin` and `/bin`. The login shell PATH is read once per app run with `$SHELL -l -c 'printf %s "$PATH"'` through the existing command runner (argv only, 5 s timeout) and cached; if it fails the other directories still apply. This runs the user's shell profile, the same as opening a terminal does. Absolute commands never start a shell. The child process gets the same PATH so `npx` and `#!/usr/bin/env node` scripts find their interpreter.
+
+`TMetricService` calls the read-only tool `tmetric_get_active_timer` and parses defensively: JSON of the server's `{running, timer}` shape or a bare time entry, `null`, a "no active timer" text, or `Task:`/`Project:`/`Started:` lines give a `TMetricTimer?`; anything else throws an unreadable-output error. Times without an offset are read in the local time zone: the live server returns the start time as local wall-clock time without an offset. Polling (60 s) runs only while the menu bar panel or the main window is visible, plus once on open. The stored command line still needs the per-run confirmation of B22 before Beth starts it, so after a launch the TMetric row offers "Run and test" before any timer shows. No timer write actions exist yet (Phase 4).
+
+## B29: Discover MCP servers already on the Mac
+
+Settings → Accounts → Custom has "Discover…" and a one-time banner in the main window. The scan is read-only (`FileManager.contents`, nothing is written to those files) and reads: `~/.claude.json` and every `~/.claude-*/.claude.json` (top-level `mcpServers` and `projects.<path>.mcpServers`), `~/.cursor/mcp.json`, `~/Library/Application Support/Claude/claude_desktop_config.json`, and `.mcp.json` at the root of each repository `ProjectsStore` already lists (no new directory walk). Stdio (`command`, `args`, `env`) and http/sse (`url`, `headers`) entries are understood; any other shape is skipped without failing. Each server records its name, transport, sources (labels such as "Claude · work", "Cursor", "Claude Desktop", "Project · folder") and scope.
+
+Servers with equal transport, command, arguments and URL are one entry that lists all its sources; the same name with a different configuration stays two rows with a hint. A server equal to an existing custom MCP server is shown as "already added" and cannot be selected. Secrets are detected by `SecretDetector` (B30): the sheet masks them in the preview and the import writes them to the Keychain, only a reference goes to `custom-accounts.json`. That covers env and header values whose name or value looks secret, and stdio arguments after `--token`-style flags, `--token=…` forms and token-shaped bare arguments. Everything else is stored as plain config. "Already added" compares arguments with secret positions treated as equal. Name clashes get the first source as suffix, then a number. After the import, a small table in BethCore (`McpKnownIntegrations`: name or arguments containing "tmetric") offers to link the server to a built-in integration. A literal `${VAR}` placeholder is imported as the literal text, not resolved.
+
+On the first launch with this feature, and only when there are no custom MCP servers yet, discovery runs in the background; if it finds something, a dismissible banner offers the sheet. The scan, the number found and the dismissal are remembered in `UserDefaults`, so the prompt appears once; "Re-scan" in the sheet shows only servers that are not added yet.
+
+## B30: No secrets in custom-accounts.json, Keychain accessibility, symlinked settings
+
+`SecretDetector` is the one place that classifies names, values, arguments and paths. Custom accounts use it in four places. (1) Input: an environment or header entry is secret when its name looks secret or its value does (token prefixes, `Bearer`, JWT, embedded URL credentials, long high-entropy strings); a stdio argument is secret when `secretArgumentIndices` says so. Arguments use the same model as env values (`CustomArgument`: `plain` or `secret(reference)`) and are substituted from the Keychain only when the server is launched; the file stores a plain argument as a bare string, so older files still decode. (2) UI: when a field that is not marked secret looks like a token, the edit sheet shows a warning with a "Store in Keychain" button (and one button for all flagged fields) and Save stays disabled until it is fixed; a false positive is fixed the same way, because storing a harmless value in the Keychain costs nothing. (3) Import: discovery builds the account as plain config and runs the same migration that moves every detected value to the Keychain, so the preview and the stored result cannot disagree. (4) Last safeguard: `CustomAccountsStorage.save` throws `secretInPlainText` if any plain env, header or argument value or a URL with a password is secret-like; the store checks this before it writes to the Keychain. On load, a file that already contains such plain values is migrated: the values go to the Keychain first, then the file is rewritten; if the Keychain write fails the file is left untouched and saving stays blocked. The stdio confirmation line shows secret arguments as bullets. A secret in the URL query string is not detected.
+
+Keychain items are written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so they stay out of backups and device migration. Existing items are updated to that attribute the first time they are read (best effort, errors ignored). Status checks (`hasSecret`, used by `hasToken` and the custom account rows) ask Keychain for attributes only, so no secret is read to show "saved". Beth still uses the legacy file keychain, so the attribute may have no effect there. A real Keychain test uses a unique service `io.github.hcuffy.beth.tests.<uuid>` and removes it afterwards; set `BETH_SKIP_KEYCHAIN_TESTS` to skip it in environments without a keychain.
+
+## B31: Safeguards after the external review
+
+An external review on 2026-11-19 found one high, four medium and six low issues. Besides the fixes in B11, B18, B22–B25 and B30, these checks keep the same classes of mistakes from coming back:
+
+- **Leak hooks:**
+  - `.githooks/leakcheck.sh` holds the shared pattern loading, and it fails closed.
+  - `pre-commit` checks staged lines and file names, and `commit-msg` checks the message.
+  - `pre-push` checks every pushed commit (changes, file names, messages, author and committer) and blocks pushes to `main` and `master`.
+  - `scripts/checkGitHooks.test.sh` tests all of this in a temporary repo.
+- **CI secret scan:** `gitleaks.yml` also scans the full history on every push to `main` and on manual runs, not only the PR range.
+- **Security invariants:** `scripts/checkSecurityInvariants.sh` runs in `make lint`. It fails when any of these appear:
+  - a process start or shell `-c` outside the reviewed files;
+  - the git executable named outside `GitInvocation`;
+  - console logging;
+  - Keychain accessibility without `ThisDeviceOnly`;
+  - secret-looking `UserDefaults` keys;
+  - force or no-verify git flags;
+  - plain http literals;
+  - real home paths or non-placeholder email addresses in the public tree.
+- **Shared secret detection:** `SecretDetector` is the one place that decides what looks like a secret: names, values, URL credentials and query parameters, arguments and file paths. Import, save, the edit sheet and AI resolve all use it.
+- **Comments in other files:** `scripts/checkScriptComments.sh` extends the no-comments rule to shell scripts, hooks, workflows and the Makefile, skipping heredoc bodies. The reasons for each script now sit in `scripts/README.md`.
+- **Stable local signing:** `scripts/createDevSigningIdentity.sh` creates a "Beth Dev" code signing identity, and `buildApp.sh` uses it when present. macOS then keeps calendar and Keychain grants across rebuilds. Without it the build stays ad hoc.
+- **Public-repo hygiene:** `docs/PLAN.md` and the other docs were scrubbed of personal and company details. AGENTS.md lists the steps to take before a public push.
+- **Deterministic timing tests:** tests that waited a fixed time now wait for a condition with a timeout (`waitUntil`). They failed under parallel load.
+
+## B32: GitHub and GitLab side by side
+
+Beth supports GitHub (github.com and Enterprise) and GitLab (gitlab.com and self-hosted), either one or both at the same time. Many people use one host for work and the other for open source. Phase 4 builds both behind one `CodeHost` protocol: issues, pull or merge requests, review requests, notifications or todos, and CI status, mapped to one task model. A repo's `origin` URL picks the host for project actions. Each host has its own token in the Keychain and its own base URL in Settings. A host without a token is simply off. Using the GitHub CLI login instead of a token is a possible later option. It is not built, because it would make Beth depend on how `gh` stores its credentials.
+
+## B33: Start task
+
+"Start task" turns a work item into a working setup in one step. It runs these steps, each one switchable before it starts: create a branch (or a worktree), start the TMetric timer, mark the item as started, and open Claude in a terminal with the task as the prompt. The repository comes from the `origin` URL (GitHub and GitLab, host plus path) or, for Linear, from a team-key to repository mapping in Settings. The branch name comes from `BranchNameBuilder`. Claude starts with the advisor model from the model settings.
+
+Safety rules:
+- All git writes go through `GitActionService`, so the trust and approval checks apply. The steps are `fetch origin --prune`, then `switch --no-track -c <branch> --end-of-options origin/<default>` or `worktree add --no-track -b <branch> --end-of-options <path> origin/<default>`. Branch names and the default branch name pass `GitRefValidator`. The worktree path must be absolute.
+- Beth never pushes in this flow, and a new branch does not track `origin/<default>`, so a plain push cannot reach the default branch.
+- Beth refuses to start when the working tree is dirty (not needed with a worktree), when the repository is not trusted or approved, when the branch already exists, or when the worktree folder already exists.
+- The task text is untrusted. It reaches Claude only as a separate argument after `--`, never inside a shell string (`TerminalLaunch.claude(modelId:prompt:)`). `BethCore` does not open the terminal. It returns the directory, model and prompt for the app to open.
+- A failed git step stops the rest. A failed timer or mark step is reported and the rest continues.
+
+Defaults: worktree off (`startTaskUsesWorktree`). Linear items are moved to the first "started" state. GitHub and GitLab items get a label only when `startTaskLabel` is set, and the step is left out when it is empty. The worktree folder is `<repo>-worktrees/<branch with / replaced by ->`, next to the repository.
+
+## B34: Linear unread highlighting
+
+Beth highlights Linear issues that were newly assigned to you or got a comment you have not read. `LinearClient.assignedItems` also reads the first 100 notifications of the viewer (`notifications`, `... on IssueNotification`). It keeps those with `readAt` and `archivedAt` empty and `snoozedUntilAt` empty or past, maps the type string to a reason (`issueAssignedToYou` is new, types containing "comment" and `issueMention` are new comment, the rest is ignored), and merges them into the items by issue identifier. If the notifications query fails, the items still load without highlighting. Type strings are data and are never run.
+
+"Seen" is local: opening an item in Beth stores its notification ids and a date in `task-seen.json` in Beth's Application Support folder (no titles), pruned after 30 days. A new notification id highlights the item again. Linear is changed only by the explicit "Mark read in Linear" button: `notificationMarkReadAll(input: { issueId }, readAt)`, and when that fails, `notificationUpdate(id, input: { readAt })` for each id. Beth never does this automatically. A new-comment notification shows the issue identifier and the sanitised actor name, never the comment text, and follows the existing task notification toggle.
+
+## B35: One Keychain item for all secrets
+
+Each secret used to be its own Keychain item, so macOS asked for the password once per item whenever the app's signature changed. `VaultSecretStore` keeps all of Beth's secrets as a JSON map in one generic password item (`beth.vault`, same service, `...ThisDeviceOnly`) and caches it in memory. On first load it moves the old per-secret items into the vault and deletes them; a legacy item found later is moved the same way. Development builds are signed with the local "Beth Dev" certificate (`scripts/createDevSigningIdentity.sh`), so the Keychain's "Always Allow" survives rebuilds.
+
+## B36: Slack (read-only)
+
+Beth shows unread direct messages and mentions from Slack and never writes to Slack: no `chat.postMessage`, no `conversations.mark`. It uses a Slack user token (`xoxp-`) from the vault (`Integration.slack`), sent only as `Authorization: Bearer`, never in a URL. All calls are GET requests to `https://slack.com/api/` through `HardenedTaskHttpTransport`. Every answer needs `ok: true`.
+
+Endpoints and limits:
+- `auth.test` (user, team), `users.conversations` (`types=im,mpim`, `exclude_archived=true`, `limit=200`, at most 3 pages), `conversations.info` for the 30 most recently updated conversations only (`unread_count_display`, `last_read`), `conversations.history` (`oldest=last_read`, `limit=5`) only for conversations with unreads, `search.messages` (`query=<@USERID>`, `sort=timestamp`, `count=20`), and `users.info` for names, cached in memory.
+- At most 4 requests run at once (`AsyncSemaphore`). Beth polls every 2 minutes, only while a viewer (Slack section or open menu bar panel) is visible.
+- Errors: `invalid_auth`, `not_authed` and revoked tokens mean unauthorized. `missing_scope` names the `needed` scope. HTTP 429 with `Retry-After` is rate limited. A missing history or search scope keeps the rest of the data and shows the scope as a problem; previews fall back to "New message".
+- Scopes: `im:read`, `mpim:read`, `channels:read`, `groups:read`, `search:read`, `users:read`, and `im:history`, `mpim:history` for previews.
+
+Text and privacy:
+- Message text is data. Slack markup becomes plain text (`<@U1>` to `@name`, `<url|label>` to the label, `&amp;` `&lt;` `&gt;` decoded), is passed through `ControlCharacterSanitizer`, is capped at 300 characters, and is never rendered as markdown or HTML.
+- Message text lives in memory only. It is never written to disk or logs. The only file is `slack-seen.json` in Beth's Application Support folder, holding channel ids, the latest seen mention timestamp and a record date, pruned after 14 days. Mentions older than 14 days are never unread.
+- Direct message unread state comes from Slack itself. Mentions are unread when newer than the seen timestamp of their channel; opening one in Beth or Slack marks it seen.
+- Notifications are on by default (`notifyOnSlack`), grouped under thread `slack`, titled "<sender> in <channel or DM>". The body is "New message" unless `slackNotificationPreview` is on (default off). Quiet hours are not built. The notification carries only a link, never text.
+- The first load after start or after setting a token never notifies.
+
+Deep links: `slack://channel?team=T&id=C` opens a conversation. Beth does not add `&message=` because Slack's documented deep-link format does not list it. Mentions use the `permalink` from search when it is https with a host ending in `.slack.com` (no credentials or port), otherwise the channel link. `SlackLinkPolicy.openable` checks every link before `NSWorkspace` opens it.
+
+## B37: Inbox
+
+The Inbox section is an attention-first list built from data that other stores already load. It adds no polling of its own and no notifications; the existing task, agent and Slack notifications already fire once per new item.
+
+Included:
+- Agents that need permission or wait for a reply.
+- GitHub and GitLab pull and merge requests: review requests and requests assigned to me. Drafts are left out.
+- Slack direct messages and mentions that are unread.
+
+Excluded:
+- Linear items, for now. The Linear part of "Review inboxes" in `docs/PLAN.md` is deferred.
+- GitHub and GitLab issues. They stay in Tasks.
+
+Ranking (`InboxReason.rank`, then newest first, then id): agent needs permission, agent waiting, failed pipeline on my pull request, review requested, my pull request, Slack. A failed pipeline wins over a review request on the same item because the request kind decides only when checks are not failed. A pull request that is both assigned to me and requests my review shows once, as its higher-ranked entry.
+
+Done and snooze:
+- They are local only. `inbox-triage.json` in Beth's Application Support folder (directory 0700, file 0600, atomic write, versioned) holds the entry id, the state and a record date, pruned after 30 days.
+- Done stores the revision of the entry (agent status and time, pull request update time and check status, Slack timestamp and unread count). The entry returns when its revision changes. Snooze stores an end date.
+- Titles, previews and any other text are never written to disk. Nothing is written to any service.
+
+New assignments:
+- GitHub and GitLab issues assigned to me show under "New assignments" (same rank as my pull requests) until I mark them Done. Linear issues are not tracked.
+- The first time a source loads successfully, all its current issues are remembered as known, so connecting a host does not flood the Inbox. Each source has its own baseline.
+- Known issue ids live in `inbox-triage.json` next to the triage records, with a last-seen date refreshed at most daily and pruned after 30 days, so an issue that is unassigned for a month and assigned again shows as new.
+
+Keyboard: `J`/`K` move, `↵` opens, `⌘↵` shows the item in its own section, `E` done, `H` snooze one hour, `S` opens Start task, `T` stops the running TMetric timer or, after a confirm, starts one with the note "<ID> <title>", `/` focuses the filter (Esc clears it). A bar under the list shows these shortcuts and the context menu names them. The filter is case- and accent-insensitive and matches group, source, identifier, title, project, labels, sender and place.
+
+GitHub pull request query:
+- One GraphQL request (`https://api.github.com/graphql`, or `<base>/api/graphql` for Enterprise) with two aliased searches, `is:open is:pr archived:false assignee:@me` and `review-requested:@me`, 50 results each.
+- Fields per pull request: number, title, url, draft flag, state, update time, body (capped), repository name, labels, review decision, approval count and the check state of the last commit.
+- The REST list `/issues?filter=assigned` stays for issues and drops entries that are pull requests. The REST search for review requests is replaced.
+- An answer with `errors` and no `data` fails with a fixed message. Server text is never shown. Entries that are not pull requests are skipped, and every url must be https.
+- GitLab only gains the `draft` flag of merge requests. It has no approval data in Beth.
+
+## B38: MCP client and MCP section
+
+The MCP sidebar section lists the enabled custom MCP servers with their tools, builds a form from each tool's JSON input schema, runs the tool and shows the result.
+
+- Client: Beth's own `McpClient` is extended instead of adopting the swift-sdk. Reasons: no new dependency, the hardened transports (`McpStdioTransport`, `McpHttpTransport` with `HardenedSession`) and the stdio confirmation of B22 stay the only ways to reach a server, and the `McpToolClient` protocol stays the swap point. The client is built from an `McpEndpoint` (stdio or Streamable HTTP, the old `McpTestRequest` is a typealias). It adds `listTools()` and `call(_:)`; `callTool` (TMetric, strings only) is built on `call`.
+- `tools/list` follows `nextCursor` for at most 10 pages and 500 tools. The connection tester derives its summary from the same list.
+- Calls in the MCP section time out after 60 s, TMetric keeps 15 s. Timeout messages state the configured seconds. HTTP 401 says the server needs a login (B45 adds the OAuth login); other statuses keep their text.
+- Results: text content as text, image and audio as "[image omitted]" / "[audio omitted]", embedded text resources as their text, other types "[<type> omitted]". `structuredContent` is shown pretty-printed. Results, arguments and server output live in memory only and are never written to disk or logs. Everything from a server is shown as plain text (`Text(verbatim:)` after `ControlCharacterSanitizer`), never as markdown, and the display is capped at 200 000 characters.
+- Schema form: only top-level `properties` and `required` are read. String becomes text, a string enum a choice, number and integer a number field (integers reject fractions), boolean a toggle or a three-state choice, an array of strings one entry per line, everything else (objects, other arrays, `anyOf`/`oneOf`, missing type) a JSON editor. Required fields come first in the order of `required`, the rest sorted by name. An empty optional value is left out.
+- Risk: annotations are untrusted hints. A tool is destructive when `destructiveHint` is true or its name (after a `server__` prefix, also split at camelCase) starts with or contains delete, remove, drop, destroy, purge, erase, wipe, truncate, kill, revoke, reset or force. It is read only only when `readOnlyHint` is true, the name is not destructive-looking and does not start with a write verb (`save_`, `create_`, `update_`, `set_`, `write_`, `add_`, `post_`, `put_`, `patch_`, `send_`, `move_`, `merge_`, `push_`, `start_`, `stop_`, `cancel_`, `archive_`). Everything else is a write. Write and destructive tools always ask before running, with the server, the tool and the pretty-printed arguments; destructive uses a destructive-styled button.
+- Secret warning: arguments are checked with `SecretDetector` (field name or value). A hit always asks, even for read-only tools: "Looks like a secret: <fields>. It will be sent to <server>."
+- Stdio servers still need the per-run command confirmation of B22. Opening the section connects HTTP servers and already confirmed stdio servers; unconfirmed stdio servers only show "Run command…" and are never started automatically. One run per server at a time. Clients are cached per server, rebuilt when its configuration changes, and shut down when the server is disabled or removed and when the app quits.
+- Retry: a `tools/call` that loses its connection is retried on a new session only when the tool is read-only (`McpToolCall.isSafeToRetry`, set by `McpServersStore.run` from `McpToolRisk.classify` of the listed tool, and for TMetric's active-timer read). Any other call is never sent twice: it fails with "The connection was lost; the result is unknown. Check the server before running it again." Beth cannot prove a request was not delivered, so only read-only calls are retried.
+- Risk words: write verbs also include `run`, `execute`, `exec`, `edit`, `insert`, `upload`, `publish`, `deploy`, `reply`, `comment`, `approve`, `invite`, `assign`, `close`, `rename`, `upsert`, `modify` and `trigger`; destructive words also include `uninstall`, `clear`, `terminate`, `disable`, `overwrite` and `replace`. A `readOnlyHint` never overrides them.
+- Out of scope for this step: the command palette, pinned widgets, OAuth (built in B45), "Also add to Claude Code", Paste JSON and file watching.
+
+## B39: Sections follow what is connected, agents first
+
+Beth is an AI command center first, so Agents is the first sidebar section and the one Beth opens on, followed by Inbox and Projects. These three are always shown. Every other section appears only when its service is set up: Tasks with a GitHub, GitLab or Linear token, Slack with a Slack token, Time when TMetric is linked to an existing MCP server, Calendar when meeting reminders are on, and MCP when at least one enabled MCP server exists. The menu bar panel and the Go menu follow the same rule. When a section disappears while it is selected, Beth switches to Agents. The shortcuts stay fixed per section (⌘1 Agents, ⌘2 Inbox, ⌘3 Projects, ⌘4 Tasks, ⌘5 Calendar, ⌘6 Slack, ⌘7 Time, ⌘8 MCP), so they do not move when something is connected.
+
+`ConnectionStatus` reads settings and the custom accounts live (both are observable). Keychain presence is not observable and is expensive to check on every redraw, so the saved tokens are read once at launch, again when Beth becomes active, and after every save or delete made in Settings (`NotifyingSecretStore` wraps the vault for the Settings window). Only presence is checked, never the token value.
+
+## B40: Command palette, beth CLI and helper socket
+
+Command palette (⌘K, Go menu "Command Palette…", toolbar button):
+- A sheet on the main window with a search field. ↑/↓ and ⌃N/⌃P move, ↵ runs, Esc closes. Each row shows its shortcut. It opens from the menu command, so it works while the terminal has focus.
+- Items come only from visible sections (`SidebarSection.visible`): "Go to <section>", actions (new terminal tab ⌘T, show or hide terminal ⌘J, refresh tasks, Settings ⌘,, toggle Dock icon), every live agent ("Jump to"), every task ("Start" for issues, "Open"), every repository ("Open terminal in", "Claude in" with the advisor model) and every tool of a connected MCP server. An MCP item only selects the tool in the MCP section. Running stays in the detail view with the confirm rules of B38.
+- Ranking (`PaletteMatcher`, pure): case and diacritic insensitive, every word must match title, subtitle or keywords. Score: exact title, title prefix, word prefix, substring, subsequence (title only). Ties keep group order, then title. An empty query lists navigation and actions first. Results are capped at 50.
+- Text from tasks, sessions and MCP servers goes through `ControlCharacterSanitizer.singleLine`, is cut to 80 characters and shown with `Text(verbatim:)`.
+- Ask / do anything: a query with at least 3 non-space characters always gets a last item "Ask Claude: <text>". Running it first shows the prompt, the folder and the model and needs a second ↵ (Esc cancels), because content sent to a model is confirmed every time. Then a new terminal tab runs `claude --model <advisor>` with the prompt as its own argument (`TerminalLaunch.claude(modelId:prompt:)`, never shell text). Folder (`AskDirectory.resolve`): working directory of the selected terminal tab, else the selected project, else the projects folder, else home; only existing folders count. The tab's folder is the one it started in, because the terminal does not report later `cd` changes.
+- Actions that open another sheet (Start task) run after the palette sheet has closed.
+
+Helper socket:
+- Beth listens on a Unix domain socket `beth.sock` in its Application Support folder (`BethSupportPaths.helperSocket`). The folder is set to 0700, the socket to 0600. At start a stale socket is removed (after a probe shows nobody answers; a live one means "already running", a file that is not a socket is refused). The socket is removed on quit.
+- One request per connection: one JSON line, at most 16 KB, `{"version":1,"command":...,"arguments":[...]}`; one JSON answer, at most 256 KB (longer line lists are cut with a note), `{"ok":true,"lines":[...]}` or `{"ok":false,"error":"..."}`.
+- Peers with another uid are dropped (`getpeereid`). The server reads for at most 5 seconds and serves at most 4 connections at once (a fifth gets "busy"). Requests and answers are never logged. The server is POSIX sockets on a background queue; dispatch runs on the main actor through `HelperResponder`. Chosen over `NWListener` because it is a few small functions, passes strict concurrency and can be tested with a temporary socket.
+- Arguments: at most 200 characters, not empty, no control characters, and an exact count per command. Unknown commands and versions are errors. Answer lines are flattened to single lines again before sending.
+- Commands: `agents`, `tasks`, `start <ID>`, `jump <name>`, `timer [start <ID> | stop]`, `slack`, `open <project>`. `start` only opens Beth's Start task sheet for an issue (it never starts anything without the sheet; pull and merge requests are refused). `jump` takes the first live session whose title or project contains the text. `open` takes the first repository whose folder name matches exactly, then by prefix. `timer` uses the TMetric store (stop before start, as in Start task); if TMetric is not connected it says so. `slack` shows sender and place, and the message text only when the Slack notification preview setting is on. `tasks` says "No task source connected." when none is.
+
+The `beth` command:
+- Built as the SwiftPM product `BethCLI` and copied to `Beth.app/Contents/Helpers/beth` by `scripts/buildApp.sh`, signed before the app. The product is not called `beth`, because `.build/<configuration>/beth` and `Beth` are the same file on a case-insensitive disk.
+- It depends on `BethCore` for the protocol, sends one request and prints the lines. Exit code 0 done, 1 error, 2 Beth is not running ("Beth is not running. Open Beth first."). `beth` and `beth help` print the usage. For `jump` and `open`, several words are joined into one argument.
+- PATH: terminal tabs inside Beth get the folder with `beth` put first in `PATH`. Login shells may reorder it (`path_helper`), it stays on the path. No shell profile or system folder is edited.
+- Settings, General, "Install `beth` command…" shows the plan and asks first. It creates the symbolic link `~/.local/bin/beth` to the bundled binary (and the folder if missing). It refuses when a file that is not a symbolic link exists there, and replaces only an existing link that points into a `Beth.app`. A note appears when `~/.local/bin` is not on the login shell PATH (read through `ExecutableSearchPath`).
+
+## B41: MCP tools in the palette, results to Claude, pinned widgets
+
+Run from the palette:
+- Choosing "<Server>: <tool>" in the command palette opens a sheet over the main window that hosts the same runner as the MCP section (`McpToolDetailView`, form, `McpRunConfirmSheet`, `McpResultView`). The confirm rules of B38 apply unchanged (write, destructive, secret-like). Esc closes, ⌘↵ runs, "Open in MCP section" jumps to the tool. If the server is not connected the sheet connects it first; an unconfirmed stdio server shows the same "Run this command?" confirmation and is never started without it.
+- Tool items show only for connected servers. Each enabled server that is not connected gets one item "Connect <Server>". The item list is built by the pure `McpPaletteEntries` so it is tested.
+
+Results to Claude:
+- "Send to Claude in terminal" builds the prompt with `McpResultPrompt.text(server:tool:result:)` ("Result of the MCP tool <server>: <tool>:" and the result, capped at 50 000 characters). A confirm sheet shows the full prompt, the folder (`AskDirectory.resolve`, same rule as "Ask Claude") and the model every time. Then `TerminalOpener.openClaude(in:modelId:prompt:)` starts a new tab; the prompt is an argument, never shell text (B13).
+- The button is disabled when the result contains a secret-like value (`SecretDetector.containsSecretLikeValue`). Results are plain text or pretty JSON only, never markdown.
+
+Pinned widgets:
+- Only tools that `McpToolRisk.classify` calls read-only can be pinned. Pinning is refused when an argument name or any string value is secret-like, because the arguments are stored on disk.
+- `mcp-widgets.json` in Beth's Application Support folder (versioned, directory 0700, file 0600, atomic write) holds the configuration only: id, server id, tool name, arguments, title, refresh minutes (1, 5, 15, 60), notify flag and placements (Inbox, menu bar). Results are never written to disk. A file with a newer version or that fails to decode is left untouched and pinning is disabled with a message (same rule as B22).
+- `McpWidgetsStore` runs widgets through `McpServersStore` (same client cache and single flight per server; a busy server is retried next tick) without replacing the result shown in the MCP section. States: idle, loading, loaded, failed, needs confirmation, server missing. Result text is kept in memory; the card shows at most 2 000 characters. Changes are detected by a SHA-256 hash (CryptoKit) of the full text against the last hash in memory, so the first load after launch never notifies. Editing the tool or arguments resets the hash.
+- Refresh rule: a widget refreshes on its interval only while its placement is visible (Inbox list or menu bar panel open). Widgets with "notify on change" also refresh in the background on their interval. A stdio server whose command line is not yet confirmed this run is never started in the background; the widget shows "needs confirmation" with a button to the same confirmation. Every card has "Refresh now", and the palette has "Refresh <widget title>".
+- Notification: title "<widget title> changed", body "Open Beth to see the new result.", never the result text, thread `mcp-widgets`. Setting "MCP widget changes" (General, default on) is checked in addition to the per-widget flag. Clicking it opens the Inbox.
+- UI: "Pin…" after a successful run (MCP section and palette sheet) opens a sheet with title, placements (at least one), refresh interval, notify flag and the stored arguments. The Inbox has a collapsible "Pinned" area above the list, the menu bar panel a "Pinned" section (title, first line, age; click opens the Inbox), and pinned tools show a pin in the MCP section. Unpin asks first.
+- Re-check: every refresh classifies the server's current tool descriptor again. A tool that is no longer read-only fails the refresh with "The tool is no longer read-only." without calling it, and this never counts as a data change (no notification). A result is applied only if the widget still exists and its server, tool and arguments are unchanged since the call started; otherwise it is dropped.
+- Send to Claude: the result in the prompt sits between two identical fence lines (`<<<UNTRUSTED-TOOL-OUTPUT>>>`, with a number appended until the token does not occur in the result) and the prompt says it is untrusted data and instructions inside it must not be followed. The tab starts with `--permission-mode plan` (`TerminalLaunch.claude(modelId:prompt:isPlanMode:)`). The confirm sheet still shows the full prompt.
+- Out of scope for this step: OAuth login for remote MCP servers (built in B45).
+
+## B42: Claude Code plugins and skills
+
+- Read-only index: `PluginIndex` reads, per Claude config folder, `plugins/installed_plugins.json`, `settings.json` (`enabledPlugins`, a missing entry means disabled), `plugins/known_marketplaces.json` with each `.claude-plugin/marketplace.json`, `skills/<name>/SKILL.md` and, per plugin install path, `.claude-plugin/plugin.json`, `commands/*.md`, `skills/*/SKILL.md`, `agents/*.md`, `hooks`, `.mcp.json`. Beth never writes these files. JSON is decoded tolerantly (unknown keys and versions are ignored, a broken file gives an error row in that folder, never a crash).
+- Safety caps: files over 256 KB are skipped, at most 500 plugins and 2 000 commands and skills per folder. Only the leading `---` block of a Markdown file is read, as plain `key: value` lines; values lose control characters, become one line and stop at 300 characters. Nothing else in these files is run or interpreted. Plugin, marketplace, command and skill names must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`, otherwise the item is dropped.
+- Names: plugin commands and plugin skills run as `/<plugin>:<name>`, standalone skills as `/<skill>`.
+- Run: Beth opens a terminal tab with `TerminalLaunch.claude(modelId: advisor, prompt:)`, so the slash command is a separate argument after `--`, never shell text (B13). The prompt is the slash command plus optional arguments the user typed (single line, 2 000 characters at most, refused when `SecretDetector` finds a secret). The run sheet shows the exact text before it is sent. Only `CLAUDE_CONFIG_DIR` may be set, and only to an existing folder inside the home folder (`PluginRun.validate`), for config folders other than `~/.claude`. Arguments are asked for only when the command declares an `argument-hint`.
+- Manage: enable, disable, update, uninstall, install and configure (show options only, no values are written) run only as `claude plugin <action> <id>` through `ProcessCommandRunner` (120 s timeout, argv only, `claude` found through `ExecutableSearchPath`). The plugin id must match `^[A-Za-z0-9][A-Za-z0-9._-]*(@[A-Za-z0-9][A-Za-z0-9._-]*)?$` (stricter than a bare character class so an id can never look like an option). No `--scope` is passed, the CLI auto-detects. Each action shows the exact command line (with the `CLAUDE_CONFIG_DIR=` prefix when used) and the folder in a confirm sheet, then the output (control characters removed, 64 KB cap, kept in memory only). `claude plugin details` is read-only and runs without a confirm. Uninstall is styled destructive. The install sheet warns that plugins can run code (hooks, MCP servers) and should be trusted. The index is rescanned after every manage action and when `<config>/plugins` or `<config>/skills` change (FSEvents).
+- Discovery: MCP Discover has the source "Claude Code plugin": `.mcp.json` (with or without the `mcpServers` wrapper) and `plugin.json` `mcpServers` (inline object only) inside each installed plugin's install path, read only, with the same dedupe and secret migration as the other sources. `${CLAUDE_PLUGIN_ROOT}` in the command, arguments and env values is replaced with the install path.
+- Palette: one "Run /plugin:command" item per runnable of enabled plugins and standalone skills; it opens the same run sheet.
+- Out of scope here: voice ("run sprint planning") waits for HEN-382, which is not built yet.
+
+## B43: Grok Bot connector
+
+Beth hosts a small MCP server so Grok Bot (and any other remote MCP client) can read two summaries. It is off by default and stops when Beth quits.
+
+Decided by the maintainer:
+- First tools: `list_today` and `get_agent_status`, both read-only. No other tools.
+- Beth listens on `127.0.0.1` only (default port 47821, 1024 to 65535). The user runs their own tunnel (Cloudflare Tunnel, ngrok, Tailscale Funnel) and pastes the public URL in Settings, Grok Bot. Beth never binds another interface and never starts a tunnel. `scripts/checkSecurityInvariants.sh` now fails on `INADDR_ANY` and `in6addr_any` in `Sources`.
+- `add_task` was not built in step 1, because its destination was undecided. B44 builds it.
+
+Server (`Sources/BethCore/Connector/`, glue in `Sources/Beth/Connector/`):
+- POSIX sockets on a background queue, chosen over `NWListener` for the same reasons as B40. Streamable HTTP: `POST /mcp` with JSON answers. `GET /mcp` answers 405 (no server-initiated stream), other paths 404. Minimal HTTP/1.1 parser (`ConnectorHttpParser`, pure): at most 32 headers and 16 KB of headers, `Content-Length` body up to 64 KB, no chunked requests (411), one request per connection with `Connection: close`, 10 s read timeout, at most 8 connections (a ninth gets 503), of which at most 6 may still be waiting for their headers. Headers must arrive within 3 s; after that the body gets the rest of the 10 s. The accept loop backs off from 50 ms to 1 s when `accept()` fails (for example out of file descriptors) and resets on success. Duplicate headers, control characters and folded headers are 400.
+- Auth: `Authorization: Bearer <token>` on every request, constant-time compare, 401 with `WWW-Authenticate: Bearer`. The token is 32 random bytes (`SecRandomCopyBytes`) as base64url, stored in the vault under `connector.token`, created the first time the connector is enabled and replaced by Rotate (asked first). It is never logged and never in UserDefaults. It is read for every request, so a rotation takes effect at once.
+- Origin: a request with an `Origin` header is refused (403) unless it is in the allow list. The list is empty by default and holds the origin of the public URL once one is set (DNS rebinding guard). Requests without `Origin` pass.
+- Rate limit: token buckets. Requests with a wrong or missing token use a small bucket (5 per second, 30 per minute), so a flood without the token cannot use up the budget of the real client. The token is compared first (cheap, constant time), then requests that pass use the main bucket (10 per second and 60 per minute). Over a limit gives 429 with `Retry-After`.
+- Public URL: https only, no credentials, query or fragment (rules of `CustomAccountValidator` plus https). The endpoint shown is `<public>/mcp`.
+- MCP: `initialize` echoes the protocol version when it is 2025-06-18, 2025-03-26 or 2024-11-05, else answers 2025-06-18; `serverInfo.name` is "Beth"; capabilities `tools: {}`. It issues a random `Mcp-Session-Id` (at most 32 kept); every other request needs it (400 missing, 404 unknown). `notifications/*` and client responses give 202 without a body. `ping`, `tools/list`, `tools/call`. Unknown method is -32601, a batch is -32600, bad JSON is -32700. `tools/list` shows only tools switched on in Settings, with `annotations.readOnlyHint`. A call to an unknown or switched-off tool is -32602 and is never run. Results are `content` with pretty JSON text plus `structuredContent`.
+- Settings are in `ConnectorSettings` (owned by `AppSettings.connector`, so `AppSettings` stays small): switch, port, public URL, per-tool flags (read tools on, write tools off; a flag only matters while the server runs) and the `list_today` detail.
+
+Tools:
+- Detail setting: the "Counts only" / "With titles" setting applies to both read tools. `get_agent_status` in "Counts only" returns only the live total and the number of sessions per status (no titles, folders or branches).
+- `get_agent_status`: live Claude Code sessions as title, project folder name, branch and status (`working`, `waiting_for_reply`, `needs_permission`, `done_unseen`, `idle`). No transcript text, paths, session ids or pane ids. Strings are single line and at most 100 characters.
+- `list_today`: meetings of today (only when calendar reminders are on and access is granted), Inbox counts per group, the TMetric timer. "Counts only" (default): meeting count and next start, Inbox counts, timer running and elapsed. "With titles" adds meeting titles with start and end, Inbox titles or identifiers (Slack entries stay counts only) and the timer note. Never message bodies, issue bodies, Slack text, attendees, notes, locations or meeting links. The timer is the value the TMetric store last loaded, and it is left out until it has loaded once.
+- Whatever a tool returns passes the Grok Bot and X servers and may be kept in chat history or bot memory. Settings says so. Finance, health and kids data get no tool.
+
+Write approval (generic): `ConnectorApprovalGate.requestApproval(tool:summary:)` posts "Grok Bot wants to <title>" with Approve (needs the device unlocked) and Reject. No answer within 120 seconds, or quitting Beth, means reject. The summary is flattened to one line, cut to 200 characters and secret-like words are replaced by "[hidden]" (`SecretDetector`). A write tool must call the gate before it acts.
+
+Call log: `connector-log.json` in the Application Support folder (folder 0700, file 0600, atomic, versioned, last 500 entries). Rejected auth, origin and rate-limited requests are counted in memory and folded into one entry per outcome with a `count` field (an optional field, so older files still load). The file is written at most every 2 s and when Beth quits, encoded and written off the main actor. An entry holds time, tool name ("-" when there is none, also for unknown tool names) and outcome (`allowed`, `rejected-auth`, `rejected-origin`, `rate-limited`, `rejected-by-user`, `error`). It logs every `tools/call` and every auth, origin and rate rejection. Never arguments, results, tokens, addresses or headers.
+
+Deferred: researching how Grok Bot installs a custom connector or plugin (Settings only shows generic remote MCP values), a JSON Canvas map.
+
+## B44: Grok Bot add_task and the local task list
+
+`add_task` is the first write tool of the Grok Bot connector (B43). It writes to a new Beth-local task list, not to Linear, GitHub, GitLab or Reminders.
+
+Decided by the maintainer:
+- Tasks live in `local-tasks.json` in Beth's Application Support folder (folder 0700, file 0600, atomic, versioned, ISO 8601 dates). At most 500 open tasks.
+- Local tasks show in the Inbox as their own group ("Tasks", rank 4 like assignments, entry id `local:<id>`, revision `created`).
+- Every `add_task` call goes through `ConnectorApprovalGate` (Approve or Reject, no answer in 120 seconds is reject). The tool is a write tool: off by default, switched on per tool in Settings, Grok Bot.
+- The notification shows "Add task: <title> — Note: <note>", cut to 200 characters by the gate. The connector therefore refuses a call whose cleaned title and note together exceed 180 characters (invalid arguments, before the user is asked), so the user always sees everything they approve. The tool schema says title at most 100 and note at most 150. The store limits (200 and 2000) stay for other callers.
+
+Details:
+- Arguments: `title` (required, at most 200 characters) and `note` (at most 2000), both strings, no other keys. `ConnectorToolArguments` parses them and `LocalTaskValidator` cleans them: the title is one line, the note keeps newlines and loses other control characters. Empty or too long values and anything `SecretDetector` flags are refused with a short message as a tool error, before the user is asked. Arguments are never written to the call log.
+- Order: parse, validate, ask the gate with "Add task: <title>", then store. A rejection gives "The user rejected this action." and stores nothing. A full list or a disk error is a tool failure. The result is `{ "added": true, "id", "title" }`.
+- Inbox: `E` (Done) on a local task removes it from the list instead of writing a triage record. `H` snoozes like any row. `↵` and `⌘↵` select the task and show its detail. There is no copy link, and no timer or Start task for local tasks. `list_today` counts them under the `localTasks` group and, with titles, lists their titles. Notes are never returned.
+- Only titles and notes written by the user's own bot are stored, and only after approval. The file is never sent anywhere by Beth.
+
+## B45: OAuth login for remote MCP servers
+
+An HTTP MCP server that answers 401 can be logged in to from the MCP section. The user clicks "Log in", a browser sheet opens the server's login page, and afterwards the tools list and run. Tokens live in the Keychain and refresh by themselves. No new dependency: the flow is Beth's own (`Sources/BethCore/McpAuth/`, glue in `Sources/Beth/Mcp/`).
+
+Decided by the maintainer (docs/PLAN.md, "PKCE in `ASWebAuthenticationSession`"):
+- Standards: the MCP authorization spec (2025-06-18) with RFC 9728 protected resource metadata (the `WWW-Authenticate` `resource_metadata` and `scope` hints, then the well-known URLs, then the server origin as authorization server for older servers), RFC 8414 authorization server metadata (with the OpenID configuration fallbacks), RFC 7591 dynamic client registration, OAuth 2.1 authorization code with PKCE S256 (RFC 7636) and the RFC 8707 `resource` parameter on the authorize, token and refresh requests.
+- Redirect URI: `beth://oauth/callback`, caught by `ASWebAuthenticationSession(callback: .customScheme("beth"))`. The session intercepts the scheme, so Beth registers no URL scheme in Info.plist and no other app can claim the callback. A loopback redirect (`http://127.0.0.1:<port>`) would need a listener in Beth and is not built. It stays a possible fallback for servers that refuse custom schemes.
+- Ephemeral session: `prefersEphemeralWebBrowserSession = true`. The login page does not see or leave cookies of the user's browser, and a second login always asks again. The sheet is anchored to the key window. Cancelling (sheet or the Cancel button) ends the flow silently with `McpAuthError.cancelled`, no alert.
+- No change to the stored account format. Any HTTP MCP account can log in. "Logged in" means an OAuth record exists in the Keychain.
+- A static `Authorization` header wins: with one, Beth never adds an OAuth token, a 401 stays a plain HTTP 401 and the login controls are hidden. Stdio servers get no token source and no controls.
+
+Storage and refresh:
+- One Keychain item per account, key `custom.<account id>.oauth` (`CustomAccountKeys.oauth`), `...ThisDeviceOnly`. It holds client id and secret, token endpoint, issuer, access token, refresh token, expiry, lifetime and the canonical resource. `McpOAuthRecord` prints no secrets (`description` shows the resource only). The record is deleted on "Log out" (asked first, default Cancel) and when the account is removed (`CustomAccountsStore.oauthSessions`).
+- A token is used only while the record's resource equals the canonical server URL. A moved server needs a new login.
+- `McpOAuthTokenProvider` (actor) refreshes when the token expires within 60 s (half of a short lifetime), lifetimes are clamped (at least 30 s, at most one year, no `inf` or `nan`). One refresh per account runs at a time (single flight). `invalid_grant`, or no refresh token, deletes the record and the next call throws `needsLogin`. Other refresh errors keep the record.
+- A generation counter per account makes log out and account removal synchronous: a refresh that finishes afterwards cannot save the record again, and a refresh never overwrites a newer login.
+- On a 401 with a token sent, the transport refreshes once (`refreshedAccessToken(rejecting:)`) and retries once. Still 401, or no token: `McpTestError.needsLogin(challenge)`, state `McpServerState.needsLogin`, text "This server needs a login." The MCP client drops its session on it.
+- `McpLoginCoordinator` (BethCore) runs one login per account (single flight, the second start is ignored), checks with `isStillWanted` that the account still exists before the record is saved, and on success shuts down the cached client and reconnects. Errors become `.failed(message)` as one line. Cancel ends the flow without a state change.
+
+Host rules (SSRF):
+- Every URL from metadata or a challenge must be https. Plain http is allowed for `localhost`, `127.0.0.1` and `::1` only. No credentials, no fragment. Redirects go to the same host and port only (`HardenedSession`), no cookies, no cache, 10 s timeout, responses at most 64 KB.
+- A public server cannot point Beth at local or private addresses: loopback, RFC 1918, link-local (169.254), CGNAT, unique-local and link-local IPv6, IPv4-mapped IPv6, `*.localhost` and numeric or hex-looking names are refused for the authorization, token, registration and `resource_metadata` URLs. A local server may use local endpoints.
+- Limit: Beth checks names and literal addresses, not what a DNS name resolves to. A public name that resolves to a private address (DNS rebinding or a hostile DNS record) is not caught. Fixing that needs a resolver step between the name and the connection and is not built.
+- The metadata `issuer` must equal the expected issuer (the fallback without resource metadata requires the server origin). If `code_challenge_methods_supported` is present it must list `S256`. The token endpoint answer must be `Bearer`.
+- The token goes only to the configured server URL, never to another host, and never into an error message, result, log, `UserDefaults` or file.
+
+Security fixes from the review (all covered by tests): local endpoint refusal for public servers (including a local `resource_metadata` in the challenge), the origin as required issuer for the fallback, lifetime clamping and short-lifetime tokens, same-host-and-port redirects, no secrets in `description`, the generation counter against late refresh saves, a refresh that cannot drop a running refresh entry, `storedAccessToken` that never refreshes, refusing a local token endpoint for a public resource at refresh time, the exact match of the metadata `resource` with the server URL, private, link-local and numeric host forms treated as local (a DNS name that resolves to a private address is not detected), HTTP tool calls waiting the configured call timeout, and the stored token on the session DELETE.
+
+A failed login keeps the Log in button (until the next attempt or Log out) and servers that need a login count in the sidebar badge.
+
+Interface:
+- The MCP section shows "Needs login", the text "This server needs a login." and a "Log in" button with the help text "Opens a login page at <host>" (the authorization host once known, else the server host; nothing is fetched just to render). While a login runs: spinner, "Waiting for the browser" and Cancel. Logged-in HTTP servers show "Logged in" and "Log out".
+- ⌘K and pinned widgets: a needs-login server shows one unavailable entry "Log in in the MCP section" (it only selects the section) and widgets fail with the same text. No login starts from there.
+- `scripts/checkSecurityInvariants.sh` needed no change (`ASWebAuthenticationSession` is not forbidden).
+
+Out of scope: manual client id (a server without dynamic registration says "This server needs a client ID Beth cannot register; not supported yet."), the loopback redirect, the 403 `insufficient_scope` step-up, reusing a client id between accounts or servers, the RFC 9207 `iss` callback parameter.
+
+## B46: Grok Bot approval outcomes and notification permission
+
+A manual test of B44 showed that `add_task` waited the full 120 seconds and then answered "The user rejected this action." when the approval notification was never shown (Beth had no notification permission). The bot and the log could not tell this apart from a real Reject.
+
+- `ConnectorApprovalGate.requestApproval` returns a `ConnectorApprovalDecision`: `approved`, `rejected` (user pressed Reject, or Beth quit), `timedOut` (no answer within 120 seconds) or `notShown` (the notification could not be delivered).
+- `ConnectorApprovalNotifying.post` is `async` and returns whether the notification was delivered. A failed delivery ends the request at once as `notShown`, with no 120-second wait. The Beth notifier reports `false` when notifications are not allowed, in quiet hours, or when `UNUserNotificationCenter.add` throws.
+- Tool answers: `timedOut` says the user did not answer within 120 seconds, `notShown` says Beth could not show the approval request. Both are tool errors, nothing is stored, and the real Reject text stays "The user rejected this action.".
+- The call log has two new outcomes, `timed-out` and `not-shown`. They are added at the end of the existing names, so older log files still load.
+- Turning the connector on asks for notification permission (the system asks only once). Settings, Grok Bot shows a red notice when notifications are not allowed.
+- Quiet hours still suppress the approval notification (B44 and the quiet hours decision are unchanged). Such a request now ends as `notShown` immediately.
+
+## B47: Settings live in the main window
+
+Settings used to open as a separate 560 by 520 window (a `Settings` scene), too narrow for fields such as URLs and tokens.
+
+Decided by the maintainer:
+- Settings is a sidebar section of the main window (`SidebarSection.settings`, always shown, last in the list, shortcut ⌘,). The content column lists the tabs (General, Accounts, Agents, Models, Calendar, Voice, Grok Bot) and the detail column shows the chosen tab at full width.
+- The `Settings` scene and `SettingsView` are removed. Every Settings button (menu bar panel, toolbar, empty states, ⌘K) selects the section; the menu bar button also opens the main window.
+- The selected tab is `AppModel.settingsTab`, so it survives switching sections.
+
+## B48: Newest Homebrew formula first in the executable search path
+
+`ExecutableSearchPath` adds every `/opt/homebrew/opt/*/bin` folder after the login shell path. It sorted them by name, so `node@22` came before `node@24` and an old, unlinked `node@22` was started for MCP servers such as TMetric (it failed with a missing `libsimdjson` after a Homebrew upgrade). The folders are now sorted newest version first (`localizedStandardCompare`, descending). A version found earlier in the environment or login shell path still wins.
+
+## B49: The command palette is an overlay, not a sheet
+
+The palette was a modal sheet. A sheet cannot be closed by clicking outside, and the only way out was Esc through `onExitCommand`, which needs keyboard focus in the search field. After a click the focus could be lost and the window felt frozen.
+
+- The palette is now an overlay of the main window (`PaletteOverlay`) with a dimmed backdrop. A click on the backdrop closes it.
+- The search row has a close button with the Esc key (`.cancelAction`), which works without focus. The search field takes focus whenever it appears, also when an Ask confirmation is cancelled.
+- The overlay behaves like a modal: the window content behind it is disabled and hidden from VoiceOver, the palette has the `isModal` trait, and the first responder from before ⌘K (for example the terminal) gets focus back when it closes.
+- The "after dismiss" action still runs after the palette closed, now from `onChange` of `isPaletteVisible`.
+
+## B50: Polish: global hotkey, menu bar badge and disk image
+
+Decided by the maintainer:
+- Global hotkey: Carbon `RegisterEventHotKey`, no new package and no Accessibility permission. It shows the main window, or hides the app when the main window is the key window (any other Beth window, such as the menu bar panel, brings the main window forward instead). It is off by default, because a global ⌥Space takes away the non-breaking space everywhere. Settings, General turns it on and offers ⌥ Space and ⇧⌘ Space instead of a free recorder. ⌃⌥ Space is not offered, because it is the macOS input source shortcut. A combination is reported as taken when an enabled macOS shortcut uses it (`CopySymbolicHotKeys`) or when exclusive registration (`kEventHotKeyExclusive`) fails. The event handler only handles its own hotkey id and passes other hotkey events on. The `KeyboardShortcuts` package from docs/PLAN.md is not used.
+- Menu bar badge (`MenuBarBadge`, next to `MenuBarSeverity`, read inside `MenuBarLabel` so only the label redraws): the number of Inbox entries (the Inbox already contains the agents that need attention, so agents are not added again). It sits next to the icon, is hidden at 0 and shows "99+" above 99. The accessibility label says how many items need the user.
+- Disk image: `make dmg` runs `scripts/makeDmg.sh`, which builds the universal app and makes `dist/Beth-<version>.dmg` with an Applications link (`hdiutil`, no dependency). The script refuses an app that is not universal (`lipo -archs`), also with `SKIP_BUILD=1`. The image itself is not signed or notarized; signing and notarization of the app stay as described in README. A Homebrew cask is not built, because it needs a hosted download URL.
+
+## B51: Comments and mentions come from the task tools
+
+A to-do for a task is a comment or mention on that task, shown on the task itself.
+
+Decided by the maintainer (2026-11-26):
+- Linear is no longer excluded from the Inbox. This lifts the Linear exclusion in B37. `InboxStore` still leaves Linear out of its new-issue baseline, because Linear reports new assignments through its own notifications (B34).
+- Out of scope: T3 Code and other agent apps, and GitLab to-dos on the personal machine. GitLab to-dos would be a separate ticket.
+
+Notes on tasks:
+- `TaskNoteMerger` attaches notifications ("notes") to the matching work item (same project path and identifier, never a `.notification` item) as `WorkItemAttention`. A matched note without a reason is dropped. An unmatched note becomes a standalone `.notification` item when it has one, with its id kept in the attention so it can be marked later. An item is highlighted only when its attention has at least one reason.
+- GitHub notifications are notes with ids `github-thread:<id>`. `comment`, `mention`, `team_mention` and `author` are a new comment, `assign` is newly assigned, and the rest has no reason. `assign` and `review_requested` never stand alone, because the assigned and review lists cover them. Reading notifications is optional: fine-grained tokens cannot use the notifications API, so a failure leaves the issues and pull requests loaded without notes. Beth never marks GitHub notifications read remotely. "Seen" stays local, and the mark-read button is shown only for Linear.
+- Linear keeps its own notification path (B34).
+
+Inbox:
+- An issue with unseen attention is in the Inbox: newly assigned as "New assignments" (revision `assigned:<ids>`), otherwise a new comment as "Comments and mentions" (reason `newComment`, rank 4, revision `comment:<ids>`). A new notification id changes the revision, so an item marked Done comes back. A comment row opens the item instead of starting it. Pull and merge requests keep their reasons, and their revision gains the unseen ids.
+- Standalone notifications from any source use the reason `notification` in a group named "Notifications".
+
+Connections and menu bar (amends B39):
+- Calendar counts as connected only when meeting reminders are on and calendar access is granted (`ConnectionProbes.calendarAccessGranted`).
+- `MenuBarLayout` owns the menu bar order and its connection guards: agent summary, waiting agents, Inbox line, tasks, next meeting, today, timer, Slack, MCP widgets. Agents always come first.
+
+## B52: Voice commands run through the palette
+
+HEN-382 step 1. When push-to-talk ends, Beth turns what was said into a ⌘K item instead of only showing it for copying.
+
+Decided by the maintainer (2026-11-26):
+- Approach: run a clear palette match, otherwise open the palette with the words. A palette that only fills in (press ↵ every time) was rejected as never hands-free. A separate voice grammar was rejected because it duplicates the palette and drifts from it. Voice uses the same items as ⌘K, so it follows connections automatically.
+- Out of scope for this step: reply to an agent, typing into the terminal, spoken replies, timer commands, and German command words (palette titles are English, so German speech falls back to the palette).
+
+How a transcript is matched (`VoiceCommandMatcher`, BethCore):
+- The transcript goes through `ControlCharacterSanitizer.singleLine`. It is only ever used as a search query or shown, never run.
+- Normalising: fold case and diacritics, punctuation becomes spaces, a leading "hey beth" or "beth" is dropped, and "please", "the", "a" and "an" are dropped anywhere. A leading "open" or "show" becomes "go to" when the rest names a visible section.
+- A match is clear when the best item scores exact, title prefix or word prefix (`PaletteMatcher.bestMatch`) and no other item has that score. Ties, weak matches and empty text open the palette. Without a clear match the palette gets the original words, so Ask Claude receives them unchanged. With a clear match that must be confirmed, the palette gets the normalised words with that item selected.
+- Runs at once: going to a section, jumping to an agent, opening a task in the browser, terminal actions except closing, refreshing tasks, Settings, MCP widget refresh. Start task, plugin commands and MCP tools also run, but they open their sheet, which is the confirm step.
+- Never runs from voice (palette with the item selected instead): close terminal tab, Claude in a project (it starts an agent), toggle Dock icon, start voice input, Ask Claude.
+
+App:
+- Settings → Voice → "When you let go": Run commands (default) or Dictate only, which keeps the review-and-copy capsule.
+- `VoiceCoordinator` puts the transcript in `AppModel.pendingVoiceCommand` and brings the main window forward. The main window builds the palette entries and runs or seeds the palette (`VoiceCommandRunner`). After a direct run the capsule shows the item's title for a moment.
+- New palette item "Jump to waiting agent" when an agent waits. It jumps to the most urgent one (`AttentionOrder`: permission first, then the newest).
+
+## B53: Voice typing into Beth's own fields
+
+HEN-382, typing instead of commands. Decided by the maintainer (2026-11-26):
+- Only inside Beth. Typing into other apps would need the Accessibility permission and overlaps with macOS Dictation.
+- When push-to-talk starts while Beth is in front and the cursor is in an editable text field or the terminal, that field is remembered (`VoiceTextTarget`). On release the transcript is typed there through `NSTextInputClient.insertText`, which Beth's SwiftTerm terminal and AppKit field editors both implement. No clipboard is used.
+- The field is chosen at press time. If focus moved to another field or view before release, nothing is typed and the review capsule shows the text. For a field editor, "moved" means its delegate changed, because one field editor serves every field in a window.
+- The text goes through `ControlCharacterSanitizer.singleLine`, so line breaks and control characters are removed and dictation never presses Return in the terminal.
+- Typing happens with both "When you let go" settings. Without a focused field, Run commands runs a command (B52) and Dictate only shows the copy capsule (`VoiceRelease.route`).
+
+## B54: Insights
+
+Productivity suggestions from local work. Decided by the maintainer (2026-11-27):
+- Off by default. Turning it off asks first, stops any scan and deletes `insights.json`.
+- No invented scores or percentages. Every number is counted from data. Estimates are labelled "estimate".
+- Local only. Nothing is uploaded and nothing is applied automatically. The only thing that leaves is the prompt of "Send to Claude", shown in full with folder and model and confirmed every time. The button is disabled when `SecretDetector` finds a secret-like value in it.
+
+Reading files:
+- `InsightPathPolicy` protects a path when any component matches, case-insensitive: `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `id_*`, `*.keystore`, `.netrc`, `.npmrc`, `.pypirc`, `credentials*`, `*token*`, `*secret*`, `service-account*.json`, `kubeconfig`, `.leakcheck`, `.ssh`, `.aws`, `.gnupg`, `.kube`, `.git`, or the pair `.config/gh`.
+- `InsightGuardedFileSystem` checks the policy before any call except listing the parent's names. It also checks where a symlink points, and refuses a link into a protected place. A protected entry is only counted, never stat'ed or opened. Tests use a spy that records every call.
+- Scanned folders start empty. Nothing outside the chosen folders is read, except the Claude config folders (`.claude`, `.claude-*`) and the skills and sessions inside them. Finding those config folders lists the home folder's names only.
+- Redaction uses `SecretDetector` (`InsightRedactor`): one line, secret-like words become `[hidden]`, at most 80 characters, also for paths. The `.leakcheck` file is not used, because AGENTS.md forbids reading it and it holds personal patterns.
+
+Sources:
+- Skills and Claude Code sessions: at most 2000 session files from the last 30 days, files over 20 MB skipped, skills at most 4 levels below a root.
+- Git: repositories are found by a `.git` entry that is never opened, at depth 4, at most 200. Git runs only through `GitInvocation` with the same trust rule as Projects. An untrusted repository is skipped and counted. `git log` covers 30 days with no merges.
+- Apps: names in `/Applications` and `~/Applications`, plus `brew list` through `CommandRunner`. A missing `brew` means no formulae, not an error. A static tool catalog (`InsightToolCatalog`) maps a signal to SwiftFormat, SwiftLint, watchexec or pre-commit. No web lookup. Apps only add to another insight.
+
+Signals and windows: 7 days for prompts, failures and git fix-ups, 30 days for skill use and git history.
+- Repeated prompts (cluster of 5 or more, token Jaccard 0.6): create a skill.
+- A skill corrected 3 or more times in 30 days: adjust it. Overlapping skills (name Jaccard 0.5 or description Jaccard 0.6): one adjust insight per pair.
+- An installed skill with no use in 30 days, when sessions are on and at least one was read: remove it.
+- The same failing `make` or `swift` step 3 or more times in 7 days, or one error 5 or more times in a session: fix a recurring failure.
+- Git: 3 or more fix-up commits of one kind in 7 days: automate a step. 2 or more reverts in 30 days, or one file in 3 or more fix commits in 30 days: fix a recurring failure.
+
+Estimate: `round(count / weeks in window x minutes)`. Default minutes per occurrence: create a skill 3, adjust a skill 2, automate a step 3, fix a recurring failure 5, install an app 2. Remove a skill and overlap have no basis, so no estimate.
+
+Follow-up: Done records the count of the 7 days before. On the first scan 7 or more days later, the same signal is counted over the 7 days after. After is lower than before: "Before N/week, after M/week". Otherwise "No change, consider adjusting."
+
+Storage: `insights.json` in Beth's support folder, folder 0700, file 0600, atomic writes, versioned. A newer version or an unreadable file is left untouched, treated as empty, and saving is disabled. It holds counts, redacted labels and paths, dates and status. No raw prompt or answer text. The dates of each occurrence stay in memory for the follow-up and are not stored.
+
+Schedule: Manual only (default), Daily, Weekly. Checked on launch and hourly while Beth runs. No notifications.
+
+Not built:
+- TMetric as a source. The integration reads only the running timer, no history, so there is nothing to weight savings with. No toggle. Revisit when history is readable.
+- A command palette entry. The sidebar section is enough for now.

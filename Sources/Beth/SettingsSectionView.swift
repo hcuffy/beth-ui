@@ -1,0 +1,66 @@
+import BethCore
+import SwiftUI
+
+struct SettingsServices {
+    let settings: AppSettings
+    let projectsStore: ProjectsStore
+    let secretStore: any SecretStore
+    let customAccountsStore: CustomAccountsStore
+    let tmetricStore: TMetricStore
+    let discoveryStore: McpDiscoveryStore
+    let coordinator: AgentCoordinator
+    let calendarCoordinator: CalendarCoordinator
+    let connectorHost: ConnectorHost
+    let hotkeyHost: GlobalHotkeyHost
+    let insightStore: InsightStore
+}
+
+struct SettingsTabListView: View {
+    @Bindable var appModel: AppModel
+
+    var body: some View {
+        List(SettingsTab.allCases, selection: $appModel.settingsTab) { tab in
+            Label(tab.title, systemImage: tab.symbolName)
+                .tag(tab)
+        }
+        .navigationTitle("Settings")
+    }
+}
+
+struct SettingsDetailView: View {
+    let services: SettingsServices
+    let tab: SettingsTab
+
+    var body: some View {
+        content
+            .navigationTitle(tab.title)
+            .id(tab)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch tab {
+        case .general:
+            GeneralSettingsView(settings: services.settings, projectsStore: services.projectsStore, hotkeyHost: services.hotkeyHost)
+        case .accounts:
+            AccountsSettingsView(
+                settings: services.settings, secretStore: services.secretStore, customAccountsStore: services.customAccountsStore,
+                tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore, projectsStore: services.projectsStore)
+        case .agents:
+            AgentsSettingsView(
+                settings: services.settings, sessionsStore: services.coordinator.sessionsStore, hooksManager: services.coordinator.hooksManager)
+        case .models:
+            ModelsSettingsView(settings: services.settings)
+        case .calendar:
+            CalendarSettingsView(
+                settings: services.settings, store: services.calendarCoordinator.store, coordinator: services.calendarCoordinator)
+        case .voice:
+            VoiceSettingsView(settings: services.settings)
+        case .grokBot:
+            GrokBotSettingsView(host: services.connectorHost)
+        case .insights:
+            InsightsSettingsView(
+                settings: services.settings.insights, store: services.insightStore, projectsFolderPath: services.settings.projectsFolderPath)
+        }
+    }
+}

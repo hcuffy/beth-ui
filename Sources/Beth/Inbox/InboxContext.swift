@@ -1,0 +1,110 @@
+import AppKit
+import BethCore
+import Foundation
+
+@MainActor
+struct InboxContext {
+    let appModel: AppModel
+    let store: InboxStore
+    let agents: AgentCoordinator
+    let tasks: TasksCoordinator
+    let slack: SlackCoordinator
+    let tmetric: TMetricStore
+    let widgets: McpWidgetsStore
+    let localTasks: LocalTasksStore
+
+    var entries: [InboxEntry] {
+        let items = tasks.store.items
+        let sources = InboxSources(
+            agents: agents.sessionsStore.attentionSessions, workItems: items, slackItems: slack.store.latestItems,
+            newIssueIds: store.newIssueIds(in: items),
+            localTasks: localTasks.tasks,
+            unreadAttentionIds: Set(items.filter(tasks.store.needsAttention).map(\.id)))
+        return store.visible(InboxBuilder.entries(sources))
+    }
+
+    var hasTimer: Bool { tmetric.linkedAccount != nil }
+
+    func observeIssues() {
+        let loaded = Set(
+            tasks.store.sourceStates.compactMap { source, state -> TaskSource? in
+                if case .loaded = state { source } else { nil }
+            })
+        store.observe(InboxIssueObservation(issues: tasks.store.items, loadedSources: loaded))
+    }
+
+    func showInSection(_ entry: InboxEntry) {
+        switch entry.content {
+        case .agent(let snapshot): agents.showInBeth(sessionId: snapshot.id)
+        case .workItem(let item): tasks.showInBeth(itemId: item.id)
+        case .slack(let item): slack.showInBeth(itemId: item.id)
+        case .localTask: appModel.selectedInboxId = entry.id
+        }
+    }
+
+    func workItem(of entry: InboxEntry) -> WorkItem? {
+        if case .workItem(let item) = entry.content { return item }
+        return nil
+    }
+
+    func startTimer(for item: WorkItem) {
+        let note = TimerNote.make(for: item)
+        Task { await tmetric.startTimer(note: note) }
+    }
+
+    func stopTimer() {
+        Task { await tmetric.stopTimer() }
+    }
+
+    func entry(id: String?) -> InboxEntry? {
+        guard let id else { return nil }
+        return entries.first { $0.id == id }
+    }
+
+    func open(_ entry: InboxEntry) {
+        switch entry.content {
+        case .agent(let snapshot): agents.activate(snapshot)
+        case .workItem(let item):
+            if InboxPrimaryAction(entry) == .start {
+                tasks.beginStart(item)
+            } else {
+                tasks.openInBrowser(item)
+            }
+        case .slack(let item): slack.openInSlack(item)
+        case .localTask: appModel.selectedInboxId = entry.id
+        }
+    }
+
+    func openInBrowser(_ item: WorkItem) {
+        tasks.openInBrowser(item)
+    }
+
+    func copyLink(_ entry: InboxEntry) {
+        switch entry.content {
+        case .agent, .localTask: break
+        case .workItem(let item): tasks.copyLink(item)
+        case .slack(let item): slack.copyLink(item)
+        }
+    }
+
+    func canCopyLink(_ entry: InboxEntry) -> Bool {
+        switch entry.content {
+        case .agent, .localTask: false
+        case .workItem, .slack: true
+        }
+    }
+
+    func markDone(_ entry: InboxEntry) {
+        if case .localTask(let task) = entry.content {
+            localTasks.complete(id: task.id)
+        } else {
+            store.markDone(entry)
+        }
+    }
+
+    func openInboxSection(openWindow: () -> Void) {
+        appModel.selection = .inbox
+        openWindow()
+        ActivationPolicy.bringToFront()
+    }
+}

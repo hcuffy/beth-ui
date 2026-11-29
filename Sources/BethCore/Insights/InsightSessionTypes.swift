@@ -1,0 +1,87 @@
+import Foundation
+
+struct InsightSkillInfo: Equatable, Sendable {
+    var name: String
+    var description: String
+    var path: String
+}
+
+struct InsightCommandFailure: Equatable, Sendable {
+    var words: [String]
+    var step: String
+}
+
+enum InsightSessionEventKind: Equatable, Sendable {
+    case prompt(String)
+    case skillToolUse(String)
+    case slashCommand(String)
+    case commandFailure(InsightCommandFailure)
+    case errorResult(String)
+}
+
+struct InsightSessionEvent: Equatable, Sendable {
+    var date: Date
+    var kind: InsightSessionEventKind
+}
+
+struct InsightParsedSession: Equatable, Sendable {
+    var id: String
+    var events: [InsightSessionEvent]
+}
+
+struct InsightSignalOutput: Sendable {
+    var insights: [Insight] = []
+    var occurrences: [String: [Date]] = [:]
+
+    mutating func append(_ other: InsightSignalOutput) {
+        insights.append(contentsOf: other.insights)
+        occurrences.merge(other.occurrences) { first, _ in first }
+    }
+}
+
+struct InsightDraft: Sendable {
+    var kind: InsightKind
+    var key: String
+    var title: String
+    var count: Int
+    var windowDays: Int
+    var examples: [String] = []
+    var hasEstimateBasis = true
+}
+
+struct InsightAnalysisInput: Sendable {
+    static let day: TimeInterval = 24 * 3600
+
+    var now: Date
+    var skills: [InsightSkillInfo]?
+    var sessions: [InsightParsedSession]?
+    var trackedKeys: Set<String> = []
+
+    func cutoff(days: Int) -> Date { now - Double(days) * Self.day }
+
+    func insight(from draft: InsightDraft) -> Insight {
+        let window = Double(draft.windowDays) * Self.day
+        var insight = Insight(
+            kind: draft.kind, signalKey: InsightRedactor.redact(draft.key), title: InsightRedactor.redact(draft.title),
+            evidence: InsightEvidence(
+                count: draft.count, window: DateInterval(start: now - window, end: now), examples: draft.examples.map(InsightRedactor.redact)),
+            createdAt: now)
+        if draft.hasEstimateBasis {
+            insight.estimatedMinutesPerWeek = InsightEstimate.minutesPerWeek(count: draft.count, window: window, kind: draft.kind)
+        }
+        return insight
+    }
+
+    func keyedEvents() -> [(session: String, event: InsightSessionEvent)] {
+        let start = cutoff(days: 30)
+        return (sessions ?? []).flatMap { session in
+            session.events.filter { $0.date >= start }.map { (session.id, $0) }
+        }
+    }
+}
+
+enum InsightKeys {
+    static func make(_ prefix: String, _ text: String) -> String {
+        InsightRedactor.redact("\(prefix): \(text)")
+    }
+}
