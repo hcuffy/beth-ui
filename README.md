@@ -89,7 +89,9 @@ When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOT
 
 ## Uninstall
 
-Quit Beth from its menu, then delete `~/Applications/Beth.app`. Tokens are in Keychain Access under `io.github.hcuffy.beth`.
+Open Settings → General and click Uninstall…. Beth lists everything it added to this Mac (its data folder, caches, settings, saved window state, launch at login, the `beth` command link, its hooks in Claude Code settings, privacy permissions and the local "Beth Dev" signing certificate), each with a checkbox. It removes the checked items, moves itself to the Trash and quits. It keeps your tokens in the Keychain (service `io.github.hcuffy.beth`), every `.beth-backup-` copy and your shell profile: if you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. See [docs/MANUAL.md](docs/MANUAL.md#uninstall).
+
+To remove it by hand instead: quit Beth from its menu, then delete `~/Applications/Beth.app`.
 
 ## License
 

@@ -545,3 +545,13 @@ Not built:
 - The workflow has `contents: write`, the only permission a release needs. Checkout is full depth because the build number is `git rev-list --count HEAD`.
 - Signing and notarization run only when all five signing secrets are set. The certificate goes into a temporary keychain that is deleted at the end. Without the secrets the image is ad hoc signed, and the README tells users how to open it.
 - Out of scope: Homebrew cask and automatic updates.
+
+## B56: Full uninstall
+
+- Settings → General → Uninstall… opens one "Are you sure?" sheet. Every item Beth found has a checkbox, all checked. Unchecked items stay. No second confirmation, no undo. A running Claude session (found by `OpenSessionDetector`) asks "A Claude session is still running. Continue?" first.
+- The list comes from what the code writes, not a guess: `BethSupportPaths` and `ConflictBackupStore` (the Application Support folder), `HooksInstaller` (hooks in every `~/.claude*/settings.json`), `HelperInstaller` (the `~/.local/bin/beth` link, only when it points into a Beth.app), `SMAppService.mainApp` (launch at login), `UserDefaults.standard` (the preferences domain and plist), `URLSession` and SwiftUI windows (Caches, HTTPStorages, Saved Application State, only when present), the Info.plist privacy usage keys (`tccutil reset All`), and `scripts/createDevSigningIdentity.sh` (the "Beth Dev" certificate and key).
+- Not listed: Logs (Beth never logs), containers (not sandboxed), the global hotkey (a Carbon registration that ends with the process; its setting is in preferences), and the notification permission (macOS offers no API to remove it).
+- Kept on purpose: every Keychain item except "Beth Dev", every `*.beth-backup-*` file (the remover skips them, even inside a removed folder), and every shell profile. The sheet says the user removes Beth's `PATH` line from `~/.zprofile`.
+- Hook removal reuses `HooksInstaller` remove, so it backs up settings.json and keeps the other hooks, as the Claude settings invariant requires.
+- System effects (login item, Keychain certificate, `tccutil`, preferences domain, Trash) sit behind the `UninstallSystem` protocol. File removal takes the home folder as input, refuses paths outside it and never follows symbolic links. Tests run on temporary folders with a fake system; the real run is only checked in a throwaway macOS user.
+- Beth ends with `exit(0)` after moving itself to the Trash, so no window state or preference is written back on quit. If an item fails, a sheet shows the failures first.
