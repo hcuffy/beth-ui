@@ -23,6 +23,13 @@ See the [user manual](docs/MANUAL.md) for how to use what works today.
 - macOS 26 or newer
 - Xcode 26 command line tools (Swift 6.2 or newer): `xcode-select --install`
 
+## Install a release
+
+1. Download `Beth-<version>.dmg` from the [GitHub Releases](https://github.com/hcuffy/beth-ui/releases) page. Each release also has `Beth-<version>.dmg.sha256`. To check the download, run `shasum -a 256 -c Beth-<version>.dmg.sha256` in the download folder.
+2. Open the disk image and drag Beth to Applications.
+3. Releases are not signed by Apple yet, so macOS blocks the first start. Right-click Beth in Applications, choose Open, then Open again. On recent macOS, you may instead need System Settings, Privacy & Security, "Open Anyway".
+4. If macOS still says the app is damaged or cannot be opened, remove the download quarantine flag: `xattr -dr com.apple.quarantine /Applications/Beth.app`. Only do this for a disk image you downloaded from the Releases page above.
+
 ## Build and install
 
 ```sh
@@ -71,6 +78,12 @@ Local builds are signed ad hoc with the hardened runtime. Public releases need a
 5. Staple the ticket: `xcrun stapler staple build/Beth.app`.
 6. Check: `codesign -dv --verbose=4 build/Beth.app` shows `flags=0x10000(runtime)`, and `spctl --assess --type execute --verbose build/Beth.app` says `accepted`.
 7. Zip the stapled app again for distribution, or make a disk image: `SKIP_BUILD=1 make dmg` packs the stapled `build/Beth.app` into `dist/Beth-<version>.dmg` (a plain `make dmg` builds a universal app first). Sign the disk image itself and notarize it too if you share it outside your team.
+
+### Release workflow
+
+`.github/workflows/release.yml` publishes releases. Push a tag `v<version>` that matches `VERSION` (for example `v0.1.0`). The workflow runs `make dmg`, writes `Beth-<version>.dmg.sha256` and attaches both files to a GitHub Release. It fails when the tag does not match `VERSION`. Run it by hand (`workflow_dispatch`) for a dry run: it builds the same files and uploads them as a workflow artifact, without a release.
+
+When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and `NOTARY_PASSWORD` are all set, the workflow signs the app with the Developer ID certificate, then signs, notarizes and staples the disk image. Without them it skips that step and ships an ad hoc signed image.
 
 ## Uninstall
 

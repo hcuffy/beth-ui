@@ -29,6 +29,8 @@ The first two commands are for people who work on the code. They turn on a safet
 
 A one-time extra step is worth doing. Run `sh scripts/createDevSigningIdentity.sh`. macOS will ask for your password so it can trust a local "Beth Dev" certificate. After that, each rebuild keeps the permissions you already granted, such as calendar access and saved tokens. Without this, macOS may treat every new build as a different app and ask again.
 
+You can also download a ready disk image, `Beth-<version>.dmg`, from the GitHub Releases page of the project. The README explains how to open it the first time.
+
 To hand Beth to someone else, `make dmg` builds a disk image in the `dist` folder. Open it and drag Beth to Applications. The image is not signed by Apple, so macOS may warn the first time it opens.
 
 To quit, use Quit in the menu bar panel, or Quit Beth in the window toolbar, or press ⌘Q.

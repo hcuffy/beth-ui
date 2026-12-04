@@ -537,3 +537,11 @@ Schedule: Manual only (default), Daily, Weekly. Checked on launch and hourly whi
 Not built:
 - TMetric as a source. The integration reads only the running timer, no history, so there is nothing to weight savings with. No toggle. Revisit when history is readable.
 - A command palette entry. The sidebar section is enough for now.
+
+## B55: Releases on GitHub
+
+- `.github/workflows/release.yml` runs on `v*` tags and by hand. It reuses `make dmg` and the `VERSION` stamping in `scripts/buildApp.sh`; there is no second packaging path. A tag that does not match `v` plus `VERSION` fails the run.
+- A manual run is a dry run: it uploads the disk image and its SHA256 file as a workflow artifact (`actions/upload-artifact`, pinned by SHA) and creates no release. A tag run creates the release with the preinstalled `gh` CLI, so no third-party release action is needed.
+- The workflow has `contents: write`, the only permission a release needs. Checkout is full depth because the build number is `git rev-list --count HEAD`.
+- Signing and notarization run only when all five signing secrets are set. The certificate goes into a temporary keychain that is deleted at the end. Without the secrets the image is ad hoc signed, and the README tells users how to open it.
+- Out of scope: Homebrew cask and automatic updates.
