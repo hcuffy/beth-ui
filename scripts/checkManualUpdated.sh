@@ -12,7 +12,7 @@ if [ -z "$baseRef" ]; then
   elif git rev-parse --verify -q main >/dev/null; then
     baseRef=main
   else
-    echo "checkManualUpdated: could not find origin/main or main to compare against." >&2
+    echo "checkManualUpdated: could not find origin/main or main to compare against. Fetch the base branch first (git fetch origin main; in CI use actions/checkout with fetch-depth: 0)." >&2
     exit 1
   fi
 fi
@@ -31,6 +31,12 @@ if [ "$(git rev-parse "$baseRef^{commit}")" = "$(git rev-parse "$headRef^{commit
   exit 0
 fi
 
+if ! mergeBase=$(git merge-base "$baseRef" "$headRef" 2>/dev/null); then
+  echo "checkManualUpdated: $baseRef and $headRef have no common commit, so the change cannot be checked. Fetch the full history (git fetch --unshallow; in CI use actions/checkout with fetch-depth: 0)." >&2
+  exit 1
+fi
+changedPaths=$(git diff --name-only "$mergeBase" "$headRef")
+
 sourceChanged=0
 manualChanged=0
 while IFS= read -r path; do
@@ -44,7 +50,7 @@ while IFS= read -r path; do
       ;;
   esac
 done <<CHANGED
-$(git diff --name-only "$baseRef...$headRef")
+$changedPaths
 CHANGED
 
 if [ "$sourceChanged" -eq 1 ] && [ "$manualChanged" -eq 0 ]; then
