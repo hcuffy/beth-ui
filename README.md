@@ -40,6 +40,8 @@ make install
 
 `make install` builds `build/Beth.app`, copies it to `~/Applications` and opens it. Beth appears in the menu bar.
 
+The leakcheck hooks read `.leakcheck` at the root of the checkout. Linked git worktrees without their own `.leakcheck` use the one in the main checkout.
+
 Optional, recommended: run `sh scripts/createDevSigningIdentity.sh` once. It creates a local "Beth Dev" code signing certificate (macOS asks for your password to trust it). Builds then sign with it instead of ad hoc, so macOS keeps calendar and Keychain permissions across rebuilds.
 
 | Command      | What it does                         |

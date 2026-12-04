@@ -87,6 +87,34 @@ git add docs/PLAN.md
 expectResult "docs-only change commit passes" pass git commit -q -m "Add plan"
 expectResult "push of a docs-only change passes" pass git push -q origin feature-docs-only
 
+git worktree add -q "$workRoot/linked" -b feature-linked main
+cp -R .githooks "$workRoot/linked/.githooks"
+cd "$workRoot/linked" || exit 1
+printf 'linked forbiddenword\n' > linked.txt
+git add linked.txt
+expectResult "linked worktree uses the main checkout's .leakcheck and blocks a match" fail git commit -q -m "Add linked notes"
+printf 'linked clean\n' > linked.txt
+git add linked.txt
+expectResult "linked worktree clean commit passes with the main checkout's .leakcheck" pass git commit -q -m "Add linked file"
+printf 'otherword\n' > .leakcheck
+printf 'linked otherword\n' > linked.txt
+git add linked.txt
+expectResult "linked worktree's own .leakcheck takes precedence" fail git commit -q -m "Change linked file"
+git reset -q linked.txt
+rm -f .leakcheck
+mv "$workRoot/repo/.leakcheck" "$workRoot/repo/.leakcheck.saved"
+printf 'linked clean again\n' > linked.txt
+git add linked.txt
+expectResult "missing .leakcheck in the worktree and the main checkout blocks the commit" fail git commit -q -m "Change linked file again"
+git reset -q linked.txt
+mv "$workRoot/repo/.leakcheck.saved" "$workRoot/repo/.leakcheck"
+printf '\n# only a comment\n' > "$workRoot/repo/.leakcheck"
+git add linked.txt
+expectResult "main checkout .leakcheck without usable patterns blocks the commit" fail git commit -q -m "Change linked file once more"
+git reset -q linked.txt
+printf 'forbiddenword\n' > "$workRoot/repo/.leakcheck"
+cd "$workRoot/repo" || exit 1
+
 if [ "$failures" -ne 0 ]; then
   echo "git hook self-test: $failures case(s) failed"
   exit 1
