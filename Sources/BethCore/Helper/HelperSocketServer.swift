@@ -9,7 +9,6 @@ public final class HelperSocketServer: Sendable {
     private let handler: Handler
     private let isRunning = Mutex(false)
     private let activeConnections = Mutex(0)
-    private let queue = DispatchQueue(label: "beth.helper.socket", attributes: .concurrent)
 
     public init(socketPath: String, handler: @escaping Handler) {
         path = socketPath
@@ -33,7 +32,7 @@ public final class HelperSocketServer: Sendable {
             throw .system(message)
         }
         isRunning.withLock { $0 = true }
-        queue.async { [self] in acceptLoop(descriptor) }
+        Thread.detachNewThread { [self] in acceptLoop(descriptor) }
     }
 
     public func stop() {
@@ -99,7 +98,7 @@ public final class HelperSocketServer: Sendable {
             close(connection)
             return
         }
-        queue.async { [self] in serve(connection) }
+        Thread.detachNewThread { [self] in serve(connection) }
     }
 
     private func serve(_ connection: Int32) {
@@ -112,7 +111,7 @@ public final class HelperSocketServer: Sendable {
         let handler = handler
         Task {
             let reply = await handler(request)
-            queue.async { [self] in
+            Thread.detachNewThread { [self] in
                 HelperSocketIO.writeAll(descriptor: connection, data: reply)
                 finish(connection)
             }

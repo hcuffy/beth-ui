@@ -552,3 +552,11 @@ Swift 6.2 and 6.3 (up to 6.3.3, fixed in 6.4) can abort a debug build with `free
 - `withCheckedResultContinuation` (`CheckedResultContinuation.swift`) wraps `withCheckedContinuation` with a `Result` and rethrows it. It keeps the misuse checks and runs on the caller's actor.
 - Code and tests use it instead of `withCheckedThrowingContinuation`. `ContinuationPolicyTests` fails when the throwing variant comes back.
 - Revisit when CI runs Swift 6.4 or newer.
+
+## B57: Process timeouts start at the call and blocking I/O stays off shared pools
+
+CI runners spawn processes slowly, and a `swift test` run stalled for two minutes: process timers sat behind spawn work on the default dispatch queue, so a `sleep 5` finished before its 0.5 second watchdog ran.
+- `ProcessExecution.begin` arms the watchdog when `run` is called, not after the spawn. The timeout therefore includes time spent waiting to launch, and a request that expired or was cancelled before its turn is never spawned.
+- Launching runs on its own user-initiated queue, separate from the timers. `process.run()` no longer runs while the execution's lock is held, so a slow spawn cannot block `finish` or `cancel`.
+- The stdin pipe is closed on every launch path.
+- The connector and helper socket servers serve each connection on its own thread, because blocking reads on dispatch workers starve the pool that process timers use.

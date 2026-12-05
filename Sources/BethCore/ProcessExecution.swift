@@ -1,18 +1,6 @@
 import Foundation
 import Synchronization
 
-private struct WatchdogTimer: @unchecked Sendable {
-    let item: DispatchWorkItem
-
-    init(_ action: @escaping @Sendable () -> Void) {
-        item = DispatchWorkItem(block: action)
-    }
-
-    func cancel() {
-        item.cancel()
-    }
-}
-
 final class ProcessExecution: Sendable {
     private enum Stream {
         case standardOutput
@@ -32,6 +20,8 @@ final class ProcessExecution: Sendable {
         var watchdog: WatchdogTimer?
     }
 
+    private static let launchQueue = DispatchQueue(
+        label: "io.github.hcuffy.beth.process-launch", qos: .userInitiated, attributes: .concurrent)
     private static let killDelay: TimeInterval = 1
     private static let drainGrace: TimeInterval = 1
 
@@ -44,7 +34,21 @@ final class ProcessExecution: Sendable {
         self.timeout = timeout
     }
 
-    func start(continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>) {
+    func begin(continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>) {
+        let isAlreadyCancelled = state.withLock { state -> Bool in
+            state.continuation = continuation
+            return state.isCancelled
+        }
+        guard !isAlreadyCancelled else {
+            finish(.failure(CancellationError()))
+            return
+        }
+        armWatchdog()
+        Self.launchQueue.async { [self] in launch() }
+    }
+
+    private func launch() {
+        guard state.withLock({ !$0.isFinished }) else { return }
         let process = makeProcess()
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -57,25 +61,30 @@ final class ProcessExecution: Sendable {
         process.terminationHandler = { [weak self] finished in
             self?.processExited(code: finished.terminationStatus)
         }
-        let outcome = state.withLock { state -> Result<Bool, any Error> in
-            state.continuation = continuation
-            guard !state.isCancelled, !state.isFinished else { return .success(false) }
+        let isReserved = state.withLock { state -> Bool in
+            guard !state.isCancelled, !state.isFinished else { return false }
             state.process = process
             state.pipes = [outputPipe, errorPipe]
-            return Result { try process.run() }.map { true }
+            return true
         }
-        switch outcome {
-        case .success(true):
-            try? outputPipe.fileHandleForWriting.close()
-            try? errorPipe.fileHandleForWriting.close()
-            feed(inputPipe)
-            armWatchdog()
-        case .success(false):
-            closeAll([outputPipe, errorPipe])
+        let unusedPipes = [outputPipe, errorPipe] + (inputPipe.map { [$0] } ?? [])
+        guard isReserved else {
+            closeAll(unusedPipes)
             finish(.failure(CancellationError()))
-        case .failure(let error):
-            closeAll([outputPipe, errorPipe])
+            return
+        }
+        do {
+            try process.run()
+        } catch {
+            closeAll(unusedPipes)
             finish(.failure(CommandRunnerError.launchFailed(error.localizedDescription)))
+            return
+        }
+        try? outputPipe.fileHandleForWriting.close()
+        try? errorPipe.fileHandleForWriting.close()
+        feed(inputPipe)
+        if state.withLock({ $0.isFinished || $0.isCancelled }) {
+            terminateProcess()
         }
     }
 
