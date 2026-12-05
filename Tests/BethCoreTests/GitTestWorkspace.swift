@@ -25,7 +25,8 @@ struct GitTestWorkspace {
     }
 
     func cleanup() {
-        try? FileManager.default.removeItem(at: root)
+        let directory = root
+        Thread.detachNewThread { try? FileManager.default.removeItem(at: directory) }
     }
 
     var service: GitActionService {

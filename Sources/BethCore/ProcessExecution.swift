@@ -1,6 +1,18 @@
 import Foundation
 import Synchronization
 
+private struct WatchdogTimer: @unchecked Sendable {
+    let item: DispatchWorkItem
+
+    init(_ action: @escaping @Sendable () -> Void) {
+        item = DispatchWorkItem(block: action)
+    }
+
+    func cancel() {
+        item.cancel()
+    }
+}
+
 final class ProcessExecution: Sendable {
     private enum Stream {
         case standardOutput
@@ -17,19 +29,19 @@ final class ProcessExecution: Sendable {
         var continuation: CheckedContinuation<CommandResult, any Error>?
         var isFinished = false
         var isCancelled = false
-        var watchdog: Task<Void, Never>?
+        var watchdog: WatchdogTimer?
     }
 
-    private static let killDelay: Duration = .seconds(1)
-    private static let drainGrace: Duration = .seconds(1)
+    private static let killDelay: TimeInterval = 1
+    private static let drainGrace: TimeInterval = 1
 
     private let request: CommandRequest
-    private let timeout: Duration
+    private let timeout: TimeInterval
     private let state = Mutex(State())
 
     init(request: CommandRequest, timeout: TimeInterval) {
         self.request = request
-        self.timeout = .seconds(timeout)
+        self.timeout = timeout
     }
 
     func start(continuation: CheckedContinuation<CommandResult, any Error>) {
@@ -80,9 +92,7 @@ final class ProcessExecution: Sendable {
     }
 
     private func armWatchdog() {
-        let watchdog = Task { [weak self, timeout] in
-            try? await Task.sleep(for: timeout)
-            guard !Task.isCancelled else { return }
+        let watchdog = WatchdogTimer { [weak self] in
             self?.timeOut()
         }
         let isFinished = state.withLock { state -> Bool in
@@ -91,6 +101,8 @@ final class ProcessExecution: Sendable {
         }
         if isFinished {
             watchdog.cancel()
+        } else {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog.item)
         }
     }
 
@@ -153,8 +165,7 @@ final class ProcessExecution: Sendable {
     private func processExited(code: Int32) {
         state.withLock { $0.exitCode = code }
         completeIfDone()
-        Task { [weak self] in
-            try? await Task.sleep(for: Self.drainGrace)
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.drainGrace) { [weak self] in
             self?.completeWithCollectedOutput()
         }
     }
@@ -196,8 +207,7 @@ final class ProcessExecution: Sendable {
         let process = state.withLock { $0.process }
         guard let process, process.isRunning else { return }
         process.terminate()
-        Task { [killDelay = Self.killDelay] in
-            try? await Task.sleep(for: killDelay)
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) {
             if process.isRunning {
                 kill(process.processIdentifier, SIGKILL)
             }
@@ -205,7 +215,7 @@ final class ProcessExecution: Sendable {
     }
 
     private func finish(_ result: Result<CommandResult, any Error>) {
-        let taken = state.withLock { state -> (CheckedContinuation<CommandResult, any Error>?, [Pipe], Task<Void, Never>?) in
+        let taken = state.withLock { state -> (CheckedContinuation<CommandResult, any Error>?, [Pipe], WatchdogTimer?) in
             guard !state.isFinished else { return (nil, [], nil) }
             state.isFinished = true
             let continuation = state.continuation

@@ -53,10 +53,11 @@ struct HelperSocketTests {
         let server = HelperSocketServer(socketPath: socketPath) { _ in Data("late\n".utf8) }
         defer { server.stop() }
         let request = try HelperCodec.encode(HelperRequest(command: "agents"))
-        async let reply = BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 5) }
+        let pending = Task { try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 5) } }
         try await Task.sleep(for: .milliseconds(500))
         try server.start()
-        #expect(String(decoding: try await reply, as: UTF8.self) == "late\n")
+        let reply = try await pending.value
+        #expect(String(decoding: reply, as: UTF8.self) == "late\n")
     }
 
     @Test func staleSocketIsReplacedButOtherFilesAreRefused() throws {
