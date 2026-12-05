@@ -546,7 +546,31 @@ Not built:
 - Signing and notarization run only when all five signing secrets are set. The certificate goes into a temporary keychain that is deleted at the end. Without the secrets the image is ad hoc signed, and the README tells users how to open it.
 - Out of scope: Homebrew cask and automatic updates.
 
-## B56: Full uninstall
+## B56: No throwing checked continuations
+
+Swift 6.2 and 6.3 (up to 6.3.3, fixed in 6.4) can abort a debug build with `freed pointer was not the last allocation` when `withCheckedThrowingContinuation` runs inside an unstructured `Task` (swiftlang/swift#84793). The CI test job on macOS 26 hit it and the process died with signal 6.
+- `withCheckedResultContinuation` (`CheckedResultContinuation.swift`) wraps `withCheckedContinuation` with a `Result` and rethrows it. It keeps the misuse checks and runs on the caller's actor.
+- Code and tests use it instead of `withCheckedThrowingContinuation`. `ContinuationPolicyTests` fails when the throwing variant comes back.
+- Revisit when CI runs Swift 6.4 or newer.
+
+## B57: Process timeouts start at the call and blocking I/O stays off shared pools
+
+CI runners spawn processes slowly, and a `swift test` run stalled for two minutes: process timers sat behind spawn work on the default dispatch queue, so a `sleep 5` finished before its 0.5 second watchdog ran.
+- `ProcessExecution.begin` arms the watchdog when `run` is called, not after the spawn. The timeout therefore includes time spent waiting to launch, and a request that expired or was cancelled before its turn is never spawned.
+- Launching runs on its own user-initiated queue, separate from the timers. `process.run()` no longer runs while the execution's lock is held, so a slow spawn cannot block `finish` or `cancel`.
+- The stdin pipe is closed on every launch path.
+- The connector and helper socket servers serve each connection on its own thread, because blocking reads on dispatch workers starve the pool that process timers use.
+
+## B58: Bounded process concurrency, a connect timeout and a stderr drain
+
+On a three-core runner the test process had about 150 child processes alive at once (`git`, `yes`, `sleep`), and every timer, debounce and watchdog in it fired late.
+- `ProcessSlotGate` allows `max(8, 4 x cores)` live processes. A request holds a slot from launch until it finishes. A request that expired or was cancelled while waiting never spawns.
+- `McpClientConfiguration.connectTimeout` bounds the handshake separately from `callTimeout`. It defaults to `callTimeout`.
+- The stdio transport ends the output stream only after stderr has ended too, or after one second, so a failing server's stderr tail is complete.
+- `LocalTasksStore.add` inserts at the sorted position instead of sorting the whole list.
+- Tests: `waitUntil` counts its own 10 ms polls, so time the main actor spends on other tests does not count against it. The gateway tests use a frozen rate-limit clock. The descriptor check waits for other tests' pipes to close with the same bound. The real-process suites run `.serialized` with unchanged limits.
+
+## B59: Full uninstall
 
 - Settings → General → Uninstall… opens one "Are you sure?" sheet. Every item Beth found has a checkbox, all checked. Unchecked items stay. No second confirmation, no undo. A running Claude session (found by `OpenSessionDetector`) asks "A Claude session is still running. Continue?" first.
 - The list comes from what the code writes, not a guess: `BethSupportPaths` and `ConflictBackupStore` (the Application Support folder), `HooksInstaller` (hooks in every `~/.claude*/settings.json`), `HelperInstaller` (the `~/.local/bin/beth` link, only when it points into a Beth.app), `SMAppService.mainApp` (launch at login), `UserDefaults.standard` (the preferences domain and plist), `URLSession` and SwiftUI windows (Caches, HTTPStorages, Saved Application State, only when present), the Info.plist privacy usage keys (`tccutil reset All`), and `scripts/createDevSigningIdentity.sh` (the "Beth Dev" certificate and key).
@@ -555,3 +579,4 @@ Not built:
 - Hook removal reuses `HooksInstaller` remove, so it backs up settings.json and keeps the other hooks, as the Claude settings invariant requires.
 - System effects (login item, Keychain certificate, `tccutil`, preferences domain, Trash) sit behind the `UninstallSystem` protocol. File removal takes the home folder as input, refuses paths outside it and never follows symbolic links. Tests run on temporary folders with a fake system; the real run is only checked in a throwaway macOS user.
 - Beth ends with `exit(0)` after moving itself to the Trash, so no window state or preference is written back on quit. If an item fails, a sheet shows the failures first.
+||||||| 6d8633c

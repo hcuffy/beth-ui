@@ -6,6 +6,7 @@ actor McpHttpTransport: McpTransport {
     private let requestTimeout: TimeInterval
     private var sessionId: String?
     private var hasInitialized = false
+    private var isClosed = false
 
     init(spec: McpHttpSpec, configuration: URLSessionConfiguration, requestTimeout: TimeInterval = HardenedSession.requestTimeout) {
         self.spec = spec
@@ -74,6 +75,7 @@ actor McpHttpTransport: McpTransport {
     }
 
     private func perform(_ message: Data, token: String?) async throws -> (URLSession.AsyncBytes, HTTPURLResponse) {
+        guard !isClosed else { throw McpTestError.transport("The connection is closed.") }
         var request = URLRequest(url: spec.url)
         request.httpMethod = "POST"
         request.httpBody = message
@@ -107,6 +109,8 @@ actor McpHttpTransport: McpTransport {
     }
 
     func close() async {
+        guard !isClosed else { return }
+        isClosed = true
         if let sessionId {
             var request = URLRequest(url: spec.url)
             request.httpMethod = "DELETE"

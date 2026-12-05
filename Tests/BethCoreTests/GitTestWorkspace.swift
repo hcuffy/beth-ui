@@ -25,7 +25,8 @@ struct GitTestWorkspace {
     }
 
     func cleanup() {
-        try? FileManager.default.removeItem(at: root)
+        let directory = root
+        Thread.detachNewThread { try? FileManager.default.removeItem(at: directory) }
     }
 
     var service: GitActionService {
@@ -52,36 +53,28 @@ struct GitTestWorkspace {
     }
 
     @discardableResult
-    func git(_ arguments: [String], in directory: String, allowFailure: Bool = false) throws -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"] + arguments
-        process.currentDirectoryURL = URL(fileURLWithPath: directory)
-        process.environment = ProcessInfo.processInfo.environment.merging(IsolatedGitRunner.environment) { _, new in new }
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        try process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let output = String(decoding: data, as: UTF8.self)
-        guard process.terminationStatus == 0 || allowFailure else {
+    func git(_ arguments: [String], in directory: String, allowFailure: Bool = false) async throws -> String {
+        let configuration = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
+        let request = CommandRequest(executable: "/usr/bin/git", arguments: configuration + arguments, workingDirectory: directory)
+        let result = try await IsolatedGitRunner(timeout: 30).run(request)
+        let output = result.standardOutput + result.standardError
+        guard result.exitCode == 0 || allowFailure else {
             throw GitTestError(message: "git \(arguments.joined(separator: " ")) failed: \(output)")
         }
         return output
     }
 
-    func makeRepository(_ name: String) throws -> String {
+    func makeRepository(_ name: String) async throws -> String {
         let path = directory(name)
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        try git(["init", "-b", "main"], in: path)
+        try await git(["init", "-b", "main"], in: path)
         return path
     }
 
-    func makeBareOrigin(_ name: String = "origin.git") throws -> String {
+    func makeBareOrigin(_ name: String = "origin.git") async throws -> String {
         let path = directory(name)
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        try git(["init", "--bare", "-b", "main"], in: path)
+        try await git(["init", "--bare", "-b", "main"], in: path)
         return path
     }
 
@@ -95,10 +88,10 @@ struct GitTestWorkspace {
         try String(contentsOfFile: repository + "/" + file, encoding: .utf8)
     }
 
-    func commit(_ message: String, file: String, text: String, in repository: String) throws {
+    func commit(_ message: String, file: String, text: String, in repository: String) async throws {
         try write(text, to: file, in: repository)
-        try git(["add", "--", file], in: repository)
-        try git(["commit", "-m", message], in: repository)
+        try await git(["add", "--", file], in: repository)
+        try await git(["commit", "-m", message], in: repository)
     }
 
     func repositoryModel(at path: String) async -> GitRepository {

@@ -2,11 +2,10 @@ import Foundation
 
 @MainActor
 func waitUntil(timeout: Duration = .seconds(5), condition: @MainActor () -> Bool) async -> Bool {
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: timeout)
-    while clock.now < deadline {
+    let interval = Duration.milliseconds(10)
+    for _ in 0..<Int(timeout / interval) {
         if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(10))
+        try? await Task.sleep(for: interval)
     }
     return condition()
 }

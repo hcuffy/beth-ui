@@ -59,9 +59,12 @@ struct MyersDiffTests {
         #expect(blocks.map(\.length).reduce(0, +) == 4999)
     }
 
-    @Test func hugeDifferenceFallsBackWithoutCrashing() {
-        let first = (0..<4000).map { "a\($0)" }
-        let second = (0..<4000).map { "b\($0)" }
-        #expect(MyersDiff.matchingBlocks(first, second).isEmpty)
+    @Test func hugeDifferenceFallsBackWithoutCrashing() async {
+        let blocks = await BlockingWork.run {
+            let first = (0..<4000).map { "a\($0)" }
+            let second = (0..<4000).map { "b\($0)" }
+            return MyersDiff.matchingBlocks(first, second)
+        }
+        #expect(blocks.isEmpty)
     }
 }

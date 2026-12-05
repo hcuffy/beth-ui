@@ -4,20 +4,20 @@ import Testing
 @testable import BethCore
 
 struct ConflictApplyHardeningTests {
-    @Test func symlinkedParentOutsideTheRepositoryIsRefused() throws {
+    @Test func symlinkedParentOutsideTheRepositoryIsRefused() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let repository = try workspace.makeRepository("work")
+        let repository = try await workspace.makeRepository("work")
         let outside = workspace.directory("outside")
         try FileManager.default.createDirectory(atPath: outside, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: repository + "/link", withDestinationPath: outside)
         #expect(ConflictResolverService.safeUrl(for: "link/file.txt", repositoryPath: repository) == nil)
     }
 
-    @Test func symlinkedFileOutsideTheRepositoryIsRefusedAndInsideIsResolved() throws {
+    @Test func symlinkedFileOutsideTheRepositoryIsRefusedAndInsideIsResolved() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let repository = try workspace.makeRepository("work")
+        let repository = try await workspace.makeRepository("work")
         try workspace.write("secret\n", to: "../outside.txt", in: repository)
         try workspace.write("x\n", to: "real.txt", in: repository)
         try FileManager.default.createSymbolicLink(atPath: repository + "/out.txt", withDestinationPath: "../outside.txt")
@@ -31,8 +31,8 @@ struct ConflictApplyHardeningTests {
     @Test func applyBacksUpTheMarkerFileWithPrivatePermissions() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try workspace.makeRepository("work")
-        try workspace.commit("Base", file: "dir/file.txt", text: "a\n", in: path)
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("Base", file: "dir/file.txt", text: "a\n", in: path)
         let withMarkers = "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> topic\n"
         try workspace.write(withMarkers, to: "dir/file.txt", in: path)
         let repository = await workspace.repositoryModel(at: path)
@@ -55,10 +55,10 @@ struct ConflictApplyHardeningTests {
         #expect(try permissions(directory) == 0o700)
     }
 
-    @Test func onlyTheLastTwentyBackupsAreKept() throws {
+    @Test func onlyTheLastTwentyBackupsAreKept() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try workspace.makeRepository("work")
+        let path = try await workspace.makeRepository("work")
         try workspace.write("x\n", to: "f.txt", in: path)
         let store = workspace.backups
         for _ in 0..<25 {
@@ -70,8 +70,8 @@ struct ConflictApplyHardeningTests {
     @Test func aFailedBackupStopsTheApply() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try workspace.makeRepository("work")
-        try workspace.commit("Base", file: "f.txt", text: "a\n", in: path)
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("Base", file: "f.txt", text: "a\n", in: path)
         let blocker = workspace.directory("blocker")
         try Data("file".utf8).write(to: URL(fileURLWithPath: blocker))
         let store = ConflictBackupStore(rootDirectory: URL(fileURLWithPath: blocker).appendingPathComponent("backups"))

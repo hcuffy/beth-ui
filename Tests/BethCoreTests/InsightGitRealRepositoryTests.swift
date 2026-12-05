@@ -9,11 +9,11 @@ struct InsightGitRealRepositoryTests {
         defer { workspace.cleanup() }
         let repository = workspace.directory("repo")
         try FileManager.default.createDirectory(atPath: repository, withIntermediateDirectories: true)
-        try workspace.git(["init", "-q"], in: repository)
+        try await workspace.git(["init", "-q"], in: repository)
         for index in 0..<3 {
             try "v\(index)".write(toFile: repository + "/My File.txt", atomically: true, encoding: .utf8)
-            try workspace.git(["add", "."], in: repository)
-            try workspace.git(["commit", "-q", "-m", "Fix lint \(index)"], in: repository)
+            try await workspace.git(["add", "."], in: repository)
+            try await workspace.git(["commit", "-q", "-m", "Fix lint \(index)"], in: repository)
         }
         let scanner = InsightScanner(
             fileSystem: RealInsightFileSystem(),
@@ -32,11 +32,11 @@ struct InsightGitRealRepositoryTests {
         defer { workspace.cleanup() }
         let repository = workspace.directory("repo")
         try FileManager.default.createDirectory(atPath: repository, withIntermediateDirectories: true)
-        try workspace.git(["init", "-q"], in: repository)
+        try await workspace.git(["init", "-q"], in: repository)
         for index in 0..<3 {
             try "v\(index)".write(toFile: repository + "/Änderung ä.txt", atomically: true, encoding: .utf8)
-            try workspace.git(["add", "."], in: repository)
-            try workspace.git(["commit", "-q", "-m", "Fix umlaut \(index)"], in: repository)
+            try await workspace.git(["add", "."], in: repository)
+            try await workspace.git(["commit", "-q", "-m", "Fix umlaut \(index)"], in: repository)
         }
         let scanner = InsightScanner(
             fileSystem: RealInsightFileSystem(),

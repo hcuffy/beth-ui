@@ -53,7 +53,13 @@ jobs:
           security unlock-keychain -p "$keychainPassword" "$keychainPath"
           security import "$certificatePath" -k "$keychainPath" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychainPassword" "$keychainPath" > /dev/null
-          security list-keychains -d user -s "$keychainPath" $(security list-keychains -d user | tr -d '"')
+          keychainSearchList=("$keychainPath")
+          while IFS= read -r existingKeychain; do
+            if [ -n "$existingKeychain" ]; then
+              keychainSearchList+=("$existingKeychain")
+            fi
+          done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
+          security list-keychains -d user -s "${keychainSearchList[@]}"
           rm -f "$certificatePath"
           identityHash=$(security find-identity -v -p codesigning "$keychainPath" | awk '/Developer ID Application/ { print $2; exit }')
           if [ -z "$identityHash" ]; then

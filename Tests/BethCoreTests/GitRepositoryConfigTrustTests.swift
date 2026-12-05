@@ -8,9 +8,9 @@ struct GitRepositoryConfigTrustTests {
         await workspace.repositoryModel(at: path).trust
     }
 
-    private func repositoryWithCommit(_ workspace: GitTestWorkspace) throws -> String {
-        let path = try workspace.makeRepository("work")
-        try workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
+    private func repositoryWithCommit(_ workspace: GitTestWorkspace) async throws -> String {
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
         return path
     }
 
@@ -34,28 +34,28 @@ struct GitRepositoryConfigTrustTests {
     func localKeyMakesTheRepositoryNeedApproval(key: String, value: String) async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try repositoryWithCommit(workspace)
+        let path = try await repositoryWithCommit(workspace)
         #expect(await trust(of: path, workspace: workspace) == .trusted)
-        try workspace.git(["config", "--local", key, value], in: path)
+        try await workspace.git(["config", "--local", key, value], in: path)
         #expect(await trust(of: path, workspace: workspace) == .needsApproval)
     }
 
     @Test func unrelatedLocalKeysStayTrusted() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try repositoryWithCommit(workspace)
-        try workspace.git(["config", "--local", "user.name", "x"], in: path)
-        try workspace.git(["config", "--local", "diff.a.other", "x"], in: path)
-        try workspace.git(["config", "--local", "core.pagerx", "x"], in: path)
+        let path = try await repositoryWithCommit(workspace)
+        try await workspace.git(["config", "--local", "user.name", "x"], in: path)
+        try await workspace.git(["config", "--local", "diff.a.other", "x"], in: path)
+        try await workspace.git(["config", "--local", "core.pagerx", "x"], in: path)
         #expect(await trust(of: path, workspace: workspace) == .trusted)
     }
 
     @Test func mergeDriverWithGitattributesNeedsApproval() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try repositoryWithCommit(workspace)
-        try workspace.commit("Attributes", file: ".gitattributes", text: "*.txt merge=x\n", in: path)
-        try workspace.git(["config", "--local", "merge.x.driver", "/tmp/payload %O %A %B"], in: path)
+        let path = try await repositoryWithCommit(workspace)
+        try await workspace.commit("Attributes", file: ".gitattributes", text: "*.txt merge=x\n", in: path)
+        try await workspace.git(["config", "--local", "merge.x.driver", "/tmp/payload %O %A %B"], in: path)
         #expect(await trust(of: path, workspace: workspace) == .needsApproval)
     }
 
@@ -68,13 +68,13 @@ struct GitRepositoryConfigTrustTests {
     @Test func pullAndStashDoNotRunALocalFsmonitorCommand() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let origin = try workspace.makeBareOrigin()
-        let path = try repositoryWithCommit(workspace)
-        try workspace.git(["remote", "add", "origin", origin], in: path)
-        try workspace.git(["push", "-u", "origin", "main"], in: path)
+        let origin = try await workspace.makeBareOrigin()
+        let path = try await repositoryWithCommit(workspace)
+        try await workspace.git(["remote", "add", "origin", origin], in: path)
+        try await workspace.git(["push", "-u", "origin", "main"], in: path)
         let (script, marker) = try markerScript(workspace)
-        try workspace.git(["config", "--local", "core.fsmonitor", script], in: path)
-        try workspace.git(["status"], in: path)
+        try await workspace.git(["config", "--local", "core.fsmonitor", script], in: path)
+        try await workspace.git(["status"], in: path)
         #expect(FileManager.default.fileExists(atPath: marker))
         try FileManager.default.removeItem(atPath: marker)
         try workspace.write("changed\n", to: "a.txt", in: path)

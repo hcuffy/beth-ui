@@ -109,7 +109,7 @@ struct McpHttpTransportTests {
         let outcome = await tester().test(try request(host: host, headers: ["Authorization": "Bearer example-token"]))
         #expect(outcome == .success(McpServerSummary(serverName: "remote", serverVersion: "9", toolCount: 1, toolNames: ["one"])))
         let requests = seen.withLock { $0 }.filter { $0.method == "POST" }
-        #expect(requests.count == 3)
+        try #require(requests.count == 3)
         #expect(requests[0].headers["Accept"] == "application/json, text/event-stream")
         #expect(requests[0].headers["Authorization"] == "Bearer example-token")
         #expect(requests[0].headers["Mcp-Session-Id"] == nil)

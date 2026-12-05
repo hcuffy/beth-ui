@@ -7,32 +7,46 @@ final class ProcessExecution: Sendable {
         case standardError
     }
 
-    private struct State {
-        var process: Process?
-        var pipes: [Pipe] = []
-        var output = Data()
-        var errorOutput = Data()
-        var openStreams = 2
-        var exitCode: Int32?
-        var continuation: CheckedContinuation<CommandResult, any Error>?
-        var isFinished = false
-        var isCancelled = false
-        var watchdog: Task<Void, Never>?
-    }
+    private typealias State = ProcessExecutionState
+    private typealias Released = ProcessExecutionRelease
 
-    private static let killDelay: Duration = .seconds(1)
-    private static let drainGrace: Duration = .seconds(1)
+    private static let launchQueue = DispatchQueue(
+        label: "io.github.hcuffy.beth.process-launch", qos: .userInitiated, attributes: .concurrent)
+    private static let killDelay: TimeInterval = 1
+    private static let drainGrace: TimeInterval = 1
 
     private let request: CommandRequest
-    private let timeout: Duration
+    private let timeout: TimeInterval
     private let state = Mutex(State())
 
     init(request: CommandRequest, timeout: TimeInterval) {
         self.request = request
-        self.timeout = .seconds(timeout)
+        self.timeout = timeout
     }
 
-    func start(continuation: CheckedContinuation<CommandResult, any Error>) {
+    func begin(continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>) {
+        let isAlreadyCancelled = state.withLock { state -> Bool in
+            state.continuation = continuation
+            return state.isCancelled
+        }
+        guard !isAlreadyCancelled else {
+            finish(.failure(CancellationError()))
+            return
+        }
+        armWatchdog()
+        ProcessSlotGate.shared.acquire { [self] in Self.launchQueue.async { [self] in launch() } }
+    }
+
+    private func launch() {
+        let isActive = state.withLock { state -> Bool in
+            guard !state.isFinished else { return false }
+            state.holdsSlot = true
+            return true
+        }
+        guard isActive else {
+            ProcessSlotGate.shared.release()
+            return
+        }
         let process = makeProcess()
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -45,25 +59,30 @@ final class ProcessExecution: Sendable {
         process.terminationHandler = { [weak self] finished in
             self?.processExited(code: finished.terminationStatus)
         }
-        let outcome = state.withLock { state -> Result<Bool, any Error> in
-            state.continuation = continuation
-            guard !state.isCancelled, !state.isFinished else { return .success(false) }
+        let isReserved = state.withLock { state -> Bool in
+            guard !state.isCancelled, !state.isFinished else { return false }
             state.process = process
             state.pipes = [outputPipe, errorPipe]
-            return Result { try process.run() }.map { true }
+            return true
         }
-        switch outcome {
-        case .success(true):
-            try? outputPipe.fileHandleForWriting.close()
-            try? errorPipe.fileHandleForWriting.close()
-            feed(inputPipe)
-            armWatchdog()
-        case .success(false):
-            closeAll([outputPipe, errorPipe])
+        let unusedPipes = [outputPipe, errorPipe] + (inputPipe.map { [$0] } ?? [])
+        guard isReserved else {
+            closeAll(unusedPipes)
             finish(.failure(CancellationError()))
-        case .failure(let error):
-            closeAll([outputPipe, errorPipe])
+            return
+        }
+        do {
+            try process.run()
+        } catch {
+            closeAll(unusedPipes)
             finish(.failure(CommandRunnerError.launchFailed(error.localizedDescription)))
+            return
+        }
+        try? outputPipe.fileHandleForWriting.close()
+        try? errorPipe.fileHandleForWriting.close()
+        feed(inputPipe)
+        if state.withLock({ $0.isFinished || $0.isCancelled }) {
+            terminateProcess()
         }
     }
 
@@ -80,9 +99,7 @@ final class ProcessExecution: Sendable {
     }
 
     private func armWatchdog() {
-        let watchdog = Task { [weak self, timeout] in
-            try? await Task.sleep(for: timeout)
-            guard !Task.isCancelled else { return }
+        let watchdog = WatchdogTimer { [weak self] in
             self?.timeOut()
         }
         let isFinished = state.withLock { state -> Bool in
@@ -91,6 +108,8 @@ final class ProcessExecution: Sendable {
         }
         if isFinished {
             watchdog.cancel()
+        } else {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog.item)
         }
     }
 
@@ -153,8 +172,7 @@ final class ProcessExecution: Sendable {
     private func processExited(code: Int32) {
         state.withLock { $0.exitCode = code }
         completeIfDone()
-        Task { [weak self] in
-            try? await Task.sleep(for: Self.drainGrace)
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.drainGrace) { [weak self] in
             self?.completeWithCollectedOutput()
         }
     }
@@ -196,8 +214,7 @@ final class ProcessExecution: Sendable {
         let process = state.withLock { $0.process }
         guard let process, process.isRunning else { return }
         process.terminate()
-        Task { [killDelay = Self.killDelay] in
-            try? await Task.sleep(for: killDelay)
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) {
             if process.isRunning {
                 kill(process.processIdentifier, SIGKILL)
             }
@@ -205,18 +222,21 @@ final class ProcessExecution: Sendable {
     }
 
     private func finish(_ result: Result<CommandResult, any Error>) {
-        let taken = state.withLock { state -> (CheckedContinuation<CommandResult, any Error>?, [Pipe], Task<Void, Never>?) in
-            guard !state.isFinished else { return (nil, [], nil) }
+        let released = state.withLock { state -> Released in
+            guard !state.isFinished else { return Released() }
             state.isFinished = true
-            let continuation = state.continuation
+            let released = Released(
+                continuation: state.continuation, pipes: state.pipes, watchdog: state.watchdog, holdsSlot: state.holdsSlot)
             state.continuation = nil
-            return (continuation, state.pipes, state.watchdog)
+            state.holdsSlot = false
+            return released
         }
-        taken.2?.cancel()
-        for pipe in taken.1 {
+        released.watchdog?.cancel()
+        for pipe in released.pipes {
             pipe.fileHandleForReading.readabilityHandler = nil
             try? pipe.fileHandleForReading.close()
         }
-        taken.0?.resume(with: result)
+        if released.holdsSlot { ProcessSlotGate.shared.release() }
+        released.continuation?.resume(returning: result)
     }
 }

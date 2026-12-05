@@ -46,7 +46,7 @@ struct ConnectorServerTests {
         defer { server.stop() }
         #expect(listening.address == "127.0.0.1")
         #expect(listening.port > 0)
-        let reply = try #require(await Task.detached { send(http(ConnectorFixtures.body("initialize")), port: listening.port) }.value)
+        let reply = try #require(await BlockingWork.run { send(http(ConnectorFixtures.body("initialize")), port: listening.port) })
         #expect(reply.hasPrefix("HTTP/1.1 200 OK"))
         #expect(reply.contains("Mcp-Session-Id: "))
         #expect(reply.contains("\"name\":\"Beth\""))
@@ -59,14 +59,14 @@ struct ConnectorServerTests {
         do { listening = try server.start() } catch { return }
         defer { server.stop() }
         let port = listening.port
-        let unauthorized = await Task.detached { send(http(ConnectorFixtures.body("ping"), token: nil), port: port) }.value
+        let unauthorized = await BlockingWork.run { send(http(ConnectorFixtures.body("ping"), token: nil), port: port) }
         #expect(unauthorized?.hasPrefix("HTTP/1.1 401") == true)
         #expect(unauthorized?.contains("WWW-Authenticate: Bearer") == true)
-        let garbage = await Task.detached { send(Data("GARBAGE\r\n\r\n".utf8), port: port) }.value
+        let garbage = await BlockingWork.run { send(Data("GARBAGE\r\n\r\n".utf8), port: port) }
         #expect(garbage?.hasPrefix("HTTP/1.1 400") == true)
-        let chunked = await Task.detached { send(Data("POST /mcp HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n".utf8), port: port) }.value
+        let chunked = await BlockingWork.run { send(Data("POST /mcp HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n".utf8), port: port) }
         #expect(chunked?.hasPrefix("HTTP/1.1 411") == true)
-        let oversized = await Task.detached { send(Data("POST /mcp HTTP/1.1\r\nContent-Length: 70000\r\n\r\n".utf8), port: port) }.value
+        let oversized = await BlockingWork.run { send(Data("POST /mcp HTTP/1.1\r\nContent-Length: 70000\r\n\r\n".utf8), port: port) }
         #expect(oversized?.hasPrefix("HTTP/1.1 413") == true)
     }
 
@@ -77,7 +77,7 @@ struct ConnectorServerTests {
             let listening: ConnectorListening
             do { listening = try server.start() } catch { return }
             let port = listening.port
-            let reply = await Task.detached { send(http(ConnectorFixtures.body("initialize")), port: port) }.value
+            let reply = await BlockingWork.run { send(http(ConnectorFixtures.body("initialize")), port: port) }
             #expect(reply?.hasPrefix("HTTP/1.1 200") == true, "round \(round)")
             server.stop()
         }

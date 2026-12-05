@@ -24,18 +24,19 @@ public final class ConnectorApprovalGate {
     public nonisolated static let summaryLimit = 200
     public nonisolated static let hiddenValue = "[hidden]"
 
-    private var pending: [String: CheckedContinuation<ConnectorApprovalDecision, Never>] = [:]
+    private struct PendingApproval {
+        var decision: ConnectorApprovalDecision?
+        var continuation: CheckedContinuation<ConnectorApprovalDecision, Never>?
+        var timer: DispatchWorkItem?
+    }
+
+    private var pending: [String: PendingApproval] = [:]
     private let notifier: any ConnectorApprovalNotifying
     private let timeout: Duration
-    private let sleep: @Sendable (Duration) async -> Void
 
-    public init(
-        notifier: any ConnectorApprovalNotifying, timeout: Duration = .seconds(ConnectorLimits.approvalTimeoutSeconds),
-        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
-    ) {
+    public init(notifier: any ConnectorApprovalNotifying, timeout: Duration = .seconds(ConnectorLimits.approvalTimeoutSeconds)) {
         self.notifier = notifier
         self.timeout = timeout
-        self.sleep = sleep
     }
 
     public nonisolated static func safeSummary(_ text: String) -> String {
@@ -46,20 +47,22 @@ public final class ConnectorApprovalGate {
 
     public func requestApproval(tool: ConnectorTool, summary: String) async -> ConnectorApprovalDecision {
         let prompt = ConnectorApprovalPrompt(id: UUID().uuidString, title: tool.title, summary: Self.safeSummary(summary))
-        let timeoutTask = Task { [sleep, timeout, weak self] in
-            await sleep(timeout)
-            guard !Task.isCancelled else { return }
-            self?.finish(id: prompt.id, decision: .timedOut)
+        pending[prompt.id] = PendingApproval(timer: startTimer(for: prompt.id))
+        if await notifier.post(prompt) == false {
+            finish(id: prompt.id, decision: .notShown)
         }
-        let decision = await withCheckedContinuation { continuation in
-            pending[prompt.id] = continuation
-            Task { [notifier, weak self] in
-                guard await notifier.post(prompt) == false else { return }
-                self?.finish(id: prompt.id, decision: .notShown)
+        return await withCheckedContinuation { continuation in
+            guard let entry = pending[prompt.id] else {
+                continuation.resume(returning: .rejected)
+                return
             }
+            guard let decision = entry.decision else {
+                pending[prompt.id]?.continuation = continuation
+                return
+            }
+            pending.removeValue(forKey: prompt.id)
+            continuation.resume(returning: decision)
         }
-        timeoutTask.cancel()
-        return decision
     }
 
     public func resolve(id: String, approved: Bool) {
@@ -70,9 +73,27 @@ public final class ConnectorApprovalGate {
         for id in Array(pending.keys) { finish(id: id, decision: .rejected) }
     }
 
+    private func startTimer(for id: String) -> DispatchWorkItem {
+        let timer = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.finish(id: id, decision: .timedOut) }
+        }
+        let components = timeout.components
+        let seconds = Double(components.seconds) + Double(components.attoseconds) / 1_000_000_000_000_000_000
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timer)
+        return timer
+    }
+
     private func finish(id: String, decision: ConnectorApprovalDecision) {
-        guard let continuation = pending.removeValue(forKey: id) else { return }
+        guard var entry = pending[id], entry.decision == nil else { return }
+        entry.timer?.cancel()
+        entry.timer = nil
         notifier.withdraw(id: id)
+        guard let continuation = entry.continuation else {
+            entry.decision = decision
+            pending[id] = entry
+            return
+        }
+        pending.removeValue(forKey: id)
         continuation.resume(returning: decision)
     }
 }

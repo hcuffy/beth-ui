@@ -457,7 +457,9 @@ Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` c
 
 **GitHub comments do not show on tasks.** Some GitHub tokens cannot read notifications. Use a token that can, or check the task in GitHub.
 
-**An MCP server says it needs a login.** Open the MCP section and click Log in. If the login keeps failing, log out and try again.
+**A remote MCP server stops answering.** After the time limit, Beth closes the connection and reconnects on the next call. The connection is closed only once, and Beth no longer quits when this happens.
+
+**An MCP server says it needs a login.** Open the MCP section and click Log in. If the login keeps failing, log out and try again. Beth stops a login when the login server sends back more than 64 KB. It then says the answer was too large.
 
 **The push-to-talk key does nothing in other apps.** Allow Beth under System Settings → Privacy & Security → Input Monitoring, or bring Beth to the front first.
 

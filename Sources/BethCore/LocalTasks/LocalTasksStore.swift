@@ -37,7 +37,9 @@ public final class LocalTasksStore {
         }
         guard tasks.count < LocalTaskValidator.maximumTasks else { throw .tooManyTasks }
         let task = LocalTask(title: cleaned.title, note: cleaned.note, createdAt: now, origin: cleaned.origin)
-        try persist(Self.sorted(tasks + [task]))
+        var updated = tasks
+        updated.insert(task, at: Self.insertionIndex(of: task, in: updated))
+        try persist(updated)
         return task
     }
 
@@ -56,8 +58,24 @@ public final class LocalTasksStore {
     }
 
     private static func sorted(_ tasks: [LocalTask]) -> [LocalTask] {
-        tasks.sorted { left, right in
-            left.createdAt != right.createdAt ? left.createdAt > right.createdAt : left.id < right.id
+        tasks.sorted(by: isOrderedBefore)
+    }
+
+    private static func isOrderedBefore(_ left: LocalTask, _ right: LocalTask) -> Bool {
+        left.createdAt != right.createdAt ? left.createdAt > right.createdAt : left.id < right.id
+    }
+
+    private static func insertionIndex(of task: LocalTask, in sortedTasks: [LocalTask]) -> Int {
+        var low = 0
+        var high = sortedTasks.count
+        while low < high {
+            let middle = (low + high) / 2
+            if isOrderedBefore(sortedTasks[middle], task) {
+                low = middle + 1
+            } else {
+                high = middle
+            }
         }
+        return low
     }
 }

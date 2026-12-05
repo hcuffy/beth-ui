@@ -12,8 +12,8 @@ public struct ProcessCommandRunner: CommandRunner {
     public func run(_ request: CommandRequest) async throws -> CommandResult {
         let execution = ProcessExecution(request: request, timeout: timeout)
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                execution.start(continuation: continuation)
+            try await withCheckedResultContinuation { continuation in
+                execution.begin(continuation: continuation)
             }
         } onCancel: {
             execution.cancel()

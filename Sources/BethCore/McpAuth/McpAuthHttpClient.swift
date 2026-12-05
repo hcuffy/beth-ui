@@ -13,20 +13,8 @@ public struct McpAuthHttpClient: McpAuthHttp {
         hardened.httpShouldHandleCookies = false
         hardened.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         hardened.timeoutInterval = HardenedSession.requestTimeout
-        let session = HardenedSession.make(configuration: configuration())
-        defer { session.invalidateAndCancel() }
         do {
-            let (bytes, response) = try await session.bytes(for: hardened)
-            guard let http = response as? HTTPURLResponse else { throw McpAuthError.transport("The login server did not answer with HTTP.") }
-            var data = Data()
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > McpOAuthConstants.responseLimit {
-                    bytes.task.cancel()
-                    throw McpAuthError.responseTooLarge
-                }
-            }
-            return McpAuthResponse(status: http.statusCode, body: data)
+            return try await McpAuthBodyReader.read(hardened, configuration: configuration(), limit: McpOAuthConstants.responseLimit)
         } catch let error as McpAuthError {
             throw error
         } catch let error as URLError {
