@@ -12,7 +12,7 @@ public struct ProcessCommandRunner: CommandRunner {
     public func run(_ request: CommandRequest) async throws -> CommandResult {
         let execution = ProcessExecution(request: request, timeout: timeout)
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
+            try await withCheckedResultContinuation { continuation in
                 DispatchQueue.global().async { execution.start(continuation: continuation) }
             }
         } onCancel: {

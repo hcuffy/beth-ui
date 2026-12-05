@@ -7,7 +7,7 @@ final class McpAuthBodyReader: NSObject, URLSessionDataDelegate, Sendable {
         var response: HTTPURLResponse?
         var isTooLarge = false
         var hasNonHttpResponse = false
-        var continuation: CheckedContinuation<McpAuthResponse, any Error>?
+        var continuation: CheckedContinuation<Result<McpAuthResponse, any Error>, Never>?
     }
 
     private let limit: Int
@@ -23,7 +23,7 @@ final class McpAuthBodyReader: NSObject, URLSessionDataDelegate, Sendable {
         defer { session.invalidateAndCancel() }
         let task = session.dataTask(with: request)
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
+            try await withCheckedResultContinuation { continuation in
                 reader.state.withLock { $0.continuation = continuation }
                 task.resume()
             }
@@ -71,7 +71,7 @@ final class McpAuthBodyReader: NSObject, URLSessionDataDelegate, Sendable {
             readState.continuation = nil
             return (continuation, Self.result(of: readState, error: error))
         }
-        continuation?.resume(with: result)
+        continuation?.resume(returning: result)
     }
 
     private static func result(of readState: ReadState, error: (any Error)?) -> Result<McpAuthResponse, any Error> {

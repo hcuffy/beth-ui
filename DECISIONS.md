@@ -545,3 +545,10 @@ Not built:
 - The workflow has `contents: write`, the only permission a release needs. Checkout is full depth because the build number is `git rev-list --count HEAD`.
 - Signing and notarization run only when all five signing secrets are set. The certificate goes into a temporary keychain that is deleted at the end. Without the secrets the image is ad hoc signed, and the README tells users how to open it.
 - Out of scope: Homebrew cask and automatic updates.
+
+## B56: No throwing checked continuations
+
+Swift 6.2 and 6.3 (up to 6.3.3, fixed in 6.4) can abort a debug build with `freed pointer was not the last allocation` when `withCheckedThrowingContinuation` runs inside an unstructured `Task` (swiftlang/swift#84793). The CI test job on macOS 26 hit it and the process died with signal 6.
+- `withCheckedResultContinuation` (`CheckedResultContinuation.swift`) wraps `withCheckedContinuation` with a `Result` and rethrows it. It keeps the misuse checks and runs on the caller's actor.
+- Code and tests use it instead of `withCheckedThrowingContinuation`. `ContinuationPolicyTests` fails when the throwing variant comes back.
+- Revisit when CI runs Swift 6.4 or newer.

@@ -26,7 +26,7 @@ final class ProcessExecution: Sendable {
         var errorOutput = Data()
         var openStreams = 2
         var exitCode: Int32?
-        var continuation: CheckedContinuation<CommandResult, any Error>?
+        var continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>?
         var isFinished = false
         var isCancelled = false
         var watchdog: WatchdogTimer?
@@ -44,7 +44,7 @@ final class ProcessExecution: Sendable {
         self.timeout = timeout
     }
 
-    func start(continuation: CheckedContinuation<CommandResult, any Error>) {
+    func start(continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>) {
         let process = makeProcess()
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -215,7 +215,7 @@ final class ProcessExecution: Sendable {
     }
 
     private func finish(_ result: Result<CommandResult, any Error>) {
-        let taken = state.withLock { state -> (CheckedContinuation<CommandResult, any Error>?, [Pipe], WatchdogTimer?) in
+        let taken = state.withLock { state -> (CheckedContinuation<Result<CommandResult, any Error>, Never>?, [Pipe], WatchdogTimer?) in
             guard !state.isFinished else { return (nil, [], nil) }
             state.isFinished = true
             let continuation = state.continuation
@@ -227,6 +227,6 @@ final class ProcessExecution: Sendable {
             pipe.fileHandleForReading.readabilityHandler = nil
             try? pipe.fileHandleForReading.close()
         }
-        taken.0?.resume(with: result)
+        taken.0?.resume(returning: result)
     }
 }
