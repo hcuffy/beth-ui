@@ -6,12 +6,12 @@ import Testing
 struct ConnectorGatewayTests {
     private func makeGateway(
         recorder: LogRecorder, tools: FakeConnectorTools = FakeConnectorTools(), origins: Set<String> = [],
-        limiter: ConnectorRateLimiter = ConnectorRateLimiter()
+        limiter: ConnectorRateLimiter = ConnectorRateLimiter(now: { 0 })
     ) -> ConnectorGateway {
         ConnectorGateway(
             dependencies: ConnectorGatewayDependencies(
                 token: { ConnectorFixtures.token }, config: { ConnectorFixtures.config(origins: origins) }, tools: tools,
-                log: recorder.sink, rateLimiter: limiter))
+                log: recorder.sink, rateLimiter: limiter, unauthenticatedRateLimiter: .unauthenticated(now: { 0 })))
     }
 
     private func request(

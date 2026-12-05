@@ -102,7 +102,7 @@ public actor McpClient: McpToolClient {
         session?.nextId += 1
         let id = active.nextId
         do {
-            let value = try await withDeadline(on: active.transport) { try await operation(active.transport, id) }
+            let value = try await withDeadline(on: active.transport, timeout: configuration.callTimeout) { try await operation(active.transport, id) }
             failureCount = 0
             return value
         } catch {
@@ -141,7 +141,8 @@ public actor McpClient: McpToolClient {
         }
         let handshake = McpHandshake(clientVersion: configuration.clientVersion)
         do {
-            let result = try await withDeadline(on: transport) { try await handshake.connect(over: transport) }
+            let connectTimeout = configuration.connectTimeout ?? configuration.callTimeout
+            let result = try await withDeadline(on: transport, timeout: connectTimeout) { try await handshake.connect(over: transport) }
             let created = Session(transport: transport, summary: result.summary, nextId: result.nextId, initialTools: result.tools)
             session = created
             standardErrorTail = nil
@@ -161,11 +162,11 @@ public actor McpClient: McpToolClient {
     }
 
     private func withDeadline<Value: Sendable>(
-        on transport: any McpTransport, _ operation: @escaping @Sendable () async throws -> Value
+        on transport: any McpTransport, timeout: Duration, _ operation: @escaping @Sendable () async throws -> Value
     ) async throws -> Value {
         let didTimeOut = TimeoutFlag()
         let task = Task { try await operation() }
-        let watchdog = Task { [timeout = configuration.callTimeout] in
+        let watchdog = Task { [timeout] in
             try await Task.sleep(for: timeout)
             guard didTimeOut.expire() else { return }
             task.cancel()
@@ -174,7 +175,7 @@ public actor McpClient: McpToolClient {
         let result = await task.result
         didTimeOut.finish()
         watchdog.cancel()
-        if didTimeOut.isSet { throw McpTestError.timedOut(seconds: configuration.callTimeout.wholeSeconds) }
+        if didTimeOut.isSet { throw McpTestError.timedOut(seconds: timeout.wholeSeconds) }
         return try result.get()
     }
 

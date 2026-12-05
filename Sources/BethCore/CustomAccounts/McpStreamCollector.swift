@@ -10,6 +10,8 @@ final class McpStreamCollector: Sendable {
         var errorTail = Data()
         var failure: McpTestError?
         var queuedNotifications = 0
+        var isOutputEnded = false
+        var isErrorEnded = false
     }
 
     private struct Line {
@@ -18,6 +20,7 @@ final class McpStreamCollector: Sendable {
     }
 
     static let notificationCapacity = 64
+    private static let errorDrainGraceSeconds = 1.0
 
     private let continuation: AsyncStream<Line>.Continuation
     private let state = Mutex(State())
@@ -88,6 +91,26 @@ final class McpStreamCollector: Sendable {
                 state.errorTail = Data(state.errorTail.suffix(Self.errorTailBytes))
             }
         }
+    }
+
+    func outputEnded() {
+        let isErrorDrained = state.withLock { state -> Bool in
+            state.isOutputEnded = true
+            return state.isErrorEnded
+        }
+        if isErrorDrained {
+            finishOutput()
+            return
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.errorDrainGraceSeconds) { [self] in finishOutput() }
+    }
+
+    func errorEnded() {
+        let isOutputDone = state.withLock { state -> Bool in
+            state.isErrorEnded = true
+            return state.isOutputEnded
+        }
+        if isOutputDone { finishOutput() }
     }
 
     func finishOutput() {

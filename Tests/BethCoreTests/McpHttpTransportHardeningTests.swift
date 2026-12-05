@@ -24,6 +24,7 @@ private final class TimeoutLog: Sendable {
     func record(_ timeout: TimeInterval) { values.withLock { $0.append(timeout) } }
 }
 
+@Suite(.serialized)
 struct McpHttpTransportHardeningTests {
     private static func configuration(timeout: TimeInterval = HardenedSession.requestTimeout) -> URLSessionConfiguration {
         let configuration = HardenedSession.configuration(timeout: timeout)

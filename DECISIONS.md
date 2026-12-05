@@ -560,3 +560,12 @@ CI runners spawn processes slowly, and a `swift test` run stalled for two minute
 - Launching runs on its own user-initiated queue, separate from the timers. `process.run()` no longer runs while the execution's lock is held, so a slow spawn cannot block `finish` or `cancel`.
 - The stdin pipe is closed on every launch path.
 - The connector and helper socket servers serve each connection on its own thread, because blocking reads on dispatch workers starve the pool that process timers use.
+
+## B58: Bounded process concurrency, a connect timeout and a stderr drain
+
+On a three-core runner the test process had about 150 child processes alive at once (`git`, `yes`, `sleep`), and every timer, debounce and watchdog in it fired late.
+- `ProcessSlotGate` allows `max(8, 4 x cores)` live processes. A request holds a slot from launch until it finishes. A request that expired or was cancelled while waiting never spawns.
+- `McpClientConfiguration.connectTimeout` bounds the handshake separately from `callTimeout`. It defaults to `callTimeout`.
+- The stdio transport ends the output stream only after stderr has ended too, or after one second, so a failing server's stderr tail is complete.
+- `LocalTasksStore.add` inserts at the sorted position instead of sorting the whole list.
+- Tests: `waitUntil` counts its own 10 ms polls, so time the main actor spends on other tests does not count against it. The gateway tests use a frozen rate-limit clock. The descriptor check waits for other tests' pipes to close with the same bound. The real-process suites run `.serialized` with unchanged limits.

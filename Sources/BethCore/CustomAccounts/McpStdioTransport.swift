@@ -30,7 +30,7 @@ actor McpStdioTransport: McpTransport {
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
-                collector.finishOutput()
+                collector.outputEnded()
                 return
             }
             collector.consumeOutput(data)
@@ -39,6 +39,7 @@ actor McpStdioTransport: McpTransport {
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
+                collector.errorEnded()
                 return
             }
             collector.consumeError(data)

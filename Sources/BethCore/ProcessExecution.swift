@@ -7,18 +7,8 @@ final class ProcessExecution: Sendable {
         case standardError
     }
 
-    private struct State {
-        var process: Process?
-        var pipes: [Pipe] = []
-        var output = Data()
-        var errorOutput = Data()
-        var openStreams = 2
-        var exitCode: Int32?
-        var continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>?
-        var isFinished = false
-        var isCancelled = false
-        var watchdog: WatchdogTimer?
-    }
+    private typealias State = ProcessExecutionState
+    private typealias Released = ProcessExecutionRelease
 
     private static let launchQueue = DispatchQueue(
         label: "io.github.hcuffy.beth.process-launch", qos: .userInitiated, attributes: .concurrent)
@@ -44,11 +34,19 @@ final class ProcessExecution: Sendable {
             return
         }
         armWatchdog()
-        Self.launchQueue.async { [self] in launch() }
+        ProcessSlotGate.shared.acquire { [self] in Self.launchQueue.async { [self] in launch() } }
     }
 
     private func launch() {
-        guard state.withLock({ !$0.isFinished }) else { return }
+        let isActive = state.withLock { state -> Bool in
+            guard !state.isFinished else { return false }
+            state.holdsSlot = true
+            return true
+        }
+        guard isActive else {
+            ProcessSlotGate.shared.release()
+            return
+        }
         let process = makeProcess()
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -224,18 +222,21 @@ final class ProcessExecution: Sendable {
     }
 
     private func finish(_ result: Result<CommandResult, any Error>) {
-        let taken = state.withLock { state -> (CheckedContinuation<Result<CommandResult, any Error>, Never>?, [Pipe], WatchdogTimer?) in
-            guard !state.isFinished else { return (nil, [], nil) }
+        let released = state.withLock { state -> Released in
+            guard !state.isFinished else { return Released() }
             state.isFinished = true
-            let continuation = state.continuation
+            let released = Released(
+                continuation: state.continuation, pipes: state.pipes, watchdog: state.watchdog, holdsSlot: state.holdsSlot)
             state.continuation = nil
-            return (continuation, state.pipes, state.watchdog)
+            state.holdsSlot = false
+            return released
         }
-        taken.2?.cancel()
-        for pipe in taken.1 {
+        released.watchdog?.cancel()
+        for pipe in released.pipes {
             pipe.fileHandleForReading.readabilityHandler = nil
             try? pipe.fileHandleForReading.close()
         }
-        taken.0?.resume(returning: result)
+        if released.holdsSlot { ProcessSlotGate.shared.release() }
+        released.continuation?.resume(returning: result)
     }
 }
