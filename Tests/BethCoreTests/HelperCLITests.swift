@@ -43,9 +43,9 @@ struct HelperCLITests {
         }
         try server.start()
         defer { server.stop() }
-        let good = await Task.detached { HelperCLI.run(arguments: ["agents"], socketPath: socketPath) }.value
+        let good = await BlockingWork.run { HelperCLI.run(arguments: ["agents"], socketPath: socketPath) }
         #expect(good == HelperCLIResult(standardOutput: ["one", "two"], standardError: [], exitCode: 0))
-        let bad = await Task.detached { HelperCLI.run(arguments: ["tasks"], socketPath: socketPath) }.value
+        let bad = await BlockingWork.run { HelperCLI.run(arguments: ["tasks"], socketPath: socketPath) }
         #expect(bad == HelperCLIResult(standardOutput: [], standardError: ["boom"], exitCode: 1))
     }
 }

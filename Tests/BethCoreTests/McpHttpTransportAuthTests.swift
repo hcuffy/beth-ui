@@ -72,7 +72,7 @@ struct McpHttpTransportAuthTests {
         let outcome = await tester().test(try spec(host: host, source: FakeTokenSource(current: "access-1", fresh: .success("unused"))))
         #expect(outcome == .success(McpServerSummary(serverName: "remote", serverVersion: "9", toolCount: 1, toolNames: ["one"])))
         let requests = seen.withLock { $0 }
-        #expect(requests.count == 3)
+        try #require(requests.count == 3)
         #expect(requests.allSatisfy { $0.headers["Authorization"] == "Bearer access-1" })
     }
 

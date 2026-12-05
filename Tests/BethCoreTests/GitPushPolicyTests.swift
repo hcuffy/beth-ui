@@ -4,11 +4,11 @@ import Testing
 @testable import BethCore
 
 struct GitPushPolicyTests {
-    private func prepared(_ workspace: GitTestWorkspace) throws -> (origin: String, path: String) {
-        let origin = try workspace.makeBareOrigin()
-        let path = try workspace.makeRepository("work")
-        try workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
-        try workspace.git(["remote", "add", "origin", origin], in: path)
+    private func prepared(_ workspace: GitTestWorkspace) async throws -> (origin: String, path: String) {
+        let origin = try await workspace.makeBareOrigin()
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
+        try await workspace.git(["remote", "add", "origin", origin], in: path)
         return (origin, path)
     }
 
@@ -22,19 +22,19 @@ struct GitPushPolicyTests {
     @Test func pushToOriginOfMainIsRefusedAndNothingIsPushed() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let (origin, path) = try prepared(workspace)
+        let (origin, path) = try await prepared(workspace)
         let repository = await workspace.repositoryModel(at: path)
         let outcome = await workspace.guardedService().perform(.pushToOrigin(branch: "main"), in: repository)
         #expect(outcome == .refused("Pushing to main is blocked in Beth. Open a pull request instead."))
-        #expect(try workspace.git(["branch", "--list"], in: origin).isEmpty)
+        #expect(try await workspace.git(["branch", "--list"], in: origin).isEmpty)
     }
 
     @Test func pushOfTheCurrentProtectedBranchWithUpstreamIsRefused() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let (_, path) = try prepared(workspace)
-        try workspace.git(["push", "-u", "origin", "main"], in: path)
-        try workspace.commit("Second", file: "a.txt", text: "b\n", in: path)
+        let (_, path) = try await prepared(workspace)
+        try await workspace.git(["push", "-u", "origin", "main"], in: path)
+        try await workspace.commit("Second", file: "a.txt", text: "b\n", in: path)
         let repository = await workspace.repositoryModel(at: path)
         let outcome = await workspace.guardedService().perform(.push, in: repository)
         #expect(outcome == .refused(GitPushPolicy.message(for: "main")))
@@ -43,22 +43,22 @@ struct GitPushPolicyTests {
     @Test func featureBranchesCanBePushed() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let (origin, path) = try prepared(workspace)
-        try workspace.git(["checkout", "-b", "feature/x"], in: path)
+        let (origin, path) = try await prepared(workspace)
+        try await workspace.git(["checkout", "-b", "feature/x"], in: path)
         let repository = await workspace.repositoryModel(at: path)
         let outcome = await workspace.guardedService().perform(.pushToOrigin(branch: "feature/x"), in: repository)
         guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
-        #expect(try workspace.git(["branch", "--list", "feature/x"], in: origin).contains("feature/x"))
+        #expect(try await workspace.git(["branch", "--list", "feature/x"], in: origin).contains("feature/x"))
     }
 
     @Test func theRemoteDefaultBranchIsProtectedEvenWhenNotListed() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let (_, path) = try prepared(workspace)
-        try workspace.git(["checkout", "-b", "release"], in: path)
-        try workspace.git(["push", "-u", "origin", "release"], in: path)
-        try workspace.git(["remote", "set-head", "origin", "release"], in: path)
-        try workspace.commit("Second", file: "a.txt", text: "b\n", in: path)
+        let (_, path) = try await prepared(workspace)
+        try await workspace.git(["checkout", "-b", "release"], in: path)
+        try await workspace.git(["push", "-u", "origin", "release"], in: path)
+        try await workspace.git(["remote", "set-head", "origin", "release"], in: path)
+        try await workspace.commit("Second", file: "a.txt", text: "b\n", in: path)
         let repository = await workspace.repositoryModel(at: path)
         let outcome = await workspace.guardedService().perform(.push, in: repository)
         #expect(outcome == .refused(GitPushPolicy.message(for: "release")))
@@ -67,7 +67,7 @@ struct GitPushPolicyTests {
     @Test func theProtectedListIsEditable() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let (_, path) = try prepared(workspace)
+        let (_, path) = try await prepared(workspace)
         let repository = await workspace.repositoryModel(at: path)
         let allowed = await workspace.guardedService(protectedBranches: ["other"]).perform(.pushToOrigin(branch: "main"), in: repository)
         guard case .succeeded = allowed else { throw GitTestError(message: "\(allowed)") }

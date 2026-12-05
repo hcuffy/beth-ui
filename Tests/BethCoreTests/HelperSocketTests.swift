@@ -28,7 +28,7 @@ struct HelperSocketTests {
         #expect(try permissions(directory + "/run") == 0o700)
         #expect(try permissions(socketPath) == 0o600)
         let request = try HelperCodec.encode(HelperRequest(command: "agents"))
-        let reply = try await Task.detached { try HelperSocketClient.send(request, socketPath: socketPath) }.value
+        let reply = try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath) }
         #expect(String(decoding: reply, as: UTF8.self) == "echo:" + String(decoding: request, as: UTF8.self))
         server.stop()
         #expect(!FileManager.default.fileExists(atPath: socketPath))
@@ -53,7 +53,7 @@ struct HelperSocketTests {
         let server = HelperSocketServer(socketPath: socketPath) { _ in Data("late\n".utf8) }
         defer { server.stop() }
         let request = try HelperCodec.encode(HelperRequest(command: "agents"))
-        async let reply = Task.detached { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 5) }.value
+        async let reply = BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 5) }
         try await Task.sleep(for: .milliseconds(500))
         try server.start()
         #expect(String(decoding: try await reply, as: UTF8.self) == "late\n")
