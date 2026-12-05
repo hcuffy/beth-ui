@@ -13,6 +13,7 @@
 | `checkSecurityInvariants.sh` | Enforces the rules in AGENTS.md, "Security invariants". |
 | `checkWorkflowPins.sh` | Fails if a workflow uses a third-party action not pinned to a full commit SHA with a version comment, or has no top-level `permissions:`. |
 | `checkWorkflowPins.test.sh` | Self-test for the pin check, using temporary fixtures. |
+| `printTestCrashReport.sh` | Read-only. Prints the newest `swiftpm-testing-helper` or `BethPackageTests` crash report from the DiagnosticReports folders: exception, abort message, crashed-thread backtrace and last exception backtrace. CI runs it when the Test step fails. |
 | `checkManualUpdated.sh` | Fails if the branch changes `Sources/` against `origin/main` (or `main`) and does not also update `docs/MANUAL.md`. |
 | `checkGitHooks.test.sh` | Self-test for the git hooks in a temporary repo: content, file names, commit messages, the push range, blocking pushes to `main`, and the starter marker. |
 | `makeIcon.swift`, `makeIcon.sh` | Draw the app icon in Core Graphics and build `Resources/AppIcon.icns`. |

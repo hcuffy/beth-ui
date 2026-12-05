@@ -27,6 +27,12 @@ jobs:
       - name: Build
         run: make build
       - name: Test
+        id: test
+        env:
+          SWIFT_BACKTRACE: enable=yes,sanitize=yes,color=no
         run: make test
+      - name: Print the crash report
+        if: failure() && steps.test.outcome == 'failure'
+        run: sh scripts/printTestCrashReport.sh
       - name: App bundle
         run: make app
