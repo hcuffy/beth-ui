@@ -54,27 +54,26 @@ final class ProcessExecution: Sendable {
         process.standardError = errorPipe
         let inputPipe = request.standardInput == nil ? nil : Pipe()
         process.standardInput = inputPipe ?? FileHandle.nullDevice
-        attach(outputPipe, stream: .standardOutput)
-        attach(errorPipe, stream: .standardError)
+        let readers = [reader(for: outputPipe, stream: .standardOutput), reader(for: errorPipe, stream: .standardError)]
         process.terminationHandler = { [weak self] finished in
             self?.processExited(code: finished.terminationStatus)
         }
         let isReserved = state.withLock { state -> Bool in
             guard !state.isCancelled, !state.isFinished else { return false }
             state.process = process
-            state.pipes = [outputPipe, errorPipe]
+            state.readers = readers
             return true
         }
         let unusedPipes = [outputPipe, errorPipe] + (inputPipe.map { [$0] } ?? [])
         guard isReserved else {
-            closeAll(unusedPipes)
+            closeAll(unusedPipes, readers: readers)
             finish(.failure(CancellationError()))
             return
         }
         do {
             try process.run()
         } catch {
-            closeAll(unusedPipes)
+            closeAll(unusedPipes, readers: readers)
             finish(.failure(CommandRunnerError.launchFailed(error.localizedDescription)))
             return
         }
@@ -113,11 +112,13 @@ final class ProcessExecution: Sendable {
         }
     }
 
-    private func closeAll(_ pipes: [Pipe]) {
+    private func closeAll(_ pipes: [Pipe], readers: [ProcessOutputReader]) {
+        for reader in readers { reader.stop() }
         for pipe in pipes {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            try? pipe.fileHandleForReading.close()
             try? pipe.fileHandleForWriting.close()
+        }
+        if let inputPipe = pipes.dropFirst(2).first {
+            try? inputPipe.fileHandleForReading.close()
         }
     }
 
@@ -143,16 +144,9 @@ final class ProcessExecution: Sendable {
         return process
     }
 
-    private func attach(_ pipe: Pipe, stream: Stream) {
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else {
-                handle.readabilityHandler = nil
-                self?.streamEnded()
-                return
-            }
-            self?.append(data, to: stream)
-        }
+    private func reader(for pipe: Pipe, stream: Stream) -> ProcessOutputReader {
+        ProcessOutputReader(
+            pipe: pipe, onData: { [weak self] data in self?.append(data, to: stream) }, onEnd: { [weak self] in self?.streamEnded() })
     }
 
     private func append(_ data: Data, to stream: Stream) {
@@ -226,16 +220,13 @@ final class ProcessExecution: Sendable {
             guard !state.isFinished else { return Released() }
             state.isFinished = true
             let released = Released(
-                continuation: state.continuation, pipes: state.pipes, watchdog: state.watchdog, holdsSlot: state.holdsSlot)
+                continuation: state.continuation, readers: state.readers, watchdog: state.watchdog, holdsSlot: state.holdsSlot)
             state.continuation = nil
             state.holdsSlot = false
             return released
         }
         released.watchdog?.cancel()
-        for pipe in released.pipes {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            try? pipe.fileHandleForReading.close()
-        }
+        for reader in released.readers { reader.stop() }
         if released.holdsSlot { ProcessSlotGate.shared.release() }
         released.continuation?.resume(returning: result)
     }

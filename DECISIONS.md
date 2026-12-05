@@ -580,3 +580,7 @@ On a three-core runner the test process had about 150 child processes alive at o
 - System effects (login item, Keychain certificate, `tccutil`, preferences domain, Trash) sit behind the `UninstallSystem` protocol. File removal takes the home folder as input, refuses paths outside it and never follows symbolic links. Tests run on temporary folders with a fake system; the real run is only checked in a throwaway macOS user.
 - Beth ends with `exit(0)` after moving itself to the Trash, so no window state or preference is written back on quit. If an item fails, a sheet shows the failures first.
 ||||||| 6d8633c
+
+## B60: Process output is read through a dispatch source
+
+`FileHandle.readabilityHandler = nil` does not wait for a callback that is already running. `ProcessExecution.finish()` closed the descriptor right after, so a late callback could call `availableData` on a closed descriptor and abort the process (`NSFileHandleOperationException`, bad file descriptor). `ProcessOutputReader` reads each pipe with a `DispatchSource`, and only its cancel handler closes the descriptor, so the close always runs after the last read. `ProcessCommandRunnerRaceTests` checks the pipe count right after its 3 second wait again, with no settle loop.

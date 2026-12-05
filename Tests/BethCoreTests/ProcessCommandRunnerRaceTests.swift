@@ -43,12 +43,7 @@ struct ProcessCommandRunnerRaceTests {
         }
         try await Task.sleep(for: .seconds(3))
         #expect(try childProcessCount(named: "yes") == 0)
-        var hasSettled = false
-        for _ in 0..<600 where !hasSettled {
-            hasSettled = pipeDescriptorCount() <= baseline + 5
-            if !hasSettled { try await Task.sleep(for: .milliseconds(100)) }
-        }
-        #expect(hasSettled)
+        #expect(pipeDescriptorCount() <= baseline + 5)
     }
 
     @Test func cancellationBeforeStartNeverLaunches() async {
