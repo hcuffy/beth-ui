@@ -88,7 +88,7 @@ struct McpAuthRequestTests {
 
     private func callback(_ text: String, state: String = "state-1") -> Result<String, McpAuthError> {
         Result { () throws(McpAuthError) -> String in
-            try McpAuthorizationRequest.code(fromCallback: URL(string: text)!, expectedState: state)
+            try McpAuthorizationRequest.code(fromCallback: Fixtures.url(text), expectedState: state)
         }.mapError { $0 }
     }
 

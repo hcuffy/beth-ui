@@ -29,14 +29,12 @@ public struct GitRepositoryReader: Sendable {
                 }
                 trust = .approved
             }
-            async let status = runGit(GitInvocation.statusArguments, path: path)
-            async let branches = runGit(["for-each-ref", "--format=\(GitOutputParser.branchFormat)", "refs/heads"], path: path)
-            async let worktrees = runGit(["worktree", "list", "--porcelain"], path: path)
-            let listings = try await GitRepositoryListings(
-                branches: GitOutputParser.sortedBranches(GitOutputParser.parseBranches(branches)),
-                worktrees: GitOutputParser.parseWorktrees(worktrees)
+            let outputs = try await readOutputs(path: path)
+            let listings = GitRepositoryListings(
+                branches: GitOutputParser.sortedBranches(GitOutputParser.parseBranches(outputs.branches)),
+                worktrees: GitOutputParser.parseWorktrees(outputs.worktrees)
             )
-            return try await GitRepository(path: path, status: GitOutputParser.parseStatus(status), listings: listings).withTrust(trust)
+            return GitRepository(path: path, status: GitOutputParser.parseStatus(outputs.status), listings: listings).withTrust(trust)
         } catch {
             return GitRepository(path: path, errorMessage: Self.message(for: error))
         }
@@ -45,6 +43,37 @@ public struct GitRepositoryReader: Sendable {
     private func configProbe(path: String) async throws -> GitConfigProbe? {
         let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
         return try GitInvocation.configProbe(from: await execute(request))
+    }
+
+    private enum Listing: Sendable {
+        case status
+        case branches
+        case worktrees
+    }
+
+    private struct ListingOutputs {
+        var status = ""
+        var branches = ""
+        var worktrees = ""
+    }
+
+    private func readOutputs(path: String) async throws -> ListingOutputs {
+        try await withThrowingTaskGroup(of: (Listing, String).self) { group in
+            group.addTask { (.status, try await runGit(GitInvocation.statusArguments, path: path)) }
+            group.addTask {
+                (.branches, try await runGit(["for-each-ref", "--format=\(GitOutputParser.branchFormat)", "refs/heads"], path: path))
+            }
+            group.addTask { (.worktrees, try await runGit(["worktree", "list", "--porcelain"], path: path)) }
+            var outputs = ListingOutputs()
+            for try await (listing, text) in group {
+                switch listing {
+                case .status: outputs.status = text
+                case .branches: outputs.branches = text
+                case .worktrees: outputs.worktrees = text
+                }
+            }
+            return outputs
+        }
     }
 
     private func readBranchesOnly(path: String) async throws -> GitRepository {

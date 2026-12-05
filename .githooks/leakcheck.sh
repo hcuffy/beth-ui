@@ -2,9 +2,14 @@
 
 leakcheckLoad() {
   repositoryRoot=$(git rev-parse --show-toplevel) || exit 1
+  commonGitDirectory=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+  mainCheckoutRoot=$(dirname "$commonGitDirectory")
   patternFile="$repositoryRoot/.leakcheck"
   if [ ! -f "$patternFile" ]; then
-    echo "leakcheck: missing .leakcheck at the repo root; $leakcheckAction blocked." >&2
+    patternFile="$mainCheckoutRoot/.leakcheck"
+  fi
+  if [ ! -f "$patternFile" ]; then
+    echo "leakcheck: missing .leakcheck at the worktree root and at the main checkout root; $leakcheckAction blocked." >&2
     echo "leakcheck: create it with one extended regex per line (see AGENTS.md, \"Leakcheck\")." >&2
     exit 1
   fi

@@ -39,26 +39,26 @@ struct GitStartActionTests {
         #expect(outcome == .refused("Approve this repository first to run git actions."))
     }
 
-    private func clonedPair(_ workspace: GitTestWorkspace) throws -> String {
-        let origin = try workspace.makeBareOrigin()
-        let seed = try workspace.makeRepository("seed")
-        try workspace.commit("One", file: "a.txt", text: "one\n", in: seed)
-        try workspace.git(["remote", "add", "origin", origin], in: seed)
-        try workspace.git(["push", "-u", "origin", "main"], in: seed)
+    private func clonedPair(_ workspace: GitTestWorkspace) async throws -> String {
+        let origin = try await workspace.makeBareOrigin()
+        let seed = try await workspace.makeRepository("seed")
+        try await workspace.commit("One", file: "a.txt", text: "one\n", in: seed)
+        try await workspace.git(["remote", "add", "origin", origin], in: seed)
+        try await workspace.git(["push", "-u", "origin", "main"], in: seed)
         let work = workspace.directory("work")
-        try workspace.git(["clone", origin, work], in: workspace.root.path)
+        try await workspace.git(["clone", origin, work], in: workspace.root.path)
         return work
     }
 
     @Test func queriesReadOriginAndDefaultBranch() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let work = try clonedPair(workspace)
+        let work = try await clonedPair(workspace)
         #expect(await workspace.queries.originUrl(path: work) == workspace.directory("origin.git"))
         #expect(await workspace.queries.defaultRemoteBranch(path: work) == "main")
-        try workspace.git(["remote", "set-head", "origin", "--delete"], in: work)
+        try await workspace.git(["remote", "set-head", "origin", "--delete"], in: work)
         #expect(await workspace.queries.defaultRemoteBranch(path: work) == "main")
-        try workspace.git(["remote", "remove", "origin"], in: work)
+        try await workspace.git(["remote", "remove", "origin"], in: work)
         #expect(await workspace.queries.originUrl(path: work) == nil)
         #expect(await workspace.queries.defaultRemoteBranch(path: work) == nil)
     }
@@ -66,36 +66,38 @@ struct GitStartActionTests {
     @Test func fallbackDefaultBranchFindsMaster() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let work = try clonedPair(workspace)
-        try workspace.git(["remote", "set-head", "origin", "--delete"], in: work)
-        try workspace.git(["update-ref", "refs/remotes/origin/master", "refs/remotes/origin/main"], in: work)
-        try workspace.git(["update-ref", "-d", "refs/remotes/origin/main"], in: work)
+        let work = try await clonedPair(workspace)
+        try await workspace.git(["remote", "set-head", "origin", "--delete"], in: work)
+        try await workspace.git(["update-ref", "refs/remotes/origin/master", "refs/remotes/origin/main"], in: work)
+        try await workspace.git(["update-ref", "-d", "refs/remotes/origin/main"], in: work)
         #expect(await workspace.queries.defaultRemoteBranch(path: work) == "master")
     }
 
     @Test func realGitCreatesBranchFromOriginWithoutTracking() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let work = try clonedPair(workspace)
+        let work = try await clonedPair(workspace)
         let repository = await workspace.repositoryModel(at: work)
         let fetched = await workspace.service.perform(.fetchOrigin, in: repository)
         guard case .succeeded = fetched else { throw GitTestError(message: "\(fetched)") }
         let created = await workspace.service.perform(.switchToNewBranch(branch: "feature/abc-1-add", defaultBranch: "main"), in: repository)
         guard case .succeeded = created else { throw GitTestError(message: "\(created)") }
-        #expect(try workspace.git(["branch", "--show-current"], in: work).trimmingCharacters(in: .whitespacesAndNewlines) == "feature/abc-1-add")
-        #expect(try workspace.git(["config", "--get", "branch.feature/abc-1-add.remote"], in: work, allowFailure: true).isEmpty)
+        #expect(
+            try await workspace.git(["branch", "--show-current"], in: work).trimmingCharacters(in: .whitespacesAndNewlines) == "feature/abc-1-add")
+        #expect(try await workspace.git(["config", "--get", "branch.feature/abc-1-add.remote"], in: work, allowFailure: true).isEmpty)
     }
 
     @Test func realGitAddsASiblingWorktree() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let work = try clonedPair(workspace)
+        let work = try await clonedPair(workspace)
         let repository = await workspace.repositoryModel(at: work)
         let path = StartTaskWorktreePath.path(repositoryPath: work, branch: "feature/abc-1-add")
         let request = WorktreeRequest(branch: "feature/abc-1-add", path: path, defaultBranch: "main")
         let outcome = await workspace.service.perform(.addWorktree(request), in: repository)
         guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
         #expect(FileManager.default.fileExists(atPath: path + "/a.txt"))
-        #expect(try workspace.git(["branch", "--show-current"], in: path).trimmingCharacters(in: .whitespacesAndNewlines) == "feature/abc-1-add")
+        #expect(
+            try await workspace.git(["branch", "--show-current"], in: path).trimmingCharacters(in: .whitespacesAndNewlines) == "feature/abc-1-add")
     }
 }

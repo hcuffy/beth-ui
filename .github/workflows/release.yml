@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.MACOS_CERT_PASSWORD != '' && secrets.NOTARY_APPLE_ID != '' && secrets.NOTARY_TEAM_ID != '' && secrets.NOTARY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version
+      - name: Read version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "DMG_NAME=Beth-$version.dmg" >> "$GITHUB_ENV"
+      - name: Check that the tag matches VERSION
+        if: github.event_name == 'push'
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$TAG_NAME" != "v$RELEASE_VERSION" ]; then
+            echo "Tag $TAG_NAME does not match VERSION $RELEASE_VERSION (expected v$RELEASE_VERSION)." >&2
+            exit 1
+          fi
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING_SECRETS == 'true'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          keychainPath="$RUNNER_TEMP/release-signing.keychain-db"
+          keychainPassword=$(uuidgen)
+          certificatePath="$RUNNER_TEMP/release-certificate.p12"
+          printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$certificatePath"
+          security create-keychain -p "$keychainPassword" "$keychainPath"
+          security set-keychain-settings -lut 21600 "$keychainPath"
+          security unlock-keychain -p "$keychainPassword" "$keychainPath"
+          security import "$certificatePath" -k "$keychainPath" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychainPassword" "$keychainPath" > /dev/null
+          keychainSearchList=("$keychainPath")
+          while IFS= read -r existingKeychain; do
+            if [ -n "$existingKeychain" ]; then
+              keychainSearchList+=("$existingKeychain")
+            fi
+          done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
+          security list-keychains -d user -s "${keychainSearchList[@]}"
+          rm -f "$certificatePath"
+          identityHash=$(security find-identity -v -p codesigning "$keychainPath" | awk '/Developer ID Application/ { print $2; exit }')
+          if [ -z "$identityHash" ]; then
+            echo "No Developer ID Application identity in the imported certificate." >&2
+            exit 1
+          fi
+          echo "SIGNING_IDENTITY=$identityHash" >> "$GITHUB_ENV"
+          echo "RELEASE_KEYCHAIN_PATH=$keychainPath" >> "$GITHUB_ENV"
+      - name: Report unsigned build
+        if: env.HAS_SIGNING_SECRETS != 'true'
+        run: echo "Signing secrets are not set. Building an ad hoc signed, not notarized disk image."
+      - name: Build the disk image
+        run: make dmg
+      - name: Sign and notarize the disk image
+        if: env.HAS_SIGNING_SECRETS == 'true'
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: |
+          codesign --force --timestamp --sign "$SIGNING_IDENTITY" "dist/$DMG_NAME"
+          xcrun notarytool submit "dist/$DMG_NAME" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          xcrun stapler staple "dist/$DMG_NAME"
+          xcrun stapler validate "dist/$DMG_NAME"
+      - name: Check the disk image
+        run: |
+          mountPoint="$RUNNER_TEMP/beth-dmg-mount"
+          mkdir -p "$mountPoint"
+          hdiutil attach "dist/$DMG_NAME" -nobrowse -readonly -mountpoint "$mountPoint" > /dev/null
+          status=0
+          codesign --verify --strict "$mountPoint/Beth.app" || status=1
+          hdiutil detach "$mountPoint" > /dev/null
+          exit "$status"
+      - name: Write the SHA256 file
+        working-directory: dist
+        run: |
+          shasum -a 256 "$DMG_NAME" > "$DMG_NAME.sha256"
+          cat "$DMG_NAME.sha256"
+      - name: Upload the dry run disk image
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: beth-dmg-dry-run
+          path: |
+            dist/${{ env.DMG_NAME }}
+            dist/${{ env.DMG_NAME }}.sha256
+          if-no-files-found: error
+      - name: Create the GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" "dist/$DMG_NAME" "dist/$DMG_NAME.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Beth $RELEASE_VERSION" \
+            --generate-notes \
+            --verify-tag
+      - name: Remove the signing keychain
+        if: always() && env.RELEASE_KEYCHAIN_PATH != ''
+        run: security delete-keychain "$RELEASE_KEYCHAIN_PATH"

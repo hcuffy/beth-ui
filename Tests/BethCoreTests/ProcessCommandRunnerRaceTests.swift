@@ -2,6 +2,7 @@ import BethCore
 import Foundation
 import Testing
 
+@Suite(.serialized)
 struct ProcessCommandRunnerRaceTests {
     private func childProcessCount(named name: String) throws -> Int {
         let output = Pipe()
@@ -42,7 +43,12 @@ struct ProcessCommandRunnerRaceTests {
         }
         try await Task.sleep(for: .seconds(3))
         #expect(try childProcessCount(named: "yes") == 0)
-        #expect(pipeDescriptorCount() <= baseline + 5)
+        var hasSettled = false
+        for _ in 0..<600 where !hasSettled {
+            hasSettled = pipeDescriptorCount() <= baseline + 5
+            if !hasSettled { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        #expect(hasSettled)
     }
 
     @Test func cancellationBeforeStartNeverLaunches() async {

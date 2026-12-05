@@ -24,6 +24,7 @@ private final class TimeoutLog: Sendable {
     func record(_ timeout: TimeInterval) { values.withLock { $0.append(timeout) } }
 }
 
+@Suite(.serialized)
 struct McpHttpTransportHardeningTests {
     private static func configuration(timeout: TimeInterval = HardenedSession.requestTimeout) -> URLSessionConfiguration {
         let configuration = HardenedSession.configuration(timeout: timeout)
@@ -101,6 +102,23 @@ struct McpHttpTransportHardeningTests {
             requestTimeout: 7)
         await #expect(throws: McpTestError.timedOut(seconds: 7)) { try await transport.send(Data("{}".utf8), expectingResponseTo: 1) }
         await transport.close()
+    }
+
+    @Test func closingTwiceAfterASessionStartedIsSafeAndLaterSendsFail() async throws {
+        let host = "doubleclose.example.com"
+        StubProtocol.register(host: host) { _ in
+            StubExchange(
+                status: 200, headers: ["Content-Type": "application/json", "mcp-session-id": "session-1"],
+                body: #"{"jsonrpc":"2.0","id":1,"result":{}}"#)
+        }
+        let transport = McpHttpTransport(
+            spec: McpHttpSpec(url: try #require(URL(string: "https://\(host)/mcp")), headers: [:]), configuration: Self.configuration())
+        _ = try await transport.send(Data(#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#.utf8), expectingResponseTo: 1)
+        await transport.close()
+        await transport.close()
+        await #expect(throws: McpTestError.transport("The connection is closed.")) {
+            try await transport.send(Data("{}".utf8), expectingResponseTo: 1)
+        }
     }
 
     private func client(host: String, callTimeout: Duration, requested: TimeoutLog) throws -> McpClient {

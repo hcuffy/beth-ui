@@ -23,6 +23,7 @@ You build Beth phase by phase from `docs/PLAN.md`. A human reviews and merges. Y
 ## Leakcheck
 
 - The hooks in `.githooks/` check everything against the patterns in the local, untracked `.leakcheck` file. Enable them with `git config core.hooksPath .githooks`.
+- The hooks read `.leakcheck` from the worktree root. In a linked worktree (`git worktree add`) without its own copy, they use the one at the main checkout root (the parent of `git rev-parse --git-common-dir`). With neither, or with no usable patterns, they block.
   - `pre-commit`: staged lines and staged file names.
   - `commit-msg`: the commit message.
   - `pre-push`: every commit being pushed (changes, file names, messages, author and committer). It also blocks pushes to `main` and `master`.

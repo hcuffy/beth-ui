@@ -28,6 +28,15 @@ struct McpAuthHttpClientTests {
         }
     }
 
+    @Test func refusesADeclaredContentLengthOverSixtyFourKilobytes() async {
+        StubProtocol.register(host: "declared.auth.example.com") { _ in
+            StubExchange(status: 200, headers: ["Content-Length": String(64 * 1024 + 1)], body: "{}")
+        }
+        await #expect(throws: McpAuthError.responseTooLarge) {
+            try await client().send(URLRequest(url: McpAuthFixtures.url("https://declared.auth.example.com/x")))
+        }
+    }
+
     @Test func refusesInsecureAddresses() async {
         await #expect(throws: McpAuthError.insecureUrl("request")) {
             try await client().send(URLRequest(url: McpAuthFixtures.url("http://remote.example.com/x")))

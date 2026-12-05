@@ -25,13 +25,16 @@ struct NoMergeCallsTests {
         #expect(Self.swiftFiles(under: Self.sourceRoot).count > 100)
     }
 
-    @Test func noSourceFileContainsAMergeApiCall() throws {
-        var hits: [String] = []
-        for file in Self.swiftFiles(under: Self.sourceRoot) {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            for rule in Self.forbidden where text.range(of: rule.pattern, options: [.regularExpression, .caseInsensitive]) != nil {
-                hits.append("\(file.lastPathComponent): \(rule.name)")
+    @Test func noSourceFileContainsAMergeApiCall() async throws {
+        let hits = try await BlockingWork.runThrowing {
+            var found: [String] = []
+            for file in Self.swiftFiles(under: Self.sourceRoot) {
+                let text = try String(contentsOf: file, encoding: .utf8)
+                for rule in Self.forbidden where text.range(of: rule.pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                    found.append("\(file.lastPathComponent): \(rule.name)")
+                }
             }
+            return found
         }
         #expect(hits.isEmpty, "Beth never merges. Found: \(hits.joined(separator: "; "))")
     }

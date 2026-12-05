@@ -39,11 +39,11 @@ struct ConnectorSocketLimitsTests {
         do { listening = try server.start() } catch { return }
         defer { server.stop() }
         let started = Date()
-        let text = await Task.detached { () -> String in
+        let text = await BlockingWork.run { () -> String in
             guard let descriptor = connectSocket(port: listening.port) else { return "" }
             defer { close(descriptor) }
             return reply(from: descriptor)
-        }.value
+        }
         #expect(text.hasPrefix("HTTP/1.1 408"))
         #expect(Date().timeIntervalSince(started) < Double(ConnectorLimits.readTimeoutSeconds) - 2)
     }
@@ -53,14 +53,14 @@ struct ConnectorSocketLimitsTests {
         let listening: ConnectorListening
         do { listening = try server.start() } catch { return }
         defer { server.stop() }
-        let text = await Task.detached { () -> String in
+        let text = await BlockingWork.run { () -> String in
             let idle = (0..<ConnectorLimits.maximumHeaderPhaseConnections).compactMap { _ in connectSocket(port: listening.port) }
             defer { idle.forEach { close($0) } }
             usleep(300_000)
             guard let extra = connectSocket(port: listening.port) else { return "" }
             defer { close(extra) }
             return reply(from: extra)
-        }.value
+        }
         #expect(text.hasPrefix("HTTP/1.1 503"))
     }
 
@@ -69,7 +69,7 @@ struct ConnectorSocketLimitsTests {
         let listening: ConnectorListening
         do { listening = try server.start() } catch { return }
         defer { server.stop() }
-        let text = await Task.detached { () -> String in
+        let text = await BlockingWork.run { () -> String in
             let idle = (0..<(ConnectorLimits.maximumHeaderPhaseConnections - 1)).compactMap { _ in connectSocket(port: listening.port) }
             defer { idle.forEach { close($0) } }
             usleep(300_000)
@@ -77,7 +77,7 @@ struct ConnectorSocketLimitsTests {
             defer { close(active) }
             HelperSocketIO.writeAll(descriptor: active, data: Data("GET / HTTP/1.1\r\nHost: x\r\n\r\n".utf8))
             return reply(from: active)
-        }.value
+        }
         #expect(!text.hasPrefix("HTTP/1.1 503"))
         #expect(text.hasPrefix("HTTP/1.1"))
     }

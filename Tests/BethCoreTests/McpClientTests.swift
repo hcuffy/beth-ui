@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.serialized)
 struct McpClientTests {
     static let server = """
         while IFS= read -r line; do
@@ -76,6 +77,7 @@ struct McpClientTests {
         defer { try? FileManager.default.removeItem(atPath: directory) }
         var configuration = fastConfiguration()
         configuration.callTimeout = .seconds(1)
+        configuration.connectTimeout = .seconds(30)
         let client = try makeClient(directory: directory, configuration: configuration)
         let before = try await client.callTool(McpToolCall(name: "echo"))
         await #expect(throws: McpTestError.timedOut(seconds: 1)) { try await client.callTool(McpToolCall(name: "hang")) }

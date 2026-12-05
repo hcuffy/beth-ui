@@ -16,13 +16,13 @@ struct McpWebAuthPresenter: McpWebAuthPresenting {
 @MainActor
 private final class McpWebAuthRunner: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
-    private var continuation: CheckedContinuation<URL, any Error>?
+    private var continuation: CheckedContinuation<Result<URL, any Error>, Never>?
     private var isCancelled = false
 
     func run(url: URL, callbackScheme: String) async throws -> URL {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, any Error>) in
+        try await withCheckedResultContinuation { (continuation: CheckedContinuation<Result<URL, any Error>, Never>) in
             guard !isCancelled else {
-                continuation.resume(throwing: McpAuthError.cancelled)
+                continuation.resume(returning: .failure(McpAuthError.cancelled))
                 return
             }
             self.continuation = continuation
@@ -53,13 +53,13 @@ private final class McpWebAuthRunner: NSObject, ASWebAuthenticationPresentationC
         self.continuation = nil
         session = nil
         if let callbackUrl {
-            continuation.resume(returning: callbackUrl)
+            continuation.resume(returning: .success(callbackUrl))
         } else if let authError = error as? ASWebAuthenticationSessionError, authError.code == .canceledLogin {
-            continuation.resume(throwing: McpAuthError.cancelled)
+            continuation.resume(returning: .failure(McpAuthError.cancelled))
         } else if let error {
-            continuation.resume(throwing: error)
+            continuation.resume(returning: .failure(error))
         } else {
-            continuation.resume(throwing: McpAuthError.cancelled)
+            continuation.resume(returning: .failure(McpAuthError.cancelled))
         }
     }
 }

@@ -21,7 +21,6 @@ public final class ConnectorSocketServer: Sendable {
     private let activeConnections = Mutex(0)
     private let headerPhaseConnections = Mutex(0)
     private let loopExited = DispatchSemaphore(value: 0)
-    private let queue = DispatchQueue(label: "beth.connector.socket", attributes: .concurrent)
 
     public init(port: UInt16, handler: @escaping Handler) {
         requestedPort = port
@@ -109,7 +108,7 @@ public final class ConnectorSocketServer: Sendable {
             close(connection)
             return
         }
-        queue.async { [self] in serve(connection) }
+        Thread.detachNewThread { [self] in serve(connection) }
     }
 
     private enum ReadOutcome {
@@ -157,7 +156,7 @@ public final class ConnectorSocketServer: Sendable {
         let handler = handler
         Task {
             let response = await handler(request)
-            queue.async { [self] in reply(response, on: connection) }
+            Thread.detachNewThread { [self] in reply(response, on: connection) }
         }
     }
 

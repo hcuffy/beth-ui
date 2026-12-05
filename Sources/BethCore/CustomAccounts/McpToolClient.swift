@@ -41,6 +41,7 @@ public struct McpClientConfiguration: Sendable {
     public var clientVersion = "1.0"
     public var idleTimeout: Duration = .seconds(60)
     public var callTimeout: Duration = .seconds(15)
+    public var connectTimeout: Duration?
     public var restartBackoff: [Duration] = [.milliseconds(500), .seconds(2), .seconds(8), .seconds(30)]
     var sessionConfiguration: @Sendable (TimeInterval) -> URLSessionConfiguration = { HardenedSession.configuration(timeout: $0) }
 

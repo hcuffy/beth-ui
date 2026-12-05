@@ -15,10 +15,10 @@ enum TaskNoteMerger {
         var merged = items
         var standalones: [WorkItem] = []
         for note in notes.sorted(by: { ($0.date, $0.id) < ($1.date, $1.id) }) {
-            let matches = merged.indices.filter { matches(merged[$0], note) }
-            if !matches.isEmpty {
+            let matchingIndices = merged.indices.filter { matches(merged[$0], note) }
+            if !matchingIndices.isEmpty {
                 guard let reason = note.reason else { continue }
-                for index in matches { merged[index].attention = adding(note, reason: reason, to: merged[index].attention) }
+                for index in matchingIndices { merged[index].attention = adding(note, reason: reason, to: merged[index].attention) }
                 continue
             }
             guard let standalone = note.standalone else { continue }
