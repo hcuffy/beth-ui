@@ -70,6 +70,20 @@ struct ConnectorServerTests {
         #expect(oversized?.hasPrefix("HTTP/1.1 413") == true)
     }
 
+    @Test func refusesAMissingTokenBeforeWaitingForTheBody() async throws {
+        let gateway = makeGateway()
+        let server = ConnectorSocketServer(port: 0, admits: gateway.admitsHeaders) { await gateway.handle($0) }
+        let listening: ConnectorListening
+        do { listening = try server.start() } catch { return }
+        defer { server.stop() }
+        let port = listening.port
+        let headersOnly = Data("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 1000\r\n\r\n".utf8)
+        let unauthorized = await BlockingWork.run { send(headersOnly, port: port) }
+        #expect(unauthorized?.hasPrefix("HTTP/1.1 401") == true)
+        let authorized = await BlockingWork.run { send(http(ConnectorFixtures.body("initialize")), port: port) }
+        #expect(authorized?.hasPrefix("HTTP/1.1 200 OK") == true)
+    }
+
     @Test func aStoppedServerStartsAgainOnAPortTheSystemHandsOut() async throws {
         let gateway = makeGateway()
         let server = ConnectorSocketServer(port: 0) { await gateway.handle($0) }

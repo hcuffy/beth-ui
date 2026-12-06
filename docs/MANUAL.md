@@ -158,7 +158,7 @@ In Settings → General, set your projects folder. The default is `~/Projects`. 
 
 For each project you can see the current branch, whether files have uncommitted changes, and whether your branch is ahead of or behind the remote. You can also see local branches and worktrees. A worktree is a second working copy of the same project, usually on another branch, in its own folder.
 
-The first time you use a repository, Beth asks you to approve it. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page.
+The first time you use a repository, Beth asks you to approve it if its own git settings can run a program, for example a filter or a submodule update command. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page.
 
 On a project page you can:
 
@@ -178,7 +178,7 @@ Git actions, once the repository is approved:
 
 You can also use these git actions from the right-click menu on a project in the list.
 
-Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → General. Open a pull request instead of pushing those branches.
+Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → General. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin.
 
 If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
 

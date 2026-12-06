@@ -83,4 +83,20 @@ struct TranscriptIncrementalTests {
         #expect(index.configs.map(\.label).contains("work"))
         #expect(!index.configs.map(\.path).contains(home + "/.claude.json"))
     }
+
+    @Test func indexerRechecksOldFilesOnlyAfterTheRecheckInterval() async throws {
+        let home = SessionFixtures.makeTemporaryDirectory()
+        let folder = home + "/.claude/projects/-work-gamma"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let path = folder + "/\(SessionFixtures.firstId).jsonl"
+        FileManager.default.createFile(atPath: path, contents: Data((SessionFixtures.user("Resumed task") + "\n").utf8))
+        let start = Date()
+        try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(-40 * 86400)], ofItemAtPath: path)
+        let indexer = SessionIndexer(discovery: SessionDiscovery(homeDirectory: home))
+        #expect(await indexer.refresh(now: start).sessions.isEmpty)
+        try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: path)
+        #expect(await indexer.refresh(now: start.addingTimeInterval(1)).sessions.isEmpty)
+        let later = start.addingTimeInterval(SessionIndexer.staleRecheckInterval + 1)
+        #expect(await indexer.refresh(now: later).sessions.map(\.summary.title) == ["Resumed task"])
+    }
 }

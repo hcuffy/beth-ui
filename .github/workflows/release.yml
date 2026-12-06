@@ -15,6 +15,7 @@ concurrency:
 jobs:
   release:
     runs-on: macos-26
+    environment: release
     env:
       HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.MACOS_CERT_PASSWORD != '' && secrets.NOTARY_APPLE_ID != '' && secrets.NOTARY_TEAM_ID != '' && secrets.NOTARY_PASSWORD != '' }}
     steps:
@@ -38,6 +39,19 @@ jobs:
             echo "Tag $TAG_NAME does not match VERSION $RELEASE_VERSION (expected v$RELEASE_VERSION)." >&2
             exit 1
           fi
+      - name: Check that the commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "Releases and dry runs are built only from commits on main." >&2
+            exit 1
+          fi
+      - name: Refuse an unsigned release
+        if: env.HAS_SIGNING_SECRETS != 'true' && github.event_name == 'push'
+        run: |
+          echo "Signing secrets are not set. A tag release must be signed and notarized." >&2
+          exit 1
+      - name: Compile before the signing identity is available
+        run: make universal
       - name: Import the signing certificate
         if: env.HAS_SIGNING_SECRETS == 'true'
         env:
@@ -68,10 +82,12 @@ jobs:
           fi
           echo "SIGNING_IDENTITY=$identityHash" >> "$GITHUB_ENV"
           echo "RELEASE_KEYCHAIN_PATH=$keychainPath" >> "$GITHUB_ENV"
-      - name: Report unsigned build
+      - name: Report unsigned dry run
         if: env.HAS_SIGNING_SECRETS != 'true'
         run: echo "Signing secrets are not set. Building an ad hoc signed, not notarized disk image."
       - name: Build the disk image
+        env:
+          SKIP_COMPILE: '1'
         run: make dmg
       - name: Sign and notarize the disk image
         if: env.HAS_SIGNING_SECRETS == 'true'

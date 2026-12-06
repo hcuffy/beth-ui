@@ -24,7 +24,7 @@ Out of scope: the services and tools Beth talks to (today TMetric and other MCP 
 
 ## How Beth handles secrets
 
-- **Where secrets live:** tokens, MCP environment values, header values and secret-like arguments are stored only in the macOS Keychain, together in one item. They are readable after first unlock and are not migrated to other devices. Imported MCP servers have secret-like values moved to the Keychain automatically, and Beth refuses to write a secret-like value to its config file.
+- **Where secrets live:** tokens, MCP environment values, header values and secret-like arguments are stored only in the macOS Keychain, together in one item. They are stored in your login keychain, which is not synced to iCloud. Beth asks for "after first unlock, this device only", but macOS applies that setting only to the data protection keychain, which needs a provisioning profile that Beth does not have. Imported MCP servers have secret-like values moved to the Keychain automatically, and Beth refuses to write a secret-like value to its config file.
 - **AI resolve** is off by default. It refuses files and content that look like secrets, and it shows what will be sent to Claude before every run.
 - **Claude Code settings:** Beth shows the change and keeps a backup before it edits a Claude Code `settings.json`. If that file is a symlink, Beth writes to the real target only when it is a regular file inside your home folder.
 - **Git:** write actions never run repo-local programs from git config without your approval. Force pushes and pushes to protected branches are blocked.

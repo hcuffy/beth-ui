@@ -14,16 +14,19 @@ public struct ConnectorListening: Equatable, Sendable {
 
 public final class ConnectorSocketServer: Sendable {
     public typealias Handler = @Sendable (ConnectorHttpRequest) async -> ConnectorHttpResponse
+    public typealias Admission = @Sendable (ConnectorHttpRequest) -> Bool
 
     private let requestedPort: UInt16
     private let handler: Handler
+    private let admits: Admission
     private let isRunning = Mutex(false)
     private let activeConnections = Mutex(0)
     private let headerPhaseConnections = Mutex(0)
     private let loopExited = DispatchSemaphore(value: 0)
 
-    public init(port: UInt16, handler: @escaping Handler) {
+    public init(port: UInt16, admits: @escaping Admission = { _ in true }, handler: @escaping Handler) {
         requestedPort = port
+        self.admits = admits
         self.handler = handler
     }
 
@@ -142,6 +145,7 @@ public final class ConnectorSocketServer: Sendable {
                 holdsHeaderSlot = false
                 headerPhaseConnections.withLock { $0 -= 1 }
                 deadline = start.addingTimeInterval(TimeInterval(ConnectorLimits.readTimeoutSeconds))
+                if let head = ConnectorHttpParser.head(received), !admits(head) { return .request(head) }
             }
             switch ConnectorHttpParser.parse(received) {
             case .incomplete: continue

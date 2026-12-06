@@ -33,8 +33,12 @@ public final class ConnectorGateway: Sendable {
         handler = ConnectorMcpHandler(tools: dependencies.tools)
     }
 
+    public func admitsHeaders(_ request: ConnectorHttpRequest) -> Bool {
+        ConnectorAuth.isAuthorized(header: request.header("authorization"), expectedToken: dependencies.token())
+    }
+
     public func handle(_ request: ConnectorHttpRequest) async -> ConnectorHttpResponse {
-        guard ConnectorAuth.isAuthorized(header: request.header("authorization"), expectedToken: dependencies.token()) else {
+        guard admitsHeaders(request) else {
             if case .limited(let seconds) = dependencies.unauthenticatedRateLimiter.check() {
                 await dependencies.log("-", .rateLimited)
                 return .empty(status: 429, headers: ["Retry-After": String(seconds)])

@@ -96,6 +96,7 @@ public enum GitActionError: Error, Equatable {
     case invalidBranch(String)
     case invalidTarget(String)
     case invalidStashIndex(Int)
+    case missingUpstream
 }
 
 public struct GitActionFailure: Sendable, Equatable {

@@ -14,10 +14,10 @@ extension GitAction {
         switch self {
         case .pull: return ["pull", "--ff-only"]
         case .pullRebase: return ["pull", "--rebase"]
-        case .push: return ["push"]
+        case .push: throw .missingUpstream
         case .pushToOrigin(let branch):
             guard GitRefValidator.isValidBranchName(branch) else { throw .invalidBranch(branch) }
-            return ["push", "-u", "origin", branch]
+            return ["push", "-u", "origin", GitPushTarget.refspec(source: branch, destination: branch)]
         case .stash(let request):
             var arguments = ["stash", "push"]
             if request.includesUntracked {

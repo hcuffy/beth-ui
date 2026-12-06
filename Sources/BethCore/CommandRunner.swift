@@ -29,6 +29,7 @@ public struct CommandResult: Sendable, Equatable {
 public enum CommandRunnerError: Error, Sendable, Equatable {
     case timedOut
     case launchFailed(String)
+    case outputTooLarge
 }
 
 public protocol CommandRunner: Sendable {

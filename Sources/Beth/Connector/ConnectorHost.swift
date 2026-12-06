@@ -71,7 +71,7 @@ final class ConnectorHost {
             return
         }
         let gateway = makeGateway(data: data)
-        let created = ConnectorSocketServer(port: UInt16(settings.port)) { request in await gateway.handle(request) }
+        let created = ConnectorSocketServer(port: UInt16(settings.port), admits: gateway.admitsHeaders) { request in await gateway.handle(request) }
         do {
             status = .listening(try created.start())
             server = created

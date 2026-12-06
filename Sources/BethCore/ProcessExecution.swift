@@ -14,6 +14,7 @@ final class ProcessExecution: Sendable {
         label: "io.github.hcuffy.beth.process-launch", qos: .userInitiated, attributes: .concurrent)
     private static let killDelay: TimeInterval = 1
     private static let drainGrace: TimeInterval = 1
+    static let outputLimit = 64 * 1024 * 1024
 
     private let request: CommandRequest
     private let timeout: TimeInterval
@@ -150,12 +151,16 @@ final class ProcessExecution: Sendable {
     }
 
     private func append(_ data: Data, to stream: Stream) {
-        state.withLock { state in
+        let isOverLimit = state.withLock { state -> Bool in
             switch stream {
             case .standardOutput: state.output.append(data)
             case .standardError: state.errorOutput.append(data)
             }
+            return state.output.count + state.errorOutput.count > Self.outputLimit
         }
+        guard isOverLimit else { return }
+        finish(.failure(CommandRunnerError.outputTooLarge))
+        terminateProcess()
     }
 
     private func streamEnded() {

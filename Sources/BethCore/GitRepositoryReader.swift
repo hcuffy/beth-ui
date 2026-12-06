@@ -103,6 +103,7 @@ public struct GitRepositoryReader: Sendable {
         case GitReadError.commandFailed(let detail): detail
         case CommandRunnerError.timedOut: "git did not answer in time"
         case CommandRunnerError.launchFailed(let detail): detail
+        case CommandRunnerError.outputTooLarge: "git printed more output than Beth reads"
         default: error.localizedDescription
         }
     }

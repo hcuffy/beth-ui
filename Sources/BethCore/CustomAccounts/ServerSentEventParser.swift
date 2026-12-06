@@ -74,14 +74,22 @@ public struct McpLineBuffer: Sendable {
     public mutating func append(_ data: Data) throws(McpTestError) -> [Data] {
         total += data.count
         guard total <= limit else { throw .responseTooLarge }
+        guard data.contains(0x0A) else {
+            pending.append(data)
+            return []
+        }
         pending.append(data)
         var lines: [Data] = []
-        while let newline = pending.firstIndex(of: 0x0A) {
-            var line = pending[pending.startIndex..<newline]
+        var lineStart = pending.startIndex
+        var searchStart = pending.endIndex - data.count
+        while let newline = pending[searchStart...].firstIndex(of: 0x0A) {
+            var line = pending[lineStart..<newline]
             if line.last == 0x0D { line = line.dropLast() }
             lines.append(Data(line))
-            pending = Data(pending[pending.index(after: newline)...])
+            lineStart = pending.index(after: newline)
+            searchStart = lineStart
         }
+        pending = Data(pending[lineStart...])
         return lines
     }
 
