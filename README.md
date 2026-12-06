@@ -25,7 +25,7 @@ See the [user manual](docs/MANUAL.md) for how to use what works today.
 
 ## Install a release
 
-1. Download `Beth-<version>.dmg` from the [GitHub Releases](https://github.com/hcuffy/beth-ui/releases) page. Each release also has `Beth-<version>.dmg.sha256`. To check the download, run `shasum -a 256 -c Beth-<version>.dmg.sha256` in the download folder.
+1. Download `Beth-<version>.dmg` from the [GitHub Releases](https://github.com/hcuffy/beth-ui/releases) page. Betas are listed as prereleases and named `Beth-<version>-beta.<number>.dmg`. Each release also has a matching `.dmg.sha256` file. To check the download, run `shasum -a 256 -c Beth-<version>.dmg.sha256` in the download folder.
 2. Open the disk image and drag Beth to Applications.
 3. Releases are not signed by Apple yet, so macOS blocks the first start. Right-click Beth in Applications, choose Open, then Open again. On recent macOS, you may instead need System Settings, Privacy & Security, "Open Anyway".
 4. If macOS still says the app is damaged or cannot be opened, remove the download quarantine flag: `xattr -dr com.apple.quarantine /Applications/Beth.app`. Only do this for a disk image you downloaded from the Releases page above.
@@ -83,9 +83,9 @@ Local builds are signed ad hoc with the hardened runtime. Public releases need a
 
 ### Release workflow
 
-`.github/workflows/release.yml` publishes releases. Push a tag `v<version>` that matches `VERSION` (for example `v0.1.0`). The workflow runs `make dmg`, writes `Beth-<version>.dmg.sha256` and attaches both files to a GitHub Release. It fails when the tag does not match `VERSION`. Run it by hand (`workflow_dispatch`) for a dry run: it builds the same files and uploads them as a workflow artifact, without a release.
+`.github/workflows/release.yml` publishes releases from commits on `main`. Push a tag `v<version>` that matches `VERSION` (for example `v0.1.0`), or a beta tag `v<version>-beta.<number>` (for example `v0.1.0-beta.1`). The workflow runs `make dmg`, writes `Beth-<tag without v>.dmg.sha256` and attaches both files to a GitHub Release. A beta tag publishes a prerelease. It fails when the tag does not match `VERSION`. Run it by hand (`workflow_dispatch`) for a dry run: it builds the same files and uploads them as a workflow artifact, without a release.
 
-When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and `NOTARY_PASSWORD` are all set, the workflow signs the app with the Developer ID certificate, then signs, notarizes and staples the disk image. Without them it skips that step and ships an ad hoc signed image.
+When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and `NOTARY_PASSWORD` are all set, the workflow signs the app with the Developer ID certificate, then signs, notarizes and staples the disk image. Without them a `v<version>` tag fails, while a beta tag and a dry run ship an ad hoc signed image.
 
 ## Uninstall
 

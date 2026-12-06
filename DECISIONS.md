@@ -600,3 +600,9 @@ The pipe count is process-wide, so suites that start processes or open pipes wou
 - `McpStdioTransport` writes to the server's stdin on its own dispatch queue, so a server that stops reading cannot block the actor. `close()` terminates the server before it closes stdin while a write is still pending, so the write ends with an error instead of racing the close.
 - Release workflow: the job runs in the `release` environment (add required reviewers in the repository settings), builds only commits that are on `main`, refuses to publish a tag release without the signing secrets, and compiles before the Developer ID certificate is imported (`SKIP_COMPILE=1` makes `buildApp.sh` reuse that build and only assemble and sign).
 - `SECURITY.md` no longer claims `...ThisDeviceOnly` protection: the file-based login keychain ignores `kSecAttrAccessible`, and the data protection keychain needs a keychain-access-groups entitlement with a provisioning profile.
+
+## B62: Beta tags publish unsigned prereleases
+
+- A tag `v<version>-beta.<number>` (matching `VERSION`) publishes a GitHub prerelease named `Beth-<version>-beta.<number>.dmg`. It may ship ad hoc signed when the signing secrets are not set, so betas can be tested on other machines before a Developer ID certificate exists.
+- A `v<version>` tag still refuses to publish without the signing secrets (B61). The beta number must be digits only, so the tag name written to the job environment cannot carry anything else.
+- `Info.plist` keeps the plain `VERSION` (for example `0.1.0`); the beta suffix only names the tag, the release and the disk image.
