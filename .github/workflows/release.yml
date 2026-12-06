@@ -29,16 +29,37 @@ jobs:
         run: |
           version=$(tr -d '[:space:]' < VERSION)
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_LABEL=$version" >> "$GITHUB_ENV"
+          echo "IS_PRERELEASE=false" >> "$GITHUB_ENV"
           echo "DMG_NAME=Beth-$version.dmg" >> "$GITHUB_ENV"
       - name: Check that the tag matches VERSION
         if: github.event_name == 'push'
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$TAG_NAME" != "v$RELEASE_VERSION" ]; then
-            echo "Tag $TAG_NAME does not match VERSION $RELEASE_VERSION (expected v$RELEASE_VERSION)." >&2
-            exit 1
-          fi
+          case "$TAG_NAME" in
+            "v$RELEASE_VERSION")
+              isPrerelease=false
+              ;;
+            "v$RELEASE_VERSION-beta."*)
+              betaNumber=${TAG_NAME#"v$RELEASE_VERSION-beta."}
+              case "$betaNumber" in
+                '' | *[!0-9]*)
+                  echo "Tag $TAG_NAME has no beta number (expected v$RELEASE_VERSION-beta.<number>)." >&2
+                  exit 1
+                  ;;
+              esac
+              isPrerelease=true
+              ;;
+            *)
+              echo "Tag $TAG_NAME does not match VERSION $RELEASE_VERSION (expected v$RELEASE_VERSION or v$RELEASE_VERSION-beta.<number>)." >&2
+              exit 1
+              ;;
+          esac
+          releaseLabel=${TAG_NAME#v}
+          echo "IS_PRERELEASE=$isPrerelease" >> "$GITHUB_ENV"
+          echo "RELEASE_LABEL=$releaseLabel" >> "$GITHUB_ENV"
+          echo "DMG_NAME=Beth-$releaseLabel.dmg" >> "$GITHUB_ENV"
       - name: Check that the commit is on main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
@@ -46,9 +67,9 @@ jobs:
             exit 1
           fi
       - name: Refuse an unsigned release
-        if: env.HAS_SIGNING_SECRETS != 'true' && github.event_name == 'push'
+        if: env.HAS_SIGNING_SECRETS != 'true' && github.event_name == 'push' && env.IS_PRERELEASE != 'true'
         run: |
-          echo "Signing secrets are not set. A tag release must be signed and notarized." >&2
+          echo "Signing secrets are not set. A release tag must be signed and notarized. Beta tags (v<version>-beta.<number>) may be unsigned." >&2
           exit 1
       - name: Compile before the signing identity is available
         run: make universal
@@ -88,7 +109,11 @@ jobs:
       - name: Build the disk image
         env:
           SKIP_COMPILE: '1'
-        run: make dmg
+        run: |
+          make dmg
+          if [ "Beth-$RELEASE_VERSION.dmg" != "$DMG_NAME" ]; then
+            mv "dist/Beth-$RELEASE_VERSION.dmg" "dist/$DMG_NAME"
+          fi
       - name: Sign and notarize the disk image
         if: env.HAS_SIGNING_SECRETS == 'true'
         env:
@@ -129,11 +154,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            set -- --prerelease
+          fi
           gh release create "$TAG_NAME" "dist/$DMG_NAME" "dist/$DMG_NAME.sha256" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Beth $RELEASE_VERSION" \
+            --title "Beth $RELEASE_LABEL" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            "$@"
       - name: Remove the signing keychain
         if: always() && env.RELEASE_KEYCHAIN_PATH != ''
         run: security delete-keychain "$RELEASE_KEYCHAIN_PATH"
