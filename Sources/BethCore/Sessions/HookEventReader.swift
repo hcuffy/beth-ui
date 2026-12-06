@@ -22,15 +22,13 @@ public actor HookEventReader {
             offset = 0
             inode = currentInode
         }
-        let events = readLines(from: offset)
-        if offset >= Self.rotationThreshold {
-            rotate()
-        }
-        return events
+        let events = readLines(at: paths.events, from: offset)
+        guard offset >= Self.rotationThreshold else { return events }
+        return events + rotate()
     }
 
-    private func readLines(from start: UInt64) -> [HookEvent] {
-        guard let handle = FileHandle(forReadingAtPath: paths.events) else { return [] }
+    private func readLines(at path: String, from start: UInt64) -> [HookEvent] {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return [] }
         defer { try? handle.close() }
         guard (try? handle.seek(toOffset: start)) != nil, let data = try? handle.readToEnd(), !data.isEmpty else { return [] }
         guard let lastNewline = data.lastIndex(of: 0x0A) else { return [] }
@@ -40,11 +38,13 @@ public actor HookEventReader {
         return text.split(separator: "\n").compactMap { HookEventParser.parse(line: String($0)) }
     }
 
-    private func rotate() {
+    private func rotate() -> [HookEvent] {
         let manager = FileManager.default
         try? manager.removeItem(atPath: paths.rotatedEvents)
-        guard (try? manager.moveItem(atPath: paths.events, toPath: paths.rotatedEvents)) != nil else { return }
+        guard (try? manager.moveItem(atPath: paths.events, toPath: paths.rotatedEvents)) != nil else { return [] }
+        let late = readLines(at: paths.rotatedEvents, from: offset)
         offset = 0
         inode = 0
+        return late
     }
 }

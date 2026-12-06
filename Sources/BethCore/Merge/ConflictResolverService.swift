@@ -7,6 +7,8 @@ public enum ConflictFileChoice: Sendable, Equatable {
 }
 
 public struct ConflictResolverService: Sendable {
+    static let literal = ["--literal-pathspecs"]
+
     public let actions: GitActionService
     public let queries: GitRepositoryQueries
     public let backups: ConflictBackupStore
@@ -35,7 +37,7 @@ public struct ConflictResolverService: Sendable {
         } catch {
             return .failed(GitActionFailure(message: "Could not write \(file): \(error.localizedDescription)", needsCredentials: false))
         }
-        let added = await actions.run(["add", "--", file], path: repository.path)
+        let added = await actions.run(Self.literal + ["add", "--", file], path: repository.path)
         guard case .succeeded = added, let backup else { return added }
         return .succeeded("Staged \(file). Backup saved to \(backup.path)")
     }
@@ -48,12 +50,12 @@ public struct ConflictResolverService: Sendable {
             return .refused("\"\(file)\" is outside the repository.")
         }
         if choice == .delete {
-            return await actions.run(["rm", "--", file], path: repository.path)
+            return await actions.run(Self.literal + ["rm", "--", file], path: repository.path)
         }
         let side = choice == .useOurs ? "--ours" : "--theirs"
-        let checkout = await actions.run(["checkout", side, "--", file], path: repository.path)
+        let checkout = await actions.run(Self.literal + ["checkout", side, "--", file], path: repository.path)
         guard case .succeeded = checkout else { return checkout }
-        return await actions.run(["add", "--", file], path: repository.path)
+        return await actions.run(Self.literal + ["add", "--", file], path: repository.path)
     }
 
     public func finish(_ operation: RepositoryOperation, in repository: GitRepository) async -> GitActionOutcome {
@@ -62,7 +64,8 @@ public struct ConflictResolverService: Sendable {
 
     public static func safeUrl(for file: String, repositoryPath: String) -> URL? {
         let components = file.split(separator: "/", omittingEmptySubsequences: false)
-        guard !file.isEmpty, !file.hasPrefix("/"), !components.contains(".."), components.first?.lowercased() != ".git" else { return nil }
+        guard !file.isEmpty, !file.hasPrefix("/"), !components.contains(where: { [".", "..", ""].contains($0) || $0.lowercased() == ".git" })
+        else { return nil }
         let manager = FileManager.default
         let root = URL(fileURLWithPath: repositoryPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
         let candidate = root.appendingPathComponent(file).standardizedFileURL

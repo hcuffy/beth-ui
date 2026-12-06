@@ -17,7 +17,8 @@ public enum GitInvocation {
     public static let configProbePattern =
         "^(filter\\.|include\\.|includeif\\.|core\\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|pager|askpass)$|sequence\\.editor$|credential\\."
         + "|diff\\.external$|diff\\..+\\.(command|textconv)$|merge\\..+\\.driver$|gpg\\.program$|gpg\\..+\\.program$|uploadpack\\."
-        + "|remote\\..+\\.(uploadpack|receivepack|vcs)$|protocol\\..+\\.allow$|url\\..+\\.(push)?insteadof$|http\\.(.+\\.)?proxy$)"
+        + "|remote\\..+\\.(uploadpack|receivepack|vcs)$|protocol\\..+\\.allow$|url\\..+\\.(push)?insteadof$|http\\.(.+\\.)?proxy$"
+        + "|submodule\\..+\\.update$)"
     public static let configProbeArguments = ["config", "--show-scope", "--get-regexp", configProbePattern]
     public static let statusArguments = ["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"]
     private static let untrustedScopes: Set<Substring> = ["local", "worktree"]

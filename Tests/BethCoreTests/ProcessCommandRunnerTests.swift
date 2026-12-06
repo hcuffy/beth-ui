@@ -25,6 +25,11 @@ struct ProcessCommandRunnerTests {
         #expect(result.standardOutput.utf8.count == 2_000_000)
     }
 
+    @Test func endlessOutputStopsTheProcessAtTheLimit() async throws {
+        let request = CommandRequest(executable: "/usr/bin/yes", arguments: [String(repeating: "x", count: 1023)])
+        await #expect(throws: CommandRunnerError.outputTooLarge) { try await ProcessCommandRunner(timeout: 60).run(request) }
+    }
+
     @Test func hundredConcurrentProcessesComplete() async throws {
         let runner = ProcessCommandRunner()
         let started = Date()

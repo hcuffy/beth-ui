@@ -76,6 +76,49 @@ struct GitPushPolicyTests {
         #expect(blocked == .refused(GitPushPolicy.message(for: "other")))
     }
 
+    private func featureWithUpstream(_ workspace: GitTestWorkspace) async throws -> (origin: String, path: String, main: String) {
+        let (origin, path) = try await prepared(workspace)
+        try await workspace.git(["push", "-u", "origin", "main"], in: path)
+        try await workspace.git(["checkout", "-b", "feature/y"], in: path)
+        try await workspace.commit("Feature", file: "b.txt", text: "b\n", in: path)
+        try await workspace.git(["push", "-u", "origin", "feature/y"], in: path)
+        try await workspace.commit("More", file: "b.txt", text: "c\n", in: path)
+        let main = try await workspace.git(["rev-parse", "main"], in: origin)
+        return (origin, path, main)
+    }
+
+    @Test func aConfiguredForcePushRefspecCannotOverwriteMain() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let (origin, path, main) = try await featureWithUpstream(workspace)
+        try await workspace.git(["config", "remote.origin.push", "+HEAD:refs/heads/main"], in: path)
+        let repository = await workspace.repositoryModel(at: path)
+        let outcome = await workspace.guardedService().perform(.push, in: repository)
+        guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
+        #expect(try await workspace.git(["rev-parse", "main"], in: origin) == main)
+        #expect(try await workspace.git(["rev-parse", "feature/y"], in: origin) == (try await workspace.git(["rev-parse", "HEAD"], in: path)))
+    }
+
+    @Test func aMirrorRemoteIsNotPushedToAsAMirror() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let (origin, path, main) = try await featureWithUpstream(workspace)
+        try await workspace.git(["config", "remote.origin.mirror", "true"], in: path)
+        let repository = await workspace.repositoryModel(at: path)
+        _ = await workspace.guardedService().perform(.push, in: repository)
+        #expect(try await workspace.git(["rev-parse", "main"], in: origin) == main)
+    }
+
+    @Test func pushWithoutAnUpstreamIsRefused() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let (_, path) = try await prepared(workspace)
+        try await workspace.git(["checkout", "-b", "feature/z"], in: path)
+        let repository = await workspace.repositoryModel(at: path)
+        let outcome = await workspace.guardedService().perform(.push, in: repository)
+        #expect(outcome == .refused("This branch has no upstream branch on a remote. Use Push to origin instead."))
+    }
+
     @MainActor
     @Test func settingsStoreAndValidateTheList() throws {
         let suite = "beth.test.\(UUID().uuidString)"

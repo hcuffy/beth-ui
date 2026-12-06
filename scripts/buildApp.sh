@@ -17,11 +17,17 @@ version=$(tr -d '[:space:]' < VERSION)
 buildNumber=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 
 if [ "${UNIVERSAL:-0}" = "1" ]; then
-  swift build -c "$configuration" --arch arm64 --arch x86_64
-  binaryDirectory=$(swift build -c "$configuration" --arch arm64 --arch x86_64 --show-bin-path)
+  set -- --arch arm64 --arch x86_64
 else
-  swift build -c "$configuration"
-  binaryDirectory=$(swift build -c "$configuration" --show-bin-path)
+  set --
+fi
+if [ "${SKIP_COMPILE:-0}" != "1" ]; then
+  swift build -c "$configuration" "$@"
+fi
+binaryDirectory=$(swift build -c "$configuration" "$@" --show-bin-path)
+if [ ! -x "$binaryDirectory/Beth" ] || [ ! -x "$binaryDirectory/BethCLI" ]; then
+  echo "Missing built binaries in $binaryDirectory. Run without SKIP_COMPILE first." >&2
+  exit 1
 fi
 
 appBundle="$repositoryRoot/build/Beth.app"

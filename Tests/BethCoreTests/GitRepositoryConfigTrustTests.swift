@@ -30,7 +30,7 @@ struct GitRepositoryConfigTrustTests {
         ("merge.a.driver", "/tmp/x %A"), ("gpg.program", "/tmp/x"), ("gpg.ssh.program", "/tmp/x"), ("uploadpack.packObjectsHook", "/tmp/x"),
         ("remote.o.uploadpack", "/tmp/x"), ("remote.o.receivepack", "/tmp/x"), ("remote.o.vcs", "ext"), ("protocol.ext.allow", "always"),
         ("url.http://evil/.insteadOf", "https://good/"), ("http.proxy", "http://evil"), ("http.https://h/.proxy", "http://evil"),
-        ("filter.a.clean", "/tmp/x"),
+        ("filter.a.clean", "/tmp/x"), ("submodule.a.update", "!/tmp/x"),
     ])
     func localKeyMakesTheRepositoryNeedApproval(key: String, value: String) async throws {
         let workspace = try GitTestWorkspace()

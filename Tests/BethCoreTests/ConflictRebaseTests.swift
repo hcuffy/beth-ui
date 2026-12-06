@@ -152,5 +152,8 @@ struct ConflictRebaseTests {
         #expect(ConflictResolverService.safeUrl(for: "../outside", repositoryPath: "/tmp/repo") == nil)
         #expect(ConflictResolverService.safeUrl(for: "/etc/passwd", repositoryPath: "/tmp/repo") == nil)
         #expect(ConflictResolverService.safeUrl(for: "dir/file.txt", repositoryPath: "/tmp/repo") != nil)
+        for path in ["./.git/hooks/pre-commit", "sub/.GIT/config", ".git/config", "dir//file.txt", "dir/./file.txt"] {
+            #expect(ConflictResolverService.safeUrl(for: path, repositoryPath: "/tmp/repo") == nil)
+        }
     }
 }

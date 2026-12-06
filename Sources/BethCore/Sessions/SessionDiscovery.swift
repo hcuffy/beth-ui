@@ -1,5 +1,10 @@
 import Foundation
 
+public struct TranscriptListing: Sendable, Equatable {
+    public var files: [TranscriptFileInfo] = []
+    public var stalePaths: [String] = []
+}
+
 public struct SessionDiscovery: Sendable {
     public static let defaultMaximumAge: TimeInterval = 30 * 24 * 3600
 
@@ -26,18 +31,27 @@ public struct SessionDiscovery: Sendable {
     }
 
     public func transcriptFiles(in config: ConfigDirectory, now: Date) -> [TranscriptFileInfo] {
+        transcriptListing(in: config, now: now, skipping: []).files
+    }
+
+    public func transcriptListing(in config: ConfigDirectory, now: Date, skipping stalePaths: Set<String>) -> TranscriptListing {
         let root = config.path + "/projects"
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
-        var files: [TranscriptFileInfo] = []
+        var listing = TranscriptListing()
         for folder in folders {
             let directory = root + "/" + folder
             let names = (try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []
             for name in names where name.hasSuffix(".jsonl") && SessionIdentifier.isValid(String(name.dropLast(".jsonl".count))) {
-                guard let info = fileInfo(at: directory + "/" + name), now.timeIntervalSince(info.modified) <= maximumAge else { continue }
-                files.append(info)
+                let path = directory + "/" + name
+                guard !stalePaths.contains(path), let info = fileInfo(at: path) else { continue }
+                guard now.timeIntervalSince(info.modified) <= maximumAge else {
+                    listing.stalePaths.append(path)
+                    continue
+                }
+                listing.files.append(info)
             }
         }
-        return files
+        return listing
     }
 
     public func projectsDirectories() -> [String] {

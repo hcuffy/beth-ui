@@ -74,6 +74,9 @@ struct TerminalLaunchTests {
         #expect(ControlCharacterSanitizer.sanitized("ls\u{3}\u{1B}[31m -la\r\n\tdone\u{7F}\u{85}\u{9B}") == "ls[31m -la\n\tdone")
         #expect(ControlCharacterSanitizer.sanitized("plain text é 日本") == "plain text é 日本")
         #expect(ControlCharacterSanitizer.sanitized("a\u{0}b\u{8}c\u{1F}d") == "abcd")
+        #expect(ControlCharacterSanitizer.sanitized("pay\u{202E}gpj.exe\u{202C} \u{2066}x\u{2069}\u{200B}\u{FEFF}\u{2028}y") == "paygpj.exe xy")
+        #expect(ControlCharacterSanitizer.sanitized("👨\u{200D}👩\u{200D}👧") == "👨\u{200D}👩\u{200D}👧")
+        #expect(ControlCharacterSanitizer.singleLine("a\u{2028}b") == "a b")
         #expect(ControlCharacterSanitizer.sanitized("") == "")
     }
 }

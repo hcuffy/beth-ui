@@ -29,6 +29,31 @@ struct ConflictApplyHardeningTests {
         #expect(ConflictResolverService.safeUrl(for: "new/dir/file.txt", repositoryPath: repository) != nil)
     }
 
+    @Test func aFileNamedLikePathspecMagicResolvesOnlyItself() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        let magic = ":(exclude)plain.txt"
+        func commitBoth(_ text: String, _ message: String) async throws {
+            try workspace.write(text, to: "plain.txt", in: path)
+            try workspace.write(text, to: magic, in: path)
+            try await workspace.git(["--literal-pathspecs", "add", "--", "plain.txt", magic], in: path)
+            try await workspace.git(["commit", "-m", message], in: path)
+        }
+        try await commitBoth("base\n", "Base")
+        try await workspace.git(["checkout", "-b", "topic"], in: path)
+        try await commitBoth("topic\n", "Topic")
+        try await workspace.git(["checkout", "main"], in: path)
+        try await commitBoth("main\n", "Main")
+        try await workspace.git(["merge", "topic"], in: path, allowFailure: true)
+        let repository = await workspace.repositoryModel(at: path)
+        let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
+        let outcome = await resolver.resolveWholeFile(.useTheirs, file: magic, in: repository)
+        guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
+        #expect(try workspace.read(magic, in: path) == "topic\n")
+        #expect(await workspace.queries.unmergedFiles(path: path).map(\.path) == ["plain.txt"])
+    }
+
     @Test func applyBacksUpTheMarkerFileWithPrivatePermissions() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }

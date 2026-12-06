@@ -55,6 +55,19 @@ struct McpLineBufferTests {
         #expect(buffer.flush() == nil)
     }
 
+    @Test func joinsALongLineFedOneByteAtATime() throws {
+        var buffer = McpLineBuffer()
+        let byte = Data("x".utf8)
+        var emitted = 0
+        for _ in 0..<200_000 {
+            emitted += try buffer.append(byte).count
+        }
+        #expect(emitted == 0)
+        let lines = try buffer.append(Data("\nnext\n".utf8))
+        #expect(lines.map(\.count) == [200_000, 4])
+        #expect(buffer.flush() == nil)
+    }
+
     @Test func rejectsMoreThanTheLimit() throws {
         var buffer = McpLineBuffer(limit: 10)
         _ = try buffer.append(Data("12345\n".utf8))

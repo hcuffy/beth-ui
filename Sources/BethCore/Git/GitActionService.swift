@@ -21,7 +21,7 @@ public struct GitActionService: Sendable {
         }
         let arguments: [String]
         do {
-            arguments = try action.arguments()
+            arguments = action == .push ? try await upstreamArguments(in: repository) : try action.arguments()
         } catch {
             return .refused(Self.message(for: error))
         }
@@ -33,18 +33,32 @@ public struct GitActionService: Sendable {
 
     public func blockedPushBranch(for action: GitAction, in repository: GitRepository) async -> String? {
         var candidates: [String] = []
+        var remote = "origin"
         if let branch = action.pushedBranch {
             candidates.append(branch)
         } else {
             candidates.append(repository.currentBranch)
-            let upstream = await query(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], path: repository.path)
-            if let name = upstream.flatMap(GitPushPolicy.branchName(fromRemoteReference:)) {
-                candidates.append(name)
+            if let target = await upstreamTarget(in: repository) {
+                candidates.append(target.destination)
+                remote = target.remote
             }
         }
-        let remoteHead = await query(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], path: repository.path)
+        let remoteHead = await query(["symbolic-ref", "--short", "refs/remotes/\(remote)/HEAD"], path: repository.path)
         let remoteDefault = remoteHead.flatMap(GitPushPolicy.branchName(fromRemoteReference:))
         return await pushPolicy().blockedBranch(candidates: candidates, remoteDefault: remoteDefault)
+    }
+
+    public func upstreamTarget(in repository: GitRepository) async -> GitPushTarget? {
+        let branch = repository.currentBranch
+        guard GitRefValidator.isValidBranchName(branch) else { return nil }
+        async let remote = query(["config", "--get", "branch.\(branch).remote"], path: repository.path)
+        async let merge = query(["config", "--get", "branch.\(branch).merge"], path: repository.path)
+        return GitPushTarget.upstream(source: branch, remote: await remote, mergeReference: await merge)
+    }
+
+    private func upstreamArguments(in repository: GitRepository) async throws(GitActionError) -> [String] {
+        guard let target = await upstreamTarget(in: repository) else { throw .missingUpstream }
+        return target.arguments
     }
 
     private func query(_ arguments: [String], path: String) async -> String? {
@@ -68,6 +82,8 @@ public struct GitActionService: Sendable {
             return .failed(GitActionFailure(message: "git did not finish within \(Int(timeout)) seconds and was stopped.", needsCredentials: false))
         } catch CommandRunnerError.launchFailed(let detail) {
             return .failed(GitActionFailure(message: detail, needsCredentials: false))
+        } catch CommandRunnerError.outputTooLarge {
+            return .failed(GitActionFailure(message: "git printed more output than Beth reads and was stopped.", needsCredentials: false))
         } catch {
             return .failed(GitActionFailure(message: "The action was cancelled.", needsCredentials: false))
         }
@@ -94,6 +110,7 @@ public struct GitActionService: Sendable {
         case .invalidBranch(let name): "\"\(name)\" is not a valid branch name."
         case .invalidTarget(let target): "\"\(target)\" is not a valid commit."
         case .invalidStashIndex: "That stash entry is not valid."
+        case .missingUpstream: "This branch has no upstream branch on a remote. Use Push to origin instead."
         }
     }
 }

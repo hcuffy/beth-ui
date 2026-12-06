@@ -1,6 +1,8 @@
 import Foundation
 
 actor McpHttpTransport: McpTransport {
+    private static let chunkSize = 16 * 1024
+
     private let spec: McpHttpSpec
     private let session: URLSession
     private let requestTimeout: TimeInterval
@@ -138,11 +140,16 @@ actor McpHttpTransport: McpTransport {
     private func firstEvent(from bytes: URLSession.AsyncBytes, matching id: Int) async throws -> Data {
         var buffer = McpLineBuffer()
         var parser = ServerSentEventParser()
+        var chunk = Data()
         for try await byte in bytes {
-            for line in try buffer.append(Data([byte])) {
+            chunk.append(byte)
+            guard byte == 0x0A || chunk.count >= Self.chunkSize else { continue }
+            defer { chunk.removeAll(keepingCapacity: true) }
+            for line in try buffer.append(chunk) {
                 if let data = Self.matchingData(parser.feed(line: String(decoding: line, as: UTF8.self)), id: id) { return data }
             }
         }
+        if !chunk.isEmpty { _ = try buffer.append(chunk) }
         if let rest = buffer.flush(), let data = Self.matchingData(parser.feed(line: String(decoding: rest, as: UTF8.self)), id: id) {
             return data
         }

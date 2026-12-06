@@ -29,25 +29,43 @@ public enum ConnectorHttpParser {
     private static let tokenCharacters = Set("!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
     public static func parse(_ data: Data) -> ConnectorHttpParseResult {
-        guard let boundary = data.range(of: terminator) else {
-            return data.count > ConnectorLimits.maximumHeaderBytes ? .rejected(status: 431) : .incomplete
+        switch parseHead(data) {
+        case .incomplete: return .incomplete
+        case .rejected(let status): return .rejected(status: status)
+        case .parsed(let request, let bodyStart): return body(of: data, after: bodyStart, request: request)
         }
-        guard boundary.lowerBound - data.startIndex <= ConnectorLimits.maximumHeaderBytes else { return .rejected(status: 431) }
+    }
+
+    public static func head(_ data: Data) -> ConnectorHttpRequest? {
+        guard case .parsed(let request, _) = parseHead(data) else { return nil }
+        return request
+    }
+
+    private enum HeadResult {
+        case incomplete
+        case rejected(Int)
+        case parsed(ConnectorHttpRequest, bodyStart: Int)
+    }
+
+    private static func parseHead(_ data: Data) -> HeadResult {
+        guard let boundary = data.range(of: terminator) else {
+            return data.count > ConnectorLimits.maximumHeaderBytes ? .rejected(431) : .incomplete
+        }
+        guard boundary.lowerBound - data.startIndex <= ConnectorLimits.maximumHeaderBytes else { return .rejected(431) }
         guard let head = String(data: data[data.startIndex..<boundary.lowerBound], encoding: .utf8), !hasControlCharacter(head) else {
-            return .rejected(status: 400)
+            return .rejected(400)
         }
         let lines = head.components(separatedBy: "\r\n")
         let target: (method: String, path: String)
         switch requestLine(lines[0]) {
         case .success(let parsed): target = parsed
-        case .failure(let failure): return .rejected(status: failure.status)
+        case .failure(let failure): return .rejected(failure.status)
         }
-        let headers: [String: String]
         switch headerFields(Array(lines.dropFirst())) {
-        case .success(let parsed): headers = parsed
-        case .failure(let failure): return .rejected(status: failure.status)
+        case .success(let headers):
+            return .parsed(ConnectorHttpRequest(method: target.method, path: target.path, headers: headers), bodyStart: boundary.upperBound)
+        case .failure(let failure): return .rejected(failure.status)
         }
-        return body(of: data, after: boundary.upperBound, request: ConnectorHttpRequest(method: target.method, path: target.path, headers: headers))
     }
 
     private struct Failure: Error {

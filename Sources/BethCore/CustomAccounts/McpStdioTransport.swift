@@ -3,6 +3,7 @@ import Foundation
 actor McpStdioTransport: McpTransport {
     private static let politeExitWait: Duration = .milliseconds(300)
     private static let terminateWait: Duration = .seconds(1)
+    private static let writeQueue = DispatchQueue(label: "io.github.hcuffy.beth.mcp-stdin", attributes: .concurrent)
 
     private let process = Process()
     private let standardInput = Pipe()
@@ -11,6 +12,7 @@ actor McpStdioTransport: McpTransport {
     private let collector = McpStreamCollector()
     private var isClosed = false
     private var closing: Task<Void, Never>?
+    private var pendingWrite: Task<Bool, Never>?
 
     init(spec: McpLaunchSpec, resolver: ExecutableResolver = ExecutableResolver()) throws(McpTestError) {
         guard let executable = resolver.resolve(spec.command) else {
@@ -57,11 +59,13 @@ actor McpStdioTransport: McpTransport {
 
     func send(_ message: Data, expectingResponseTo id: Int?) async throws -> Data? {
         guard !isClosed else { throw McpTestError.closed }
-        do {
-            try standardInput.fileHandleForWriting.write(contentsOf: message + Data([0x0A]))
-        } catch {
-            throw collector.failure ?? McpTestError.closed
-        }
+        let handle = standardInput.fileHandleForWriting
+        let payload = message + Data([0x0A])
+        let write = Task { await Self.write(payload, to: handle) }
+        pendingWrite = write
+        let isWritten = await write.value
+        pendingWrite = nil
+        guard isWritten, !isClosed else { throw collector.failure ?? McpTestError.closed }
         guard let id else { return nil }
         while let line = await collector.nextLine() {
             if JsonRpc.responseId(of: line) == id { return line }
@@ -84,7 +88,17 @@ actor McpStdioTransport: McpTransport {
         await task.value
     }
 
+    private static func write(_ data: Data, to handle: FileHandle) async -> Bool {
+        await withCheckedContinuation { continuation in
+            writeQueue.async { continuation.resume(returning: (try? handle.write(contentsOf: data)) != nil) }
+        }
+    }
+
     private func shutDown() async {
+        if let pendingWrite {
+            process.terminate()
+            _ = await pendingWrite.value
+        }
         try? standardInput.fileHandleForWriting.close()
         collector.finishOutput()
         if await !waitForExit(Self.politeExitWait) {

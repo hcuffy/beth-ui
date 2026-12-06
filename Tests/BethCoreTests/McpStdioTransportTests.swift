@@ -26,6 +26,19 @@ struct McpStdioTransportTests {
         .stdio(McpLaunchSpec(command: "/bin/sh", arguments: [script], environment: environment))
     }
 
+    @Test func closeEndsASendBlockedOnAServerThatNeverReads() async throws {
+        let script = try writeScript("exec sleep 30\n")
+        defer { try? FileManager.default.removeItem(atPath: script.directory) }
+        let transport = try McpStdioTransport(spec: McpLaunchSpec(command: "/bin/sh", arguments: [script.path], environment: [:]))
+        let large = Data(repeating: 0x61, count: 1_048_576)
+        let sending = Task { try await transport.send(large, expectingResponseTo: nil) }
+        try await Task.sleep(for: .milliseconds(200))
+        let started = ContinuousClock.now
+        await transport.close()
+        #expect(ContinuousClock.now - started < .seconds(5))
+        await #expect(throws: (any Error).self) { try await sending.value }
+    }
+
     @Test func handshakeWithFakeServerSucceeds() async throws {
         let script = try writeScript(Self.fakeServer)
         defer { try? FileManager.default.removeItem(atPath: script.directory) }

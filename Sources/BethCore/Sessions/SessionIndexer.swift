@@ -11,19 +11,26 @@ public actor SessionIndexer {
         var cursor: TranscriptCursor
     }
 
+    public static let staleRecheckInterval: TimeInterval = 300
+
     private let discovery: SessionDiscovery
     private var entries: [String: Entry] = [:]
+    private var stalePaths = Set<String>()
+    private var staleCheckedAt: Date?
 
     public init(discovery: SessionDiscovery = SessionDiscovery()) {
         self.discovery = discovery
     }
 
     public func refresh(now: Date = Date()) -> SessionIndex {
+        expireStalePaths(now: now)
         let configs = discovery.configDirectories()
         var sessions: [IndexedSession] = []
         var seenPaths = Set<String>()
         for config in configs {
-            for file in discovery.transcriptFiles(in: config, now: now) {
+            let listing = discovery.transcriptListing(in: config, now: now, skipping: stalePaths)
+            stalePaths.formUnion(listing.stalePaths)
+            for file in listing.files {
                 seenPaths.insert(file.path)
                 guard let entry = updatedEntry(for: file) else { continue }
                 let identifier = URL(fileURLWithPath: file.path).deletingPathExtension().lastPathComponent
@@ -33,6 +40,12 @@ public actor SessionIndexer {
         }
         entries = entries.filter { seenPaths.contains($0.key) }
         return SessionIndex(configs: configs, sessions: sessions)
+    }
+
+    private func expireStalePaths(now: Date) {
+        if let staleCheckedAt, abs(now.timeIntervalSince(staleCheckedAt)) < Self.staleRecheckInterval { return }
+        stalePaths = []
+        staleCheckedAt = now
     }
 
     private func updatedEntry(for file: TranscriptFileInfo) -> Entry? {
