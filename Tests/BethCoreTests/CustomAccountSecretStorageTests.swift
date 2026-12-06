@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 @MainActor
 struct CustomAccountSecretStorageTests {
     private func makeDirectory() -> String {

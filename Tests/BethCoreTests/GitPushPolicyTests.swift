@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct GitPushPolicyTests {
     private func prepared(_ workspace: GitTestWorkspace) async throws -> (origin: String, path: String) {
         let origin = try await workspace.makeBareOrigin()

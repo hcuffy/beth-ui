@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct InsightScannerSignalTests {
     private func scan(_ home: InsightFixtureHome, request: InsightScanRequest = makeInsightRequest()) async -> InsightScanResult {
         await InsightScanner(homeDirectory: home.path).scan(request: request)

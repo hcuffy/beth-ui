@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct ConflictRebaseTests {
     private func conflictedRebase(_ workspace: GitTestWorkspace) async throws -> String {
         let path = try await workspace.makeRepository("work")

@@ -3,7 +3,7 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.serialized)
+@Suite(.usesPipes, .serialized)
 struct McpClientTests {
     static let server = """
         while IFS= read -r line; do

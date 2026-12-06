@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 @MainActor
 struct McpDiscoveryStoreTests {
     private struct Fixture {

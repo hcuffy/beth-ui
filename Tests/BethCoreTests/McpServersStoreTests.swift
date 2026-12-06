@@ -4,6 +4,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 @MainActor
 struct McpServersStoreTests {
     private final class Box<Value: Sendable>: Sendable {

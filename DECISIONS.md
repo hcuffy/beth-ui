@@ -584,3 +584,5 @@ On a three-core runner the test process had about 150 child processes alive at o
 ## B60: Process output is read through a dispatch source
 
 `FileHandle.readabilityHandler = nil` does not wait for a callback that is already running. `ProcessExecution.finish()` closed the descriptor right after, so a late callback could call `availableData` on a closed descriptor and abort the process (`NSFileHandleOperationException`, bad file descriptor). `ProcessOutputReader` reads each pipe with a `DispatchSource`, and only its cancel handler closes the descriptor, so the close always runs after the last read. `ProcessCommandRunnerRaceTests` checks the pipe count right after its 3 second wait again, with no settle loop.
+
+The pipe count is process-wide, so suites that start processes or open pipes would be counted too. `PipeUsageTrait` is a shared reader-writer lock: those suites take it shared (`.usesPipes`) and still run in parallel with each other, and the race suite takes it alone (`.countsPipes`), so nothing else holds a pipe while it counts. A new suite that starts real processes adds `.usesPipes`.

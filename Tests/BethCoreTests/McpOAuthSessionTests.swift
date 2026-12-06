@@ -12,6 +12,7 @@ private final class CallCounter: Sendable {
     func increment() { value.withLock { $0 += 1 } }
 }
 
+@Suite(.usesPipes)
 struct McpOAuthSessionTests {
     private typealias Fixtures = McpAuthFixtures
 

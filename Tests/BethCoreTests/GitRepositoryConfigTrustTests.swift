@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct GitRepositoryConfigTrustTests {
     private func trust(of path: String, workspace: GitTestWorkspace) async -> RepositoryTrust {
         await workspace.repositoryModel(at: path).trust

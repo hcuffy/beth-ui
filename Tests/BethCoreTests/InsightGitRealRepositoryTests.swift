@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct InsightGitRealRepositoryTests {
     @Test func realGitHistoryProducesFixupInsight() async throws {
         let workspace = try GitTestWorkspace()

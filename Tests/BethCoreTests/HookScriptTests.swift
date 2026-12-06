@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct HookScriptTests {
     private func run(input: String, support: String) throws -> Int32 {
         let process = Process()

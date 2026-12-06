@@ -2,7 +2,7 @@ import BethCore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .countsPipes)
 struct ProcessCommandRunnerRaceTests {
     private func childProcessCount(named name: String) throws -> Int {
         let output = Pipe()

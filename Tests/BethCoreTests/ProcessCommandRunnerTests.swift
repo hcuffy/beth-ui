@@ -2,7 +2,7 @@ import BethCore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.usesPipes, .serialized)
 struct ProcessCommandRunnerTests {
     @Test func capturesOutputErrorAndExitCode() async throws {
         let request = CommandRequest(executable: "/bin/sh", arguments: ["-c", "echo out; echo err 1>&2; exit 3"])

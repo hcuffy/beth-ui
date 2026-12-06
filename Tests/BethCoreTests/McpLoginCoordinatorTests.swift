@@ -4,6 +4,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 @MainActor
 struct McpLoginCoordinatorTests {
     @MainActor private final class Fixture {
