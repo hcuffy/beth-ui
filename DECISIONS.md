@@ -606,3 +606,9 @@ The pipe count is process-wide, so suites that start processes or open pipes wou
 - A tag `v<version>-beta.<number>` (matching `VERSION`) publishes a GitHub prerelease named `Beth-<version>-beta.<number>.dmg`. It may ship ad hoc signed when the signing secrets are not set, so betas can be tested on other machines before a Developer ID certificate exists.
 - A `v<version>` tag still refuses to publish without the signing secrets (B61). The beta number must be digits only, so the tag name written to the job environment cannot carry anything else.
 - `Info.plist` keeps the plain `VERSION` (for example `0.1.0`); the beta suffix only names the tag, the release and the disk image.
+
+## B63: Universal builds use the Swift Build build system
+
+- `UNIVERSAL=1 buildApp.sh` runs `swift build --build-system swiftbuild --arch arm64 --arch x86_64`. With Swift 6.3 (the GitHub macOS 26 runner) the default build system hands a multi-architecture build to XCBuild, which fails on SwiftTerm's build plugin with "missing target with GUID 'PACKAGE-TARGET:SwiftTermBuildInfoPlugin@11'". Swift 6.4 already defaults to Swift Build.
+- Building each architecture alone and joining them with `lipo` does not work either: the plugin tool is then built for x86_64 and cannot run on an arm64 host without Rosetta.
+- CI builds the universal app on every pull request (`make universal` instead of `make app`), so a release build that does not compile fails before a tag is pushed.
