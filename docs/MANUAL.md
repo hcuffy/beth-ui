@@ -394,7 +394,7 @@ Turning the connector on asks for notification permission, and Settings shows a 
 
 Settings is a section in the main window. Open it from the sidebar, the menu bar panel, the window toolbar, or with ⌘,.
 
-- General: launch at login, Dock icon, global hotkey, projects folder, protected branches, notification switches, quiet hours, and the `beth` command.
+- General: launch at login, Dock icon, global hotkey, projects folder, protected branches, notification switches, quiet hours, the `beth` command, and Uninstall.
 - Accounts: GitHub, GitLab, Linear, Slack and TMetric, plus custom servers and Start task options.
 - Agents: Claude Code hooks and the agent notification switch.
 - Models: which Claude model Beth uses for things like "Open Claude here", and the switch for AI resolve in the conflict resolver.
@@ -408,6 +408,24 @@ Tokens and other secrets live in the macOS Keychain, the password store on your 
 Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done and snooze marks, pinned widgets, Grok Bot tasks, the Grok Bot call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
 
 To remove a token, use the Remove button in Settings → Accounts, or delete the item in Keychain Access.
+
+## Uninstall
+
+Settings → General → Uninstall… removes Beth from this Mac.
+
+1. If a Claude session is still running, Beth asks "A Claude session is still running. Continue?" first. No stops here.
+2. One window asks "Are you sure?" and lists what Beth found, each with a checkbox. All are checked. Uncheck what you want to keep.
+   - Beth's hooks in Claude Code settings. Only Beth's entries go. Your other settings and hooks stay, and a `.beth-backup-` copy is saved first.
+   - Launch at login.
+   - The `beth` command link in `~/.local/bin`, if it points into Beth.app.
+   - The local "Beth Dev" signing certificate and its private key.
+   - Privacy permissions for calendar, microphone and speech recognition.
+   - Beth's data folder `~/Library/Application Support/Beth/`, with conflict backups.
+   - Caches, web storage and saved window state that macOS keeps for Beth.
+   - All of Beth's settings.
+3. Click Uninstall. Beth removes the checked items, moves itself to the Trash and quits. There is no undo.
+
+Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` copy, and your shell profile. If you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. If something cannot be removed, Beth shows what failed before it quits.
 
 ## Troubleshooting
 

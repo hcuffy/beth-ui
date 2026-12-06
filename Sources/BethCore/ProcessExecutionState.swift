@@ -2,7 +2,7 @@ import Foundation
 
 struct ProcessExecutionState {
     var process: Process?
-    var pipes: [Pipe] = []
+    var readers: [ProcessOutputReader] = []
     var output = Data()
     var errorOutput = Data()
     var openStreams = 2
@@ -16,7 +16,7 @@ struct ProcessExecutionState {
 
 struct ProcessExecutionRelease {
     var continuation: CheckedContinuation<Result<CommandResult, any Error>, Never>?
-    var pipes: [Pipe] = []
+    var readers: [ProcessOutputReader] = []
     var watchdog: WatchdogTimer?
     var holdsSlot = false
 }

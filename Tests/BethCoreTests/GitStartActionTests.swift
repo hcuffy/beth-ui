@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct GitStartActionTests {
     @Test func fetchAndSwitchArguments() throws {
         #expect(try GitAction.fetchOrigin.arguments() == ["fetch", "origin", "--prune"])

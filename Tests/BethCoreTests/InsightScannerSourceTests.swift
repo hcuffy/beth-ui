@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct InsightScannerSourceTests {
     private func populate(_ home: InsightFixtureHome) throws {
         try home.addSkill(name: "release")

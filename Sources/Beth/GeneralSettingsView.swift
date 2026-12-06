@@ -67,6 +67,7 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            UninstallSection()
         }
         .formStyle(.grouped)
     }

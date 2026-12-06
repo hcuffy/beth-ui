@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct GitActionRepositoryTests {
     private func pairedRepositories(_ workspace: GitTestWorkspace) async throws -> (origin: String, first: String) {
         let origin = try await workspace.makeBareOrigin()

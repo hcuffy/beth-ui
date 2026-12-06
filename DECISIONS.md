@@ -569,3 +569,20 @@ On a three-core runner the test process had about 150 child processes alive at o
 - The stdio transport ends the output stream only after stderr has ended too, or after one second, so a failing server's stderr tail is complete.
 - `LocalTasksStore.add` inserts at the sorted position instead of sorting the whole list.
 - Tests: `waitUntil` counts its own 10 ms polls, so time the main actor spends on other tests does not count against it. The gateway tests use a frozen rate-limit clock. The descriptor check waits for other tests' pipes to close with the same bound. The real-process suites run `.serialized` with unchanged limits.
+
+## B59: Full uninstall
+
+- Settings → General → Uninstall… opens one "Are you sure?" sheet. Every item Beth found has a checkbox, all checked. Unchecked items stay. No second confirmation, no undo. A running Claude session (found by `OpenSessionDetector`) asks "A Claude session is still running. Continue?" first.
+- The list comes from what the code writes, not a guess: `BethSupportPaths` and `ConflictBackupStore` (the Application Support folder), `HooksInstaller` (hooks in every `~/.claude*/settings.json`), `HelperInstaller` (the `~/.local/bin/beth` link, only when it points into a Beth.app), `SMAppService.mainApp` (launch at login), `UserDefaults.standard` (the preferences domain and plist), `URLSession` and SwiftUI windows (Caches, HTTPStorages, Saved Application State, only when present), the Info.plist privacy usage keys (`tccutil reset All`), and `scripts/createDevSigningIdentity.sh` (the "Beth Dev" certificate and key).
+- Not listed: Logs (Beth never logs), containers (not sandboxed), the global hotkey (a Carbon registration that ends with the process; its setting is in preferences), and the notification permission (macOS offers no API to remove it).
+- Kept on purpose: every Keychain item except "Beth Dev", every `*.beth-backup-*` file (the remover skips them, even inside a removed folder), and every shell profile. The sheet says the user removes Beth's `PATH` line from `~/.zprofile`.
+- Hook removal reuses `HooksInstaller` remove, so it backs up settings.json and keeps the other hooks, as the Claude settings invariant requires.
+- System effects (login item, Keychain certificate, `tccutil`, preferences domain, Trash) sit behind the `UninstallSystem` protocol. File removal takes the home folder as input, refuses paths outside it and never follows symbolic links. Tests run on temporary folders with a fake system; the real run is only checked in a throwaway macOS user.
+- Beth ends with `exit(0)` after moving itself to the Trash, so no window state or preference is written back on quit. If an item fails, a sheet shows the failures first.
+||||||| 6d8633c
+
+## B60: Process output is read through a dispatch source
+
+`FileHandle.readabilityHandler = nil` does not wait for a callback that is already running. `ProcessExecution.finish()` closed the descriptor right after, so a late callback could call `availableData` on a closed descriptor and abort the process (`NSFileHandleOperationException`, bad file descriptor). `ProcessOutputReader` reads each pipe with a `DispatchSource`, and only its cancel handler closes the descriptor, so the close always runs after the last read. `ProcessCommandRunnerRaceTests` checks the pipe count right after its 3 second wait again, with no settle loop.
+
+The pipe count is process-wide, so suites that start processes or open pipes would be counted too. `PipeUsageTrait` is a shared reader-writer lock: those suites take it shared (`.usesPipes`) and still run in parallel with each other, and the race suite takes it alone (`.countsPipes`), so nothing else holds a pipe while it counts. A new suite that starts real processes adds `.usesPipes`.

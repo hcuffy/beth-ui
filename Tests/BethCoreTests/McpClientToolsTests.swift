@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct McpClientToolsTests {
     static let server = """
         while IFS= read -r line; do

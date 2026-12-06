@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct ConflictApplyHardeningTests {
     @Test func symlinkedParentOutsideTheRepositoryIsRefused() async throws {
         let workspace = try GitTestWorkspace()

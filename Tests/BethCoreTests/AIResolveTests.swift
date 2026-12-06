@@ -3,6 +3,7 @@ import Testing
 
 @testable import BethCore
 
+@Suite(.usesPipes)
 struct AIResolveTests {
     private func session() -> MergeSession {
         MergeSession(base: "a\nb\nc\nd\ne\n", ours: "X\nb\nc\nd\nX\n", theirs: "Y\nb\nc\nd\nY\n")
@@ -113,6 +114,7 @@ struct AIResolveTests {
     }
 }
 
+@Suite(.usesPipes)
 @MainActor
 struct AIResolveSettingsTests {
     @Test func toggleDefaultsOffAndIsRemembered() throws {
