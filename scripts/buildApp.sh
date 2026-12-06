@@ -17,7 +17,7 @@ version=$(tr -d '[:space:]' < VERSION)
 buildNumber=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 
 if [ "${UNIVERSAL:-0}" = "1" ]; then
-  set -- --arch arm64 --arch x86_64
+  set -- --build-system swiftbuild --arch arm64 --arch x86_64
 else
   set --
 fi

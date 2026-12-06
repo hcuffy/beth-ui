@@ -2,7 +2,7 @@
 
 | Script | What it does |
 | --- | --- |
-| `buildApp.sh` | Builds and assembles `build/Beth.app` puts the `beth` command in `Contents/Helpers`, and signs both with the hardened runtime. It uses `SIGNING_IDENTITY` if set, then a local "Beth Dev" identity if one exists, and otherwise signs ad hoc. `SKIP_COMPILE=1` reuses the last build and only assembles and signs. |
+| `buildApp.sh` | Builds and assembles `build/Beth.app` puts the `beth` command in `Contents/Helpers`, and signs both with the hardened runtime. It uses `SIGNING_IDENTITY` if set, then a local "Beth Dev" identity if one exists, and otherwise signs ad hoc. `UNIVERSAL=1` builds arm64 and x86_64 with `--build-system swiftbuild`. `SKIP_COMPILE=1` reuses the last build and only assembles and signs. |
 | `makeDmg.sh` | Builds a universal app (skip with `SKIP_BUILD=1`) and packs it with an Applications link into `dist/Beth-<version>.dmg`, then prints the SHA-256. It does not sign or notarize the disk image. |
 | `installApp.sh` | Quits a running Beth, copies the app to `~/Applications` and opens it. |
 | `createDevSigningIdentity.sh` | Creates a self-signed "Beth Dev" code signing certificate in the login keychain and trusts it for code signing, so local builds keep macOS permissions. |
