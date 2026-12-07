@@ -23,6 +23,7 @@ public struct BethSupportPaths: Sendable, Equatable {
     public var slackSeen: String { directory + "/slack-seen.json" }
     public var helperSocket: String { directory + "/beth.sock" }
     public var rotatedEvents: String { directory + "/events.1.tsv" }
+    public var runMarker: String { directory + "/running" }
 
     public var hookCommand: String {
         HookCommand.quoted(hookScript)

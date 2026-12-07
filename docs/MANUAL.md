@@ -51,7 +51,7 @@ Click the Beth icon in the menu bar to open a compact panel. Agents always come 
 
 A number next to the menu bar icon shows how many Inbox items need you. It is hidden when there are none, and shows "99+" above 99.
 
-From the panel you can Open Beth, open the command palette, open a new terminal, open Settings, or quit. Click a waiting session to jump to it.
+From the panel you can Open Beth, open the command palette, open a new terminal, open Settings, or quit. These buttons sit in two rows at the bottom of the panel. Click a waiting session to jump to it.
 
 Open Beth to get the full window. Beth opens on Agents. The sidebar only shows a section once its service is set up. Agents, Inbox, Projects, Plugins and Settings are always there.
 
@@ -428,6 +428,8 @@ Settings → General → Uninstall… removes Beth from this Mac.
 Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` copy, and your shell profile. If you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. If something cannot be removed, Beth shows what failed before it quits.
 
 ## Troubleshooting
+
+**Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. Beth asks whether to reset its settings, because it did not close properly. Choose the red Reset settings button, or Keep settings to change nothing. The same question appears after a crash or a power cut. You can also hold ⌥ Option while you open Beth to reset without the question, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`). Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
 
 **I do not see Beth in the menu bar.** Check that `~/Applications/Beth.app` is running. Open it from there if needed. If you just rebuilt the app, `make install` quits the old one and opens the new one.
 

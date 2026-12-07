@@ -21,43 +21,7 @@ struct MenuBarPanel: View {
                 blockView(block)
             }
             Divider()
-            HStack {
-                Button("Open Beth") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                }
-                .keyboardShortcut(.defaultAction)
-                Button("Palette") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                    inboxContext.appModel.isPaletteVisible = true
-                }
-                .keyboardShortcut("k", modifiers: .command)
-                .help(AppShortcut.commandPalette.tooltip)
-                if VoiceCoordinator.shared.isEnabled {
-                    Button {
-                        VoiceCoordinator.shared.toggleFromButton()
-                    } label: {
-                        Image(systemName: "mic")
-                    }
-                    .help("Start voice input. Click Done in the capsule when you finish.")
-                    .accessibilityLabel("Start voice input")
-                }
-                Button("New terminal") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                    opener.openNewTab()
-                }
-                Spacer()
-                Button("Settings") {
-                    ActivationPolicy.bringToFront()
-                    openWindow(id: "main")
-                    opener.appModel.selection = .settings
-                }
-                Button("Quit") {
-                    NSApplication.shared.terminate(nil)
-                }
-            }
+            footer
         }
         .padding(16)
         .frame(width: 360)
@@ -75,6 +39,61 @@ struct MenuBarPanel: View {
             tmetricStore.viewerDisappeared()
             tasksCoordinator.store.viewerDisappeared()
             slackCoordinator.store.viewerDisappeared()
+        }
+    }
+
+    private var footer: some View {
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            GridRow {
+                footerButton("Open Beth") {
+                    openWindow(id: "main")
+                    NSApplication.shared.activate()
+                }
+                .keyboardShortcut(.defaultAction)
+                footerButton("Palette") {
+                    openWindow(id: "main")
+                    NSApplication.shared.activate()
+                    inboxContext.appModel.isPaletteVisible = true
+                }
+                .keyboardShortcut("k", modifiers: .command)
+                .help(AppShortcut.commandPalette.tooltip)
+                footerButton("New terminal") {
+                    openWindow(id: "main")
+                    NSApplication.shared.activate()
+                    opener.openNewTab()
+                }
+            }
+            GridRow {
+                footerButton("Settings") {
+                    ActivationPolicy.bringToFront()
+                    openWindow(id: "main")
+                    opener.appModel.selection = .settings
+                }
+                if VoiceCoordinator.shared.isEnabled {
+                    voiceButton
+                } else {
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                }
+                footerButton("Quit") {
+                    NSApplication.shared.terminate(nil)
+                }
+            }
+        }
+    }
+
+    private var voiceButton: some View {
+        Button {
+            VoiceCoordinator.shared.toggleFromButton()
+        } label: {
+            Image(systemName: "mic").frame(maxWidth: .infinity)
+        }
+        .help("Start voice input. Click Done in the capsule when you finish.")
+        .accessibilityLabel("Start voice input")
+    }
+
+    private func footerButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).frame(maxWidth: .infinity)
         }
     }
 

@@ -612,3 +612,11 @@ The pipe count is process-wide, so suites that start processes or open pipes wou
 - `UNIVERSAL=1 buildApp.sh` runs `swift build --build-system swiftbuild --arch arm64 --arch x86_64`. With Swift 6.3 (the GitHub macOS 26 runner) the default build system hands a multi-architecture build to XCBuild, which fails on SwiftTerm's build plugin with "missing target with GUID 'PACKAGE-TARGET:SwiftTermBuildInfoPlugin@11'". Swift 6.4 already defaults to Swift Build.
 - Building each architecture alone and joining them with `lipo` does not work either: the plugin tool is then built for x86_64 and cannot run on an arm64 host without Rosetta.
 - CI builds the universal app on every pull request (`make universal` instead of `make app`), so a release build that does not compile fails before a tag is pushed.
+
+## B64: Safe start resets the settings
+
+- Beth froze on one Mac that had old settings, and stopped after they were reset. The cause is not known.
+- Holding Option at launch, or the `--reset-settings` argument, copies the settings domain to `Application Support/Beth/settings-backups` and then removes it. It needs no working window, and the copy keeps the evidence for a diagnosis. Nothing is removed when the copy fails.
+- Beth writes an empty `running` file at launch and removes it on a normal quit. When the file is still there at launch and no other copy runs, Beth asks before anything else loads. Keep settings is the default button. A person who is stuck cannot be expected to know about the Option key.
+- A normal quit does not trigger the question, so a freeze that still lets Beth quit needs the Option key.
+- The reset runs in `BethMain`, before `BethApp` is created, because the stored properties of `BethApp` already read settings.

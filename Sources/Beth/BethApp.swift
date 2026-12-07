@@ -2,7 +2,6 @@ import AppKit
 import BethCore
 import SwiftUI
 
-@main
 struct BethApp: App {
     @NSApplicationDelegateAdaptor(BethApplicationDelegate.self) private var applicationDelegate
     @State private var appModel: AppModel
