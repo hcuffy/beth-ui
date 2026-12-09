@@ -19,8 +19,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let showDockIcon = UserDefaults.standard.bool(forKey: AppSettings.showDockIconKey)
-        NSApplication.shared.setActivationPolicy(showDockIcon ? .regular : .accessory)
+        ActivationPolicy.apply()
         NotificationService.shared.installDelegate()
     }
 }

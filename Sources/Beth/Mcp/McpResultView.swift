@@ -39,7 +39,7 @@ struct McpResultView: View {
                 Button("Send to Claude in terminal") { beginSend(display.text) }
                     .controlSize(.small)
                     .disabled(containsSecret)
-                    .help(
+                    .tooltip(
                         containsSecret
                             ? "The result contains a value that looks like a secret, so it is not sent to a model."
                             : "Open a new terminal tab with this result in Claude.")

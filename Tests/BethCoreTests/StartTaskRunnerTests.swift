@@ -33,13 +33,13 @@ struct StartTaskRunnerTests {
 
     private func plan(useWorktree: Bool = false, trust: RepositoryTrust = .trusted) -> StartTaskPlan {
         let context = StartTaskContext(
-            repositories: [], origins: [:], settings: StartTaskSettings(usesWorktree: useWorktree), pathExists: { _ in false })
+            repositories: [], origins: [:], settings: StartTaskSettings(usesWorktree: useWorktree, hasTimer: true), pathExists: { _ in false })
         return StartTaskPlanner.plan(for: item(), repository: repository(trust: trust), context: context)
     }
 
     private func runner(
         log: CallLog, fetchExit: Int32 = 0, hasDefault: Bool = true, switchExit: Int32 = 0, timer: StartTaskStepOutcome = .succeeded,
-        mark: StartTaskStepOutcome = .succeeded
+        mark: StartTaskStepOutcome = .succeeded, remotes: String = "origin\n", overrides: [String: GitRemoteOverride] = [:]
     ) -> StartTaskRunner {
         let commands = FakeCommandRunner { request in
             let arguments = request.arguments
@@ -47,8 +47,12 @@ struct StartTaskRunnerTests {
                 log.add("fetch")
                 return CommandResult(standardOutput: "", standardError: fetchExit == 0 ? "" : "network down", exitCode: fetchExit)
             }
+            if GitInvocation.subcommand(of: request) == "remote" { return CommandResult(standardOutput: remotes) }
+            if GitInvocation.subcommand(of: request) == "for-each-ref" { return CommandResult(standardOutput: "") }
             if arguments.contains("symbolic-ref") {
-                return hasDefault ? CommandResult(standardOutput: "origin/main\n") : CommandResult(standardOutput: "", exitCode: 1)
+                return hasDefault
+                    ? CommandResult(standardOutput: "\(remotes.split(separator: "\n").first ?? "origin")/main\n")
+                    : CommandResult(standardOutput: "", exitCode: 1)
             }
             if arguments.contains("rev-parse") { return CommandResult(standardOutput: "", exitCode: 1) }
             log.add(arguments.dropFirst(4).joined(separator: " "))
@@ -65,7 +69,7 @@ struct StartTaskRunnerTests {
                 log.add("mark")
                 return mark
             })
-        return StartTaskRunner(dependencies: dependencies)
+        return StartTaskRunner(dependencies: dependencies, remoteOverrides: overrides)
     }
 
     @Test func runsEnabledStepsInOrderAndReturnsTheLaunch() async {
@@ -78,7 +82,7 @@ struct StartTaskRunnerTests {
             ])
         #expect(result.results.map(\.step) == [.createBranch, .startTimer, .markStarted, .openClaude])
         #expect(result.results.allSatisfy { $0.outcome == .succeeded })
-        #expect(result.launch == StartTaskLaunch(directory: "/work/app", modelId: "claude-opus-5-5", prompt: plan().prompt))
+        #expect(result.launch == StartTaskLaunch(directory: "/work/app", modelId: nil, prompt: plan().prompt))
     }
 
     @Test func worktreeModeLaunchesInTheNewFolder() async {
@@ -116,6 +120,36 @@ struct StartTaskRunnerTests {
         let result = await runner(log: CallLog(), hasDefault: false).run(plan())
         #expect(result.outcome(of: .createBranch) == .failed("The default branch of origin could not be found."))
         #expect(result.launch == nil)
+    }
+
+    @Test func aForkWithOnlyAnUpstreamRemoteIsFetchedAndBranchedFromIt() async {
+        let log = CallLog()
+        let result = await runner(log: log, remotes: "upstream\n").run(plan())
+        #expect(log.entries.first == "fetch")
+        #expect(log.entries.contains("switch --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
+        #expect(result.outcome(of: .createBranch) == .succeeded)
+    }
+
+    @Test func aRepositoryOverrideChoosesTheRemote() async {
+        let log = CallLog()
+        let overrides = ["/work/app": GitRemoteOverride(remote: "upstream")]
+        let result = await runner(log: log, remotes: "upstream\norigin\n", overrides: overrides).run(plan())
+        #expect(log.entries.contains("switch --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
+        #expect(result.outcome(of: .createBranch) == .succeeded)
+    }
+
+    @Test func noRemoteFailsTheGitStepWithoutFetching() async {
+        let log = CallLog()
+        let result = await runner(log: log, remotes: "").run(plan())
+        #expect(log.entries.isEmpty)
+        #expect(result.outcome(of: .createBranch) == .failed(GitRemoteError.noRemote.message))
+    }
+
+    @Test func severalRemotesWithoutOriginAreNotGuessed() async {
+        let log = CallLog()
+        let result = await runner(log: log, remotes: "alpha\nbeta\n").run(plan())
+        #expect(log.entries.isEmpty)
+        #expect(result.outcome(of: .createBranch) == .failed(GitRemoteError.ambiguousRemote(["alpha", "beta"]).message))
     }
 
     @Test func aFailedSwitchStopsTheRest() async {

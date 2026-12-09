@@ -1,23 +1,17 @@
 import AppKit
+import BethCore
 import SwiftTerm
 import SwiftUI
 
-enum TerminalTheme {
-    static let backgroundHex: UInt32 = 0x121214
-    static let foregroundHex: UInt32 = 0xD8D8DE
-    static let stripHex: UInt32 = 0x1A1A1E
-    static let fontSize: CGFloat = 12
+struct TerminalTheme {
+    let style: TerminalStyle
 
-    static let background = nsColor(backgroundHex)
-    static let foreground = nsColor(foregroundHex)
-    static let backgroundColor = Color(nsColor: background)
-    static let stripColor = Color(nsColor: nsColor(stripHex))
-    static let cursor = NSColor.systemBlue
-
-    private static let paletteHex: [UInt32] = [
-        0x2A2A30, 0xE5675F, 0x7BC47F, 0xE5C07B, 0x5C9DFF, 0xC678DD, 0x56B6C2, 0xC8C8D0,
-        0x5A5A66, 0xFF8780, 0x9AE29E, 0xF2D693, 0x82B6FF, 0xD99BEA, 0x7FD0DA, 0xF2F2F6,
-    ]
+    var palette: TerminalPalette { style.palette }
+    var background: NSColor { Self.nsColor(palette.backgroundHex) }
+    var foreground: NSColor { Self.nsColor(palette.foregroundHex) }
+    var backgroundColor: SwiftUI.Color { SwiftUI.Color(nsColor: background) }
+    var stripColor: SwiftUI.Color { SwiftUI.Color(nsColor: Self.nsColor(palette.stripHex)) }
+    var colorScheme: ColorScheme { palette.isDark ? .dark : .light }
 
     static func nsColor(_ hex: UInt32) -> NSColor {
         NSColor(
@@ -29,12 +23,15 @@ enum TerminalTheme {
     }
 
     @MainActor
-    static func apply(to view: LocalProcessTerminalView) {
-        view.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        view.installColors(paletteHex.map(terminalColor))
+    func apply(to view: LocalProcessTerminalView, replacing previous: TerminalTheme?) {
+        if previous?.style.fontSize != style.fontSize {
+            view.font = NSFont.monospacedSystemFont(ofSize: CGFloat(style.fontSize), weight: .regular)
+        }
+        guard previous?.palette != palette else { return }
+        view.installColors(palette.ansiHex.map(Self.terminalColor))
         view.nativeBackgroundColor = background
         view.nativeForegroundColor = foreground
-        view.caretColor = cursor
+        view.caretColor = NSColor.systemBlue
     }
 
     private static func terminalColor(_ hex: UInt32) -> SwiftTerm.Color {

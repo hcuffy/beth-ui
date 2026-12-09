@@ -46,9 +46,9 @@ struct TerminalLaunchTests {
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let settings = AppSettings(userDefaults: defaults)
-        #expect(!settings.setModelId("bad id;", for: .worker))
-        #expect(settings.modelId(for: .worker) == ModelRole.worker.defaultModelId)
-        #expect(settings.setModelId("custom-model", for: .worker))
+        #expect(!settings.setModelId("bad id;", for: .background))
+        #expect(settings.modelId(for: .background) == nil)
+        #expect(settings.setModelId("custom-model", for: .background))
     }
 
     @Test func singleLineTitlesAreCleaned() {

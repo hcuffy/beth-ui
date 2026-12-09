@@ -12,7 +12,7 @@ struct MenuBarInboxLine: View {
 
     @ViewBuilder
     private var content: some View {
-        if let line = InboxSummary.line(context.entries) {
+        if let line = InboxSummary.line(context.countedEntries) {
             Button {
                 context.openInboxSection { openWindow(id: "main") }
             } label: {

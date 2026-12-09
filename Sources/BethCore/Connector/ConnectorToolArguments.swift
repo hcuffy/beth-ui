@@ -3,7 +3,7 @@ import Foundation
 enum ConnectorToolArguments {
     static let addTaskKeys: Set<String> = ["title", "note"]
 
-    static func addTask(_ arguments: JsonValue?) throws(ConnectorToolError) -> LocalTaskDraft {
+    static func addTask(_ arguments: JsonValue?, clientName: String? = nil) throws(ConnectorToolError) -> LocalTaskDraft {
         guard let object = arguments?.objectValue else { throw .invalidArguments("The arguments must be an object.") }
         guard object.keys.allSatisfy({ addTaskKeys.contains($0) }) else { throw .invalidArguments("Only title and note are allowed.") }
         guard let titleValue = object["title"] else { throw .invalidArguments("The title is required.") }
@@ -13,6 +13,6 @@ enum ConnectorToolArguments {
             guard let text = noteValue.stringValue else { throw .invalidArguments("The note must be a string.") }
             note = text
         }
-        return LocalTaskDraft(title: title, note: note, origin: .grokBot)
+        return LocalTaskDraft(title: title, note: note, origin: LocalTaskOrigin(clientName: clientName))
     }
 }

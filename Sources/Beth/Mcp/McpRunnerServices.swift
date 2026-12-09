@@ -10,7 +10,7 @@ struct McpRunnerServices {
     let appModel: AppModel
 
     var askDirectory: String { opener.askDirectory }
-    var modelId: String { settings.modelId(for: .advisor) }
+    var modelId: String? { settings.modelId(for: .session) }
 
     func sendToClaude(_ pending: PendingAsk) {
         opener.openClaudeInPlanMode(in: pending.directory, modelId: modelId, prompt: pending.prompt)

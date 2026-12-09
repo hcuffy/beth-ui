@@ -18,11 +18,23 @@ public struct ClaudeModel: Identifiable, Hashable, Sendable {
         !id.isEmpty && !id.hasPrefix("-") && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || allowedPunctuation.contains($0)) }
     }
 
+    public static let defaultLabel = "Claude Code default"
+
+    public static func modelArguments(for modelId: String?) -> [String]? {
+        guard let modelId else { return [] }
+        return isValidIdentifier(modelId) ? ["--model", modelId] : nil
+    }
+
+    public static func launchLabel(for modelId: String?) -> String {
+        modelId ?? defaultLabel
+    }
+
     public static func named(_ id: String) -> ClaudeModel? {
         catalog.first { $0.id == id }
     }
 
-    public static func displayName(for id: String) -> String {
-        named(id)?.displayName ?? id
+    public static func displayName(for id: String?) -> String {
+        guard let id else { return defaultLabel }
+        return named(id)?.displayName ?? id
     }
 }

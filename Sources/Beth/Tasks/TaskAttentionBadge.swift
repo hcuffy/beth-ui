@@ -16,7 +16,7 @@ struct TaskAttentionBadge: View {
                     .foregroundStyle(Color.accentColor)
                     .background(Color.accentColor.opacity(0.15), in: .capsule)
                     .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.6)))
-                    .help(TaskAttentionText.tooltip(for: reason, actor: attention.actorName))
+                    .tooltip(TaskAttentionText.tooltip(for: reason, actor: attention.actorName))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(TaskAttentionText.accessibilityLabel(for: reason, actor: attention.actorName))
             }

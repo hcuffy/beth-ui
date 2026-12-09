@@ -4,11 +4,12 @@ import SwiftUI
 struct ConflictWholeFileView: View {
     let model: ConflictResolverModel
     let document: ConflictDocument
+    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 40
 
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: symbol)
-                .font(.system(size: 40))
+                .font(.system(size: symbolSize))
                 .foregroundStyle(.secondary)
             Text(message)
                 .font(.title3)

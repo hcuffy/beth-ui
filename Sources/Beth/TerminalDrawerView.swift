@@ -6,25 +6,30 @@ struct TerminalDrawerView: View {
     let registry: TerminalViewRegistry
     let maximumHeight: Double
     @State private var dragStartHeight: Double?
+    @Environment(\.colorScheme) private var systemColorScheme
 
     private var store: TerminalSessionStore { opener.terminalStore }
+
+    private var theme: TerminalTheme {
+        TerminalTheme(style: registry.display.terminalStyle(systemIsDark: systemColorScheme == .dark))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             handle
-            TerminalTabStrip(opener: opener)
-            TerminalContainerView(registry: registry, tab: store.selectedTab)
+            TerminalTabStrip(opener: opener, theme: theme)
+            TerminalContainerView(registry: registry, tab: store.selectedTab, theme: theme)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(TerminalTheme.backgroundColor)
+                .background(theme.backgroundColor)
         }
         .frame(height: min(store.drawerHeight, max(maximumHeight, TerminalSessionStore.minimumDrawerHeight)))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, theme.colorScheme)
     }
 
     private var handle: some View {
         Rectangle()
-            .fill(TerminalTheme.stripColor)
+            .fill(theme.stripColor)
             .frame(height: 6)
             .overlay(Divider(), alignment: .top)
             .contentShape(.rect)

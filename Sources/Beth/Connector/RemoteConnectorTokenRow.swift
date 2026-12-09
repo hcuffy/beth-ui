@@ -2,7 +2,7 @@ import AppKit
 import BethCore
 import SwiftUI
 
-struct GrokBotTokenRow: View {
+struct RemoteConnectorTokenRow: View {
     let host: ConnectorHost
     @State private var shownToken: String?
     @State private var isConfirmingRotate = false
@@ -26,7 +26,7 @@ struct GrokBotTokenRow: View {
         .confirmationDialog("Rotate the access token?", isPresented: $isConfirmingRotate) {
             Button("Rotate", role: .destructive) { rotate() }
         } message: {
-            Text("Grok Bot loses access until you paste the new token there.")
+            Text("The remote client loses access until you paste the new token there.")
         }
     }
 

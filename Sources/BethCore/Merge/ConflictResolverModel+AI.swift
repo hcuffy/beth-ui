@@ -30,7 +30,7 @@ extension ConflictResolverModel {
         let inputs = AIResolvePrompt.inputs(from: session)
         guard case .success = AIResolveGuard.check(path: path, inputs: inputs) else { return }
         let prompt = AIResolvePrompt.build(path: path, labels: labels, chunks: inputs)
-        let modelId = environment.settings.modelId(for: .worker)
+        let modelId = environment.settings.modelId(for: .background)
         let validIndexes = Set(inputs.map(\.index))
         let service = environment.aiService
         aiState = .running

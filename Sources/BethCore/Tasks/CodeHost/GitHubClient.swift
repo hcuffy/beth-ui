@@ -3,7 +3,7 @@ import Foundation
 public struct GitHubClient: CodeHost {
     public let source = TaskSource.github
     public let host: String
-    private let requester: CodeHostRequester
+    let requester: CodeHostRequester
     private let graphQlRequester: CodeHostRequester
 
     public init(configuration: CodeHostConfiguration) throws(TaskClientError) {
@@ -27,15 +27,40 @@ public struct GitHubClient: CodeHost {
     }
 
     public func assignedItems() async throws(TaskClientError) -> [WorkItem] {
-        let issues = try CodeHostJson.decode(
-            [GitHubIssue].self, from: try await requester.get("/issues?filter=assigned&state=open&per_page=50"))
-        let answer = try await graphQlRequester.perform(CodeHostRequest(method: "POST", target: "/graphql", body: try GitHubPullRequestQuery.body()))
-        let pullRequests = try GitHubPullRequestQuery.items(from: answer)
+        try await fetchAssigned().items
+    }
+
+    public func fetchAssigned() async throws(TaskClientError) -> TaskFetchResult {
+        let issues = try await fetchIssues()
+        var result = TaskFetchResult(items: [], isTruncated: issues.isTruncated, partialFailure: issues.failure)
+        let pullRequests = try await fetchPullRequests()
+        result.isTruncated = result.isTruncated || pullRequests.isTruncated
+        result.partialFailure = result.partialFailure ?? pullRequests.failure
         let notes = await notificationNotes()
-        let items =
-            issues.filter { $0.pullRequest == nil }.compactMap { $0.workItem(kind: .issue) }
-            + pullRequests.assigned + pullRequests.reviews
-        return TaskNoteMerger.merge(notes, into: CodeHostJson.deduplicated(items))
+        let pullRequestItems =
+            pullRequests.items.filter { $0.kind == .changeRequest } + pullRequests.items.filter { $0.kind == .reviewRequest }
+        let items = issues.items.filter { $0.pullRequest == nil }.compactMap { $0.workItem(kind: .issue) } + pullRequestItems
+        result.items = TaskNoteMerger.merge(notes, into: CodeHostJson.deduplicated(items))
+        return result
+    }
+
+    private func fetchIssues() async throws(TaskClientError) -> PagedItems<GitHubIssue> {
+        let target = "/issues?filter=assigned&state=open&per_page=50"
+        return try await TaskPaging.collect(from: 1) { (page) throws(TaskClientError) in
+            let path = page == 1 ? target : "\(target)&page=\(page)"
+            let response = try await requester.respond(to: CodeHostRequest(method: "GET", target: path, body: nil))
+            let items = try CodeHostJson.decode([GitHubIssue].self, from: response.body)
+            let next = CodeHostPaging.nextPage(fromLink: CodeHostPaging.header("link", in: response))
+            return PageOutcome(items: items, next: next.flatMap { $0 > page ? $0 : nil })
+        }
+    }
+
+    private func fetchPullRequests() async throws(TaskClientError) -> PagedItems<WorkItem> {
+        try await TaskPaging.collect(from: GitHubPullRequestCursor()) { (cursor) throws(TaskClientError) in
+            let call = CodeHostRequest(method: "POST", target: "/graphql", body: try GitHubPullRequestQuery.body(cursor: cursor))
+            let page = try GitHubPullRequestQuery.page(from: try await graphQlRequester.perform(call))
+            return PageOutcome(items: page.assigned + page.reviews, next: page.next)
+        }
     }
 
     private func notificationNotes() async -> [TaskNote] {

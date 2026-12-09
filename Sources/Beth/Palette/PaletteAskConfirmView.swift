@@ -1,8 +1,9 @@
+import BethCore
 import SwiftUI
 
 struct PaletteAskConfirmView: View {
     let pending: PendingAsk
-    let modelId: String
+    let modelId: String?
     let confirm: () -> Void
     let cancel: () -> Void
 
@@ -24,7 +25,7 @@ struct PaletteAskConfirmView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             LabeledContent("Model") {
-                Text(verbatim: modelId)
+                Text(verbatim: ClaudeModel.launchLabel(for: modelId))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {

@@ -5,9 +5,11 @@ import SwiftUI
 struct ProjectActionsView: View {
     let repository: GitRepository
     let opener: TerminalOpener
-    let advisorModelId: String
+    let modelId: String?
 
-    private static let cursorApplicationPath = "/Applications/Cursor.app"
+    @Environment(AgentPreferences.self) private var preferences
+
+    @State private var editor: ResolvedApp?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -18,6 +20,9 @@ struct ProjectActionsView: View {
                     .foregroundStyle(.red)
             }
         }
+        .task(id: preferences.editorChoice) {
+            editor = AppResolver.resolve(preferences.editorChoice, from: KnownApps.editors, using: WorkspaceInstalledApps())
+        }
     }
 
     private var buttons: some View {
@@ -26,15 +31,15 @@ struct ProjectActionsView: View {
                 opener.open(in: repository.path)
             }
             Button("Open Claude here", systemImage: "sparkles") {
-                opener.openClaude(in: repository.path, modelId: advisorModelId)
+                opener.openClaude(in: repository.path, modelId: modelId)
             }
             .buttonStyle(.borderedProminent)
             Button("Reveal in Finder", systemImage: "folder") {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: repository.path)])
             }
-            if FileManager.default.fileExists(atPath: Self.cursorApplicationPath) {
-                Button("Open in Cursor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                    openInCursor()
+            if let editor {
+                Button("Open in \(editor.name)", systemImage: "chevron.left.forwardslash.chevron.right") {
+                    open(in: editor)
                 }
             }
             Button("Copy path", systemImage: "doc.on.doc") {
@@ -45,10 +50,8 @@ struct ProjectActionsView: View {
         .controlSize(.regular)
     }
 
-    private func openInCursor() {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = ["-a", "Cursor", repository.path]
-        try? process.run()
+    private func open(in editor: ResolvedApp) {
+        NSWorkspace.shared.open(
+            [URL(fileURLWithPath: repository.path)], withApplicationAt: editor.url, configuration: NSWorkspace.OpenConfiguration())
     }
 }

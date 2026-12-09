@@ -36,7 +36,7 @@ extension NotificationService {
     func postConnectorApproval(_ prompt: ConnectorApprovalPrompt) async -> Bool {
         guard await isAuthorized() else { return false }
         let content = UNMutableNotificationContent()
-        content.title = "Grok Bot wants to \(prompt.title.lowercased())"
+        content.title = "Remote connector wants to \(prompt.title.lowercased())"
         content.body = prompt.summary
         content.sound = .default
         content.interruptionLevel = .timeSensitive

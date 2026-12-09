@@ -27,12 +27,22 @@ public struct LinearClient: TaskNotificationClient {
     }
 
     public func assignedItems() async throws(TaskClientError) -> [WorkItem] {
-        let data: LinearIssuesData = try await execute(
-            query: LinearQueries.assignedIssues, variables: ["filter": LinearQueries.openStatesFilter])
-        var items = try data.viewer.assignedIssues.nodes.map { (node) throws(TaskClientError) in try Self.item(from: node) }
+        try await fetchAssigned().items
+    }
+
+    public func fetchAssigned() async throws(TaskClientError) -> TaskFetchResult {
+        let paged = try await TaskPaging.collect(from: String?.none) { (after) throws(TaskClientError) in
+            var variables: [String: Any] = ["filter": LinearQueries.openStatesFilter]
+            if let after { variables["after"] = after }
+            let data: LinearIssuesData = try await execute(query: LinearQueries.assignedIssues, variables: variables)
+            let connection = data.viewer.assignedIssues
+            let items = try connection.nodes.map { (node) throws(TaskClientError) in try Self.item(from: node) }
+            return PageOutcome(items: items, next: connection.nextCursor.map { Optional($0) })
+        }
+        var items = CodeHostJson.deduplicated(paged.items)
         let attention = (try? await unreadAttention()) ?? [:]
         for index in items.indices { items[index].attention = attention[items[index].identifier] }
-        return items
+        return TaskFetchResult(items: items, isTruncated: paged.isTruncated, partialFailure: paged.failure)
     }
 
     public func moveToStarted(identifier: String, stateName: String = "") async throws(TaskClientError) {
@@ -65,6 +75,9 @@ public struct LinearClient: TaskNotificationClient {
         item.projectPath = node.team?.key
         item.state = node.state?.name ?? ""
         item.labels = node.labels?.nodes.map(\.name) ?? []
+        item.labelColors = LabelHex.dictionary((node.labels?.nodes ?? []).map { ($0.name, $0.color) })
+        item.priority = node.priorityLabel == "No priority" ? nil : node.priorityLabel
+        item.createdAt = node.createdAt.flatMap(TMetricTimerParser.parseDate) ?? .distantPast
         item.body = String((node.description ?? "").prefix(bodyLimit))
         item.updatedAt = node.updatedAt.flatMap(TMetricTimerParser.parseDate) ?? .distantPast
         return item

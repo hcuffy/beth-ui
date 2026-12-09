@@ -27,7 +27,7 @@ struct MainWindowView: View {
     var body: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                McpDiscoveryBanner(store: discoveryStore, tmetricStore: tmetricStore)
+                MainWindowBanners(commandInstall: commandInstall, discoveryStore: discoveryStore, tmetricStore: tmetricStore)
                 splitView
                 if opener.terminalStore.isDrawerVisible {
                     TerminalDrawerView(opener: opener, registry: registry, maximumHeight: max(proxy.size.height - 220, 140))
@@ -36,7 +36,7 @@ struct MainWindowView: View {
             .disabled(appModel.isPaletteVisible)
             .accessibilityHidden(appModel.isPaletteVisible)
         }
-        .frame(minWidth: 900, minHeight: 600)
+        .frame(minWidth: 980, minHeight: 600)
         .background(MainWindowReader())
         .toolbar { MainWindowToolbar(opener: opener) }
         .sheet(
@@ -79,7 +79,7 @@ struct MainWindowView: View {
         .onAppear {
             ActivationPolicy.windowOpened()
             tmetricStore.viewerAppeared()
-            commandInstall.askOnFirstLaunch()
+            commandInstall.offerOnFirstLaunch()
         }
         .onDisappear {
             ActivationPolicy.windowClosed()
@@ -135,7 +135,9 @@ struct MainWindowView: View {
         NavigationSplitView {
             List(visibleSections, selection: $appModel.selection) { section in
                 Label(section.title, systemImage: section.symbolName)
-                    .badge(badgeCount(for: section))
+                    .badge(settings.alerts.isShown(section.alertArea) ? badgeCount(for: section) : 0)
+                    .modifier(SectionAlertMenu(section: section, alerts: settings.alerts))
+                    .tooltip(section.summary)
                     .tag(section)
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
@@ -144,7 +146,7 @@ struct MainWindowView: View {
                 InboxListView(context: inboxContext, appModel: appModel)
                     .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 560)
             } else if appModel.selection == .projects {
-                ProjectsListView(projectsStore: projectsStore, appModel: appModel)
+                ProjectsListView(projectsStore: projectsStore, ignoredProjects: settings.ignoredProjects, appModel: appModel)
                     .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 440)
             } else if appModel.selection == .plugins {
                 PluginsListView(services: pluginsServices, appModel: appModel)
@@ -189,13 +191,13 @@ struct MainWindowView: View {
             InboxDetailView(entry: entry, context: inboxContext)
         } else if appModel.selection == .projects, let repository = selectedRepository {
             ProjectDetailView(
-                repository: repository, opener: opener, advisorModelId: settings.modelId(for: .advisor), approval: approvalActions(for: repository))
+                repository: repository, opener: opener, modelId: settings.modelId(for: .session), approval: approvalActions(for: repository))
         } else if appModel.selection == .agents, let snapshot = coordinator.sessionsStore.snapshot(id: appModel.selectedSessionId ?? "") {
             AgentDetailView(snapshot: snapshot, coordinator: coordinator)
         } else if appModel.selection == .calendar, let event = calendarCoordinator.store.event(id: appModel.selectedMeetingId ?? "") {
             CalendarDetailView(event: event, formatter: calendarCoordinator.store.formatter, coordinator: calendarCoordinator)
         } else if appModel.selection == .tasks, let item = tasksCoordinator.store.items.first(where: { $0.id == appModel.selectedTaskId }) {
-            TaskDetailView(item: item, coordinator: tasksCoordinator)
+            TaskDetailView(item: item, coordinator: tasksCoordinator).id(item.id)
         } else if appModel.selection == .slack, let item = slackCoordinator.store.item(id: appModel.selectedSlackId) {
             SlackDetailView(item: item, coordinator: slackCoordinator)
         } else if appModel.selection == .plugins, let folder = pluginsStore.selectedFolder,
@@ -220,8 +222,8 @@ struct MainWindowView: View {
 
     private func badgeCount(for section: SidebarSection) -> Int {
         switch section {
-        case .inbox: inboxContext.entries.count
-        case .projects: projectsStore.repositories.count
+        case .inbox: inboxContext.countedEntries.count
+        case .projects: settings.ignoredProjects.split(projectsStore.repositories).counted.count
         case .agents: coordinator.sessionsStore.attentionCount
         case .tasks: tasksCoordinator.store.attentionCount
         case .slack: slackCoordinator.store.totalUnread

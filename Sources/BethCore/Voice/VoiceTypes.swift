@@ -6,9 +6,9 @@ public enum VoiceCaptureEvent: Equatable, Sendable {
 }
 
 public enum VoiceError: Error, Equatable, Sendable {
-    case modelNotInstalled(VoiceLanguage)
-    case languageUnsupported(VoiceLanguage)
-    case onDeviceUnavailable(VoiceLanguage)
+    case modelNotInstalled(SpeechLanguage)
+    case languageUnsupported(SpeechLanguage)
+    case onDeviceUnavailable(SpeechLanguage)
     case noMicrophone
     case failed(String)
 
@@ -30,17 +30,17 @@ public protocol VoicePermissionProviding: Sendable {
 }
 
 public protocol SpeechCapturing: Sendable {
-    func start(language: VoiceLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent>
+    func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent>
     func stop() async
-    func installModel(for language: VoiceLanguage) async throws(VoiceError)
+    func installModel(for language: SpeechLanguage) async throws(VoiceError)
 }
 
 public enum VoicePhase: Equatable, Sendable {
     case idle
     case requestingPermission
     case blocked(VoiceBlock)
-    case needsModel(VoiceLanguage)
-    case installingModel(VoiceLanguage)
+    case needsModel(SpeechLanguage)
+    case installingModel(SpeechLanguage)
     case preparing
     case listening
     case finishing

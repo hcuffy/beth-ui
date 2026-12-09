@@ -11,35 +11,28 @@ struct MainWindowToolbar: ToolbarContent {
             } label: {
                 Label("Command palette", systemImage: "command")
             }
-            .help("Command palette (⌘K)")
+            .tooltip("Command palette (⌘K)")
 
             Button {
                 opener.terminalStore.toggleDrawer()
             } label: {
                 Label(opener.terminalStore.isDrawerVisible ? "Hide terminal" : "Show terminal", systemImage: "rectangle.bottomthird.inset.filled")
             }
-            .help(opener.terminalStore.isDrawerVisible ? "Hide terminal (⌘J)" : "Show terminal (⌘J)")
+            .tooltip(opener.terminalStore.isDrawerVisible ? "Hide terminal (⌘J)" : "Show terminal (⌘J)")
 
             Button {
                 opener.openNewTab()
             } label: {
                 Label("New terminal", systemImage: "terminal")
             }
-            .help("New terminal (⌘T)")
+            .tooltip("New terminal (⌘T)")
 
             Button {
                 opener.appModel.selection = .settings
             } label: {
                 Label("Settings", systemImage: "gearshape")
             }
-            .help("Settings (⌘,)")
-
-            Button(role: .destructive) {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Label("Quit Beth", systemImage: "power")
-            }
-            .help("Quit Beth (⌘Q)")
+            .tooltip("Settings (⌘,)")
         }
     }
 }

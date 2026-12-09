@@ -47,11 +47,11 @@ struct TMetricAccountRow: View {
 
     static func manualDraft() -> CustomAccountDraft {
         var draft = CustomAccountDraft(kind: .mcpStdio)
-        draft.name = "TMetric"
+        draft.name = "Time tracker"
         draft.command = "node"
-        draft.argumentEntries = [CustomDraftEntry(value: "/path/to/tmetric-mcp/dist/index.js")]
+        draft.argumentEntries = [CustomDraftEntry(value: "/path/to/time-tracking-mcp-server/index.js")]
         var token = CustomDraftEntry()
-        token.name = "TMETRIC_API_TOKEN"
+        token.name = "API_TOKEN"
         token.isSecret = true
         draft.environment = [token]
         return draft

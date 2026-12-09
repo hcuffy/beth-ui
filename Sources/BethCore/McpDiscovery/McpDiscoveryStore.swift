@@ -32,6 +32,7 @@ public struct McpDiscoveryDependencies {
 @Observable
 public final class McpDiscoveryStore {
     public static let scannedKey = "mcpDiscoveryScanned"
+    public static let offerAnsweredKey = "mcpDiscoveryOfferAnswered"
     public static let bannerCountKey = "mcpDiscoveryBannerCount"
     public static let bannerDismissedKey = "mcpDiscoveryBannerDismissed"
 
@@ -39,6 +40,7 @@ public final class McpDiscoveryStore {
     public private(set) var isScanning = false
     public private(set) var hidesAddedServers = false
     public private(set) var bannerCount: Int
+    public private(set) var isOfferingScan = false
     public var selection: Set<String> = []
 
     @ObservationIgnored private let accounts: CustomAccountsStore
@@ -101,15 +103,29 @@ public final class McpDiscoveryStore {
         isScanning = false
     }
 
-    public func runFirstLaunchScanIfNeeded() async {
+    public func offerFirstLaunchScanIfNeeded() {
         let defaults = dependencies.userDefaults
-        guard !defaults.bool(forKey: Self.scannedKey) else { return }
-        defaults.set(true, forKey: Self.scannedKey)
-        guard accounts.loadError == nil, accounts.mcpServers.isEmpty else { return }
+        guard !defaults.bool(forKey: Self.scannedKey), !defaults.bool(forKey: Self.offerAnsweredKey) else { return }
+        guard accounts.loadError == nil, accounts.mcpServers.isEmpty else {
+            defaults.set(true, forKey: Self.scannedKey)
+            return
+        }
+        isOfferingScan = true
+    }
+
+    public func declineScanOffer() {
+        dependencies.userDefaults.set(true, forKey: Self.offerAnsweredKey)
+        isOfferingScan = false
+    }
+
+    public func acceptScanOffer() async {
+        dependencies.userDefaults.set(true, forKey: Self.offerAnsweredKey)
+        dependencies.userDefaults.set(true, forKey: Self.scannedKey)
+        isOfferingScan = false
         await scan()
         let count = servers.filter { !$0.isAlreadyAdded }.count
         guard count > 0 else { return }
-        defaults.set(count, forKey: Self.bannerCountKey)
+        dependencies.userDefaults.set(count, forKey: Self.bannerCountKey)
         bannerCount = count
     }
 

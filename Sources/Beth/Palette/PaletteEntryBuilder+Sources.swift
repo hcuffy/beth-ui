@@ -34,7 +34,7 @@ extension PaletteEntryBuilder {
     }
 
     func projects() -> [PaletteEntry] {
-        let modelId = context.settings.modelId(for: .advisor)
+        let modelId = context.settings.modelId(for: .session)
         return context.projectsStore.repositories.flatMap { repository in
             let name = Self.clean(repository.name)
             let path = repository.path

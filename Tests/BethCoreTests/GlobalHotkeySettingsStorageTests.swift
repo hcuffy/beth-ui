@@ -16,7 +16,8 @@ struct GlobalHotkeySettingsStorageTests {
         try withDefaults { defaults in
             let settings = GlobalHotkeySettings(userDefaults: defaults)
             #expect(settings.isEnabled == false)
-            #expect(settings.choice == .optionSpace)
+            #expect(settings.combination == GlobalHotkeyChoice.optionSpace.combination)
+            #expect(settings.matchingPreset == .optionSpace)
         }
     }
 
@@ -24,23 +25,23 @@ struct GlobalHotkeySettingsStorageTests {
         try withDefaults { defaults in
             let first = GlobalHotkeySettings(userDefaults: defaults)
             first.isEnabled = true
-            first.choice = .commandShiftSpace
+            first.combination = GlobalHotkeyChoice.commandShiftSpace.combination
             let second = GlobalHotkeySettings(userDefaults: defaults)
             #expect(second.isEnabled)
-            #expect(second.choice == .commandShiftSpace)
+            #expect(second.matchingPreset == .commandShiftSpace)
         }
     }
 
     @Test func anUnknownOrRemovedStoredChoiceFallsBackToOptionSpace() throws {
         try withDefaults { defaults in
             defaults.set("controlOptionSpace", forKey: "globalHotkeyChoice")
-            #expect(GlobalHotkeySettings(userDefaults: defaults).choice == .optionSpace)
+            #expect(GlobalHotkeySettings(userDefaults: defaults).matchingPreset == .optionSpace)
         }
     }
 
     @Test func everyChoiceUsesTheSpaceKeyWithDistinctModifiers() {
-        #expect(Set(GlobalHotkeyChoice.allCases.map(\.keyCode)) == [49])
-        #expect(Set(GlobalHotkeyChoice.allCases.map(\.modifiers)).count == GlobalHotkeyChoice.allCases.count)
+        #expect(Set(GlobalHotkeyChoice.allCases.map(\.combination.keyCode)) == [49])
+        #expect(Set(GlobalHotkeyChoice.allCases.map(\.combination.modifiers)).count == GlobalHotkeyChoice.allCases.count)
     }
 
     @Test func anEnabledSystemShortcutWithTheSameKeysTakesTheChoice() {

@@ -10,6 +10,21 @@ final class NotificationService {
     let delegate = NotificationPresentationDelegate()
 
     var quietHours: @MainActor () -> QuietHours = { QuietHours() }
+    var allowsNotifications: @MainActor (AlertArea) -> Bool = { _ in true }
+
+    private var hasRequestedAuthorization = false
+    private var authorizationCheck: Task<Void, Never>?
+
+    func isSilenced(_ content: UNNotificationContent) -> Bool {
+        let areas: [String: AlertArea] = [
+            TaskNotifications.threadIdentifier: .tasks,
+            SlackNotifications.threadIdentifier: .slack, CalendarNotifications.threadIdentifier: .calendar,
+            McpWidgetNotifications.threadIdentifier: .mcp,
+        ]
+        let isAgent = content.threadIdentifier.hasPrefix(AgentNotifications.threadPrefix)
+        guard let area = isAgent ? .agents : areas[content.threadIdentifier] else { return false }
+        return !allowsNotifications(area)
+    }
 
     var center: UNUserNotificationCenter? {
         Bundle.main.bundleURL.pathExtension == "app" ? UNUserNotificationCenter.current() : nil
@@ -23,6 +38,7 @@ final class NotificationService {
         guard let center else {
             return false
         }
+        hasRequestedAuthorization = true
         do {
             return try await center.requestAuthorization(options: [.alert, .sound, .badge])
         } catch {
@@ -32,13 +48,35 @@ final class NotificationService {
 
     @discardableResult
     func deliver(_ request: UNNotificationRequest) async -> Bool {
-        guard let center, !quietHours().isQuiet(at: Date()) else { return false }
+        guard let center, !quietHours().isQuiet(at: Date()), !isSilenced(request.content) else { return false }
+        await ensureAuthorizationRequested()
         do {
             try await center.add(request)
             return true
         } catch {
             return false
         }
+    }
+
+    func permissionState() async -> NotificationPermissionState? {
+        guard let center else { return nil }
+        switch await center.notificationSettings().authorizationStatus {
+        case .notDetermined: return .notAsked
+        case .denied: return .denied
+        default: return .granted
+        }
+    }
+
+    func ensureAuthorizationRequested() async {
+        if authorizationCheck == nil {
+            authorizationCheck = Task {
+                guard let state = await permissionState(),
+                    NotificationPermissionPolicy.shouldRequestBeforeDelivery(state: state, hasRequested: hasRequestedAuthorization)
+                else { return }
+                _ = await requestAuthorization()
+            }
+        }
+        await authorizationCheck?.value
     }
 
     func isAuthorized() async -> Bool {

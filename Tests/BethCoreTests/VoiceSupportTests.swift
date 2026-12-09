@@ -52,14 +52,11 @@ struct VoiceSupportTests {
         let defaults = try #require(UserDefaults(suiteName: "voice-settings-\(UUID().uuidString)"))
         let settings = AppSettings(userDefaults: defaults)
         #expect(!settings.voiceEnabled)
-        #expect(settings.voiceLanguage == .english)
         #expect(settings.pushToTalkKey == .rightOption)
         settings.voiceEnabled = true
-        settings.voiceLanguage = .german
         settings.pushToTalkKey = .rightControl
         let reloaded = AppSettings(userDefaults: defaults)
         #expect(reloaded.voiceEnabled)
-        #expect(reloaded.voiceLanguage == .german)
         #expect(reloaded.pushToTalkKey == .rightControl)
     }
 }

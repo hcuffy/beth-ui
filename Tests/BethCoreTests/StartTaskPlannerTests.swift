@@ -72,20 +72,22 @@ struct StartTaskPlannerTests {
 
     @Test func defaultStepsForLinearAndCodeHosts() {
         let linear = StartTaskPlanner.plan(
-            for: item(.linear, identifier: "ABC-5", project: "ABC"), repository: repository("/work/a"), context: context(repositories: []))
+            for: item(.linear, identifier: "ABC-5", project: "ABC"), repository: repository("/work/a"),
+            context: context(repositories: [], settings: StartTaskSettings(hasTimer: true)))
         #expect(linear.steps.map(\.step) == [.createBranch, .startTimer, .markStarted, .openClaude])
         #expect(linear.steps.allSatisfy { $0.isEnabled })
         #expect(linear.linearStateName.isEmpty)
         #expect(linear.timerNote.hasPrefix("ABC-5 Add export ("))
         #expect(linear.timerNote.hasSuffix(")"))
-        #expect(linear.modelId == "claude-opus-5-5")
+        #expect(linear.modelId == nil)
         #expect(linear.branchName == BranchNameBuilder.branchName(for: item(.linear, identifier: "ABC-5", project: "ABC")))
         #expect(!linear.useWorktree)
-        let github = StartTaskPlanner.plan(for: item(.github), repository: repository("/work/a"), context: context(repositories: []))
+        let github = StartTaskPlanner.plan(
+            for: item(.github), repository: repository("/work/a"), context: context(repositories: [], settings: StartTaskSettings(hasTimer: true)))
         #expect(github.steps.map(\.step) == [.createBranch, .startTimer, .openClaude])
         let labelled = StartTaskPlanner.plan(
             for: item(.github), repository: repository("/work/a"),
-            context: context(repositories: [], settings: StartTaskSettings(label: " in-progress ")))
+            context: context(repositories: [], settings: StartTaskSettings(label: " in-progress ", hasTimer: true)))
         #expect(labelled.steps.map(\.step) == [.createBranch, .startTimer, .markStarted, .openClaude])
         #expect(labelled.label == "in-progress")
     }
@@ -122,5 +124,24 @@ struct StartTaskPlannerTests {
     @Test func worktreePathIsASiblingFolderWithSlashesReplaced() {
         #expect(StartTaskWorktreePath.path(repositoryPath: "/work/app", branch: "feature/ABC-1-add") == "/work/app-worktrees/feature-ABC-1-add")
         #expect(StartTaskWorktreePath.path(repositoryPath: "/work/app/", branch: "fix/x") == "/work/app-worktrees/fix-x")
+    }
+
+    @Test func withoutALinkedTimerThePlanHasNoTimerStep() {
+        let linear = StartTaskPlanner.plan(
+            for: item(.linear, identifier: "ABC-5", project: "ABC"), repository: repository("/work/a"), context: context(repositories: []))
+        #expect(linear.steps.map(\.step) == [.createBranch, .markStarted, .openClaude])
+        let github = StartTaskPlanner.plan(for: item(.github), repository: repository("/work/a"), context: context(repositories: []))
+        #expect(github.steps.map(\.step) == [.createBranch, .openClaude])
+        #expect(!github.isEnabled(.startTimer))
+        #expect(github.canRun)
+    }
+
+    @Test func aLinkedTimerAddsTheTimerStepAndItsDescription() {
+        let plan = StartTaskPlanner.plan(
+            for: item(.github), repository: repository("/work/a"), context: context(repositories: [], settings: StartTaskSettings(hasTimer: true)))
+        #expect(plan.steps.map(\.step) == [.createBranch, .startTimer, .openClaude])
+        let text = StartTaskStepDescriber.description(of: .startTimer, in: plan, defaultBranch: "main")
+        #expect(text.hasPrefix("Start the timer with the note"))
+        #expect(!text.contains("TMetric"))
     }
 }

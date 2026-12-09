@@ -7,6 +7,7 @@ public struct ClaudeProcess: Sendable, Equatable {
     public let isFork: Bool
     public var cwd: String?
     public var configPath: String?
+    public var arguments = ""
 }
 
 public enum ProcessListParser {
@@ -21,7 +22,8 @@ public enum ProcessListParser {
                 pid: pid,
                 startedAt: now.addingTimeInterval(-elapsed),
                 resumedSessionId: resumed.flatMap { SessionIdentifier.isValid($0) ? $0.lowercased() : nil },
-                isFork: command.contains("--fork-session")
+                isFork: command.contains("--fork-session"),
+                arguments: command
             )
         }
     }
@@ -61,8 +63,20 @@ public enum ProcessListParser {
         return result
     }
 
-    public static func parseConfigPath(fromEnvironmentOutput output: String) -> String? {
-        output.firstMatch(of: /(?:^|\s)CLAUDE_CONFIG_DIR=(\S+)/).map { trimmedTrailingSlash(String($0.output.1)) }
+    public static func parseConfigPath(fromEnvironmentOutput output: String, arguments: String = "") -> String? {
+        let environment = environmentPart(of: output, arguments: arguments)
+        guard let marker = environment.matches(of: /(?:^|\s)CLAUDE_CONFIG_DIR=/).last else { return nil }
+        let line = environment[marker.range.upperBound...].prefix { !$0.isNewline }
+        let value = line.firstMatch(of: /\s+[A-Za-z_][A-Za-z0-9_]*=/).map { line[..<$0.range.lowerBound] } ?? line
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmedTrailingSlash(trimmed)
+    }
+
+    private static func environmentPart(of output: String, arguments: String) -> Substring {
+        let text = output.drop { $0.isWhitespace }
+        let prefix = arguments.trimmingCharacters(in: .whitespaces)
+        guard !prefix.isEmpty, text.hasPrefix(prefix) else { return text }
+        return text.dropFirst(prefix.count)
     }
 
     static func trimmedTrailingSlash(_ path: String) -> String {

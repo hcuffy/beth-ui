@@ -15,6 +15,7 @@ struct StartTaskSettingsSection: View {
                 "Linear state for started issues", text: $settings.startTaskLinearStateName, prompt: Text("Empty means the first started state")
             )
             .textFieldStyle(.roundedBorder)
+            BranchNameTemplateField(git: settings.preferences.git)
             Text(
                 "The label is added when you start a GitHub or GitLab issue. Linear issues are moved to the state named above, or to the first started state."
             )

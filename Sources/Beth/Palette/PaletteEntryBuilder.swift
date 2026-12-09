@@ -83,6 +83,6 @@ struct PaletteEntryBuilder {
 
     private func toggleDockIcon() {
         context.settings.showDockIcon.toggle()
-        NSApplication.shared.setActivationPolicy(.regular)
+        ActivationPolicy.apply()
     }
 }

@@ -25,7 +25,7 @@ public final class HooksManager {
     public var hookScriptPath: String { paths.hookScript }
 
     public func refresh(configs: [ConfigDirectory]) {
-        entries = configs.map { HooksEntry(config: $0, state: installer.state(of: $0)) }
+        entries = configs.filter { !$0.isReadOnly }.map { HooksEntry(config: $0, state: installer.state(of: $0)) }
     }
 
     public func preview(_ action: HookAction, for config: ConfigDirectory) -> HooksPreview? {

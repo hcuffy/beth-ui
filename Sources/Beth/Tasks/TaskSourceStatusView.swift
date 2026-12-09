@@ -46,7 +46,7 @@ struct TaskSourceStatusView: View {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
-                .help("Hide this hint")
+                .tooltip("Hide this hint")
                 .accessibilityLabel("Hide the \(source.displayName) setup hint")
             }
             .font(.callout)

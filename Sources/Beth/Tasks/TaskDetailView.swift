@@ -6,8 +6,7 @@ struct TaskDetailView: View {
     let coordinator: TasksCoordinator
     @State private var markReadError: String?
     @State private var isMarkingRead = false
-
-    private static let bodyLimit = 20000
+    @State private var tab = TaskDetailTab.details
 
     var body: some View {
         ScrollView {
@@ -20,14 +19,23 @@ struct TaskDetailView: View {
                         .foregroundStyle(.red)
                 }
                 Divider()
-                fields
-                bodyText
+                if availableTabs.count > 1 {
+                    Picker("Section", selection: $tab) {
+                        ForEach(availableTabs, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                tabContent
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(item.identifier)
         .task(id: item.attention?.notificationIds) { coordinator.store.markSeen(item) }
+        .task {
+            if item.isEditable { await coordinator.editor(for: item).load() }
+        }
     }
 
     private var header: some View {
@@ -56,18 +64,23 @@ struct TaskDetailView: View {
     private var actions: some View {
         HStack {
             Button("Open in browser") { coordinator.openInBrowser(item) }
+                .tooltip("Open this item on \(item.source.displayName)")
                 .disabled(TaskLinkPolicy.browserUrl(item.url) == nil)
             if item.kind == .issue {
                 Button("Start task") { coordinator.beginStart(item) }
                     .keyboardShortcut("s", modifiers: [])
-                    .help(AppShortcut.startTask.tooltip)
+                    .tooltip(AppShortcut.startTask.tooltip)
             }
             if let title = item.source.markReadTitle, item.attention?.notificationIds.isEmpty == false {
                 Button(title) { markRead() }
                     .disabled(isMarkingRead)
-                    .help("Marks this issue's unread notifications as read in Linear")
+                    .tooltip("Marks this issue's unread notifications as read in Linear")
+            }
+            if item.isEditable {
+                TaskStatusMenu(item: item, editor: coordinator.editor(for: item))
             }
             Button("Copy link") { coordinator.copyLink(item) }
+                .tooltip("Copy the link to the clipboard")
                 .disabled(TaskLinkPolicy.browserUrl(item.url) == nil)
         }
     }
@@ -87,23 +100,54 @@ struct TaskDetailView: View {
             field("Source", item.source.displayName)
             field("Project", item.projectPath ?? "")
             field("State", item.state)
-            field("Labels", item.labels.joined(separator: ", "))
+            GridRow {
+                Text("Labels").foregroundStyle(.secondary)
+                let chips = LabelChips.chips(for: item, rules: coordinator.settings.tasks.labelRules)
+                if chips.isEmpty {
+                    Text("None").font(.callout.monospaced())
+                } else {
+                    LabelChipsView(chips: chips)
+                }
+            }
             field("Link", item.url.absoluteString)
         }
     }
 
     @ViewBuilder
-    private var bodyText: some View {
-        let text = String(ControlCharacterSanitizer.sanitized(item.body).prefix(Self.bodyLimit))
-        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Description")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(verbatim: text)
-                    .textSelection(.enabled)
+    private var tabContent: some View {
+        let editor = coordinator.editor(for: item)
+        if let error = editor.errorMessage {
+            Text(verbatim: ControlCharacterSanitizer.singleLine(error))
+                .font(.callout)
+                .foregroundStyle(.red)
+        }
+        if editor.isWorking {
+            ProgressView().controlSize(.small)
+        }
+        switch visibleTab {
+        case .details:
+            fields
+            TaskDetailsTab(item: item, editor: editor)
+        case .comments:
+            TaskCommentsView(item: item, editor: editor)
+        case .assistant:
+            TaskAssistantView(
+                context: editor.details.map { TaskAssistantContext(item: item, details: $0) }, assistant: coordinator.assistant(for: item),
+                modelId: coordinator.settings.modelId(for: .background)
+            ) { text in
+                editor.commentDraft = text
+                tab = .comments
             }
         }
+    }
+
+    private var availableTabs: [TaskDetailTab] {
+        guard item.isEditable else { return [.details] }
+        return coordinator.settings.tasks.isAssistantEnabled ? TaskDetailTab.allCases : [.details, .comments]
+    }
+
+    private var visibleTab: TaskDetailTab {
+        availableTabs.contains(tab) ? tab : .details
     }
 
     private func field(_ label: String, _ value: String) -> some View {
@@ -112,6 +156,20 @@ struct TaskDetailView: View {
             Text(verbatim: value.isEmpty ? "None" : ControlCharacterSanitizer.singleLine(value))
                 .textSelection(.enabled)
                 .font(.callout.monospaced())
+        }
+    }
+}
+
+private enum TaskDetailTab: CaseIterable {
+    case details
+    case comments
+    case assistant
+
+    var title: String {
+        switch self {
+        case .details: "Details"
+        case .comments: "Comments"
+        case .assistant: "Ask Claude"
         }
     }
 }

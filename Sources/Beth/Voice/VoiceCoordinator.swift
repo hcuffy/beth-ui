@@ -43,7 +43,8 @@ final class VoiceCoordinator {
 
     func apply() {
         guard let settings else { return }
-        session.language = settings.voiceLanguage
+        session.language = settings.preferences.display.voiceLanguage(
+            supported: SystemSpeechLocales.identifiers, currentLocale: Locale.current.identifier)
         guard settings.voiceEnabled else {
             monitor?.stop()
             monitor = nil

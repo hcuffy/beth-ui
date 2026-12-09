@@ -23,6 +23,8 @@ struct InboxContext {
         return store.visible(InboxBuilder.entries(sources))
     }
 
+    var countedEntries: [InboxEntry] { tasks.settings.alerts.counted(entries) }
+
     var hasTimer: Bool { tmetric.linkedAccount != nil }
 
     func observeIssues() {

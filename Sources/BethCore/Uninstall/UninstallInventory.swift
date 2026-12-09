@@ -69,7 +69,7 @@ public struct UninstallInventory: Sendable {
             UninstallItem(
                 kind: .applicationSupport, title: "Beth's data folder",
                 detail:
-                    "Hook script, hook events, custom server list, Inbox marks, local tasks, widgets, insights, the Grok Bot call log, settings copies and conflict backups.",
+                    "Hook script, hook events, custom server list, Inbox marks, local tasks, widgets, insights, the remote connector call log, settings copies and conflict backups.",
                 paths: [environment.supportPaths.directory]),
             UninstallItem(kind: .caches, title: "Caches", detail: "Cached files macOS keeps for Beth.", paths: [environment.cachesPath]),
             UninstallItem(

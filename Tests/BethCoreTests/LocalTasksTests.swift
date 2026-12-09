@@ -13,22 +13,24 @@ struct LocalTasksTests {
     }
 
     @Test func validatorCleansTitleAndNote() throws {
-        let cleaned = try LocalTaskValidator.validated(LocalTaskDraft(title: "  a\n\tb\u{7} ", note: "  x\ny\u{1B}  ", origin: .grokBot))
+        let cleaned = try LocalTaskValidator.validated(LocalTaskDraft(title: "  a\n\tb\u{7} ", note: "  x\ny\u{1B}  ", origin: .remoteConnector))
         #expect(cleaned.title == "a b")
         #expect(cleaned.note == "x\ny")
-        #expect(try LocalTaskValidator.validated(LocalTaskDraft(title: "a", note: " \n ", origin: .grokBot)).note == nil)
+        #expect(try LocalTaskValidator.validated(LocalTaskDraft(title: "a", note: " \n ", origin: .remoteConnector)).note == nil)
     }
 
     @Test func validatorRefusesBadValues() {
-        #expect(throws: LocalTaskValidationError.emptyTitle) { try LocalTaskValidator.validated(LocalTaskDraft(title: " \n", origin: .grokBot)) }
-        let longTitle = LocalTaskDraft(title: String(repeating: "x", count: 201), origin: .grokBot)
+        #expect(throws: LocalTaskValidationError.emptyTitle) {
+            try LocalTaskValidator.validated(LocalTaskDraft(title: " \n", origin: .remoteConnector))
+        }
+        let longTitle = LocalTaskDraft(title: String(repeating: "x", count: 201), origin: .remoteConnector)
         #expect(throws: LocalTaskValidationError.titleTooLong) { try LocalTaskValidator.validated(longTitle) }
-        let longNote = LocalTaskDraft(title: "a", note: String(repeating: "x", count: 2001), origin: .grokBot)
+        let longNote = LocalTaskDraft(title: "a", note: String(repeating: "x", count: 2001), origin: .remoteConnector)
         #expect(throws: LocalTaskValidationError.noteTooLong) { try LocalTaskValidator.validated(longNote) }
-        let secret = LocalTaskDraft(title: "token ghp_" + String(repeating: "a1B2c3D4", count: 5), origin: .grokBot)
+        let secret = LocalTaskDraft(title: "token ghp_" + String(repeating: "a1B2c3D4", count: 5), origin: .remoteConnector)
         #expect(throws: LocalTaskValidationError.secretLike) { try LocalTaskValidator.validated(secret) }
         #expect(!LocalTaskValidationError.secretLike.message.isEmpty)
-        let edge = LocalTaskDraft(title: String(repeating: "x", count: 200), note: String(repeating: "y", count: 2000), origin: .grokBot)
+        let edge = LocalTaskDraft(title: String(repeating: "x", count: 200), note: String(repeating: "y", count: 2000), origin: .remoteConnector)
         #expect((try? LocalTaskValidator.validated(edge)) != nil)
     }
 
@@ -36,7 +38,7 @@ struct LocalTasksTests {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         #expect(storage.load().isEmpty)
-        let tasks = [LocalTask(id: "a", title: "A", note: "n", createdAt: now, origin: .grokBot)]
+        let tasks = [LocalTask(id: "a", title: "A", note: "n", createdAt: now, origin: .remoteConnector)]
         try storage.save(tasks)
         #expect(storage.load() == tasks)
         let file = try FileManager.default.attributesOfItem(atPath: paths.localTasks)
@@ -57,8 +59,8 @@ struct LocalTasksTests {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         let store = LocalTasksStore(storage: storage)
-        let first = try store.add(LocalTaskDraft(title: "First", origin: .grokBot), now: now)
-        let second = try store.add(LocalTaskDraft(title: "Second", origin: .grokBot), now: now.addingTimeInterval(60))
+        let first = try store.add(LocalTaskDraft(title: "First", origin: .remoteConnector), now: now)
+        let second = try store.add(LocalTaskDraft(title: "Second", origin: .remoteConnector), now: now.addingTimeInterval(60))
         #expect(store.tasks.map(\.id) == [second.id, first.id])
         #expect(LocalTasksStore(storage: storage).tasks.map(\.id) == [second.id, first.id])
         store.complete(id: second.id)
@@ -68,15 +70,15 @@ struct LocalTasksTests {
 
     @Test func storeEnforcesTheCapAndValidation() throws {
         let store = LocalTasksStore()
-        for index in 0..<LocalTaskValidator.maximumTasks { try store.add(LocalTaskDraft(title: "t\(index)", origin: .grokBot), now: now) }
-        #expect(throws: LocalTaskError.tooManyTasks) { try store.add(LocalTaskDraft(title: "x", origin: .grokBot)) }
+        for index in 0..<LocalTaskValidator.maximumTasks { try store.add(LocalTaskDraft(title: "t\(index)", origin: .remoteConnector), now: now) }
+        #expect(throws: LocalTaskError.tooManyTasks) { try store.add(LocalTaskDraft(title: "x", origin: .remoteConnector)) }
         store.complete(id: store.tasks[0].id)
-        #expect((try? store.add(LocalTaskDraft(title: "x", origin: .grokBot))) != nil)
-        #expect(throws: LocalTaskError.invalid(.emptyTitle)) { try store.add(LocalTaskDraft(title: "", origin: .grokBot)) }
+        #expect((try? store.add(LocalTaskDraft(title: "x", origin: .remoteConnector))) != nil)
+        #expect(throws: LocalTaskError.invalid(.emptyTitle)) { try store.add(LocalTaskDraft(title: "", origin: .remoteConnector)) }
     }
 
     @Test func inboxEntriesForLocalTasks() {
-        let task = LocalTask(id: "abc", title: "Buy milk", note: "2 litres", createdAt: now, origin: .grokBot)
+        let task = LocalTask(id: "abc", title: "Buy milk", note: "2 litres", createdAt: now, origin: .remoteConnector)
         let review = InboxFixtures.workItem(kind: .reviewRequest)
         let entries = InboxBuilder.entries(InboxSources(agents: [], workItems: [review], slackItems: [InboxFixtures.mention()], localTasks: [task]))
         #expect(entries.map(\.reason) == [.reviewRequested, .localTask, .slackMention])
@@ -92,7 +94,7 @@ struct LocalTasksTests {
     }
 
     @Test func todaySummaryCountsAndNamesLocalTasks() {
-        let task = LocalTask(id: "abc", title: "Buy milk", note: nil, createdAt: now, origin: .grokBot)
+        let task = LocalTask(id: "abc", title: "Buy milk", note: nil, createdAt: now, origin: .remoteConnector)
         let entries = InboxBuilder.entries(InboxSources(agents: [], workItems: [], slackItems: [], localTasks: [task]))
         let input = ConnectorTodayInput(now: now, agenda: nil, entries: entries, timer: nil)
         let counts = ConnectorTodayBuilder.value(from: input, detail: .countsOnly)

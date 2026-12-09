@@ -58,6 +58,7 @@ extension NotificationService {
         var information: [String: String] = [CalendarNotifications.occurrenceKeyKey: reminder.key]
         if let joinUrl = reminder.joinUrl { information[CalendarNotifications.joinUrlKey] = joinUrl.absoluteString }
         content.userInfo = information
+        guard !isSilenced(content) else { return }
         try? await center.add(UNNotificationRequest(identifier: reminder.key, content: content, trigger: nil))
     }
 

@@ -23,10 +23,10 @@ public enum PluginRunError: Error, Equatable {
 public struct PluginRunInput: Sendable, Equatable {
     public let runnable: PluginRunnable
     public let arguments: String
-    public let modelId: String
+    public let modelId: String?
     public let workingDirectory: String
 
-    public init(runnable: PluginRunnable, arguments: String, modelId: String, workingDirectory: String) {
+    public init(runnable: PluginRunnable, arguments: String, modelId: String?, workingDirectory: String) {
         self.runnable = runnable
         self.arguments = arguments
         self.modelId = modelId

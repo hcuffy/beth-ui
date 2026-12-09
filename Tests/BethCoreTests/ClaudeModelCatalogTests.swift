@@ -3,12 +3,6 @@ import Testing
 @testable import BethCore
 
 struct ClaudeModelCatalogTests {
-    @Test func everyRoleDefaultIsInTheCatalog() {
-        for role in ModelRole.allCases {
-            #expect(ClaudeModel.named(role.defaultModelId) != nil)
-        }
-    }
-
     @Test func catalogIdsAreUnique() {
         let ids = ClaudeModel.catalog.map(\.id)
         #expect(Set(ids).count == ids.count)

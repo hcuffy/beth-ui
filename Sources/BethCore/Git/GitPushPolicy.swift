@@ -18,10 +18,12 @@ public struct GitPushPolicy: Sendable {
         return candidates.first { blocked.contains($0) }
     }
 
-    public static func branchName(fromRemoteReference reference: String) -> String? {
-        let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let separator = trimmed.firstIndex(of: "/") else { return nil }
-        let name = String(trimmed[trimmed.index(after: separator)...])
+    public static func branchName(fromRemoteReference reference: String, remote: String) -> String? {
+        var trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("remotes/") { trimmed = String(trimmed.dropFirst("remotes/".count)) }
+        let prefix = remote + "/"
+        guard trimmed.hasPrefix(prefix) else { return nil }
+        let name = String(trimmed.dropFirst(prefix.count))
         return name.isEmpty ? nil : name
     }
 }

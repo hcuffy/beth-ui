@@ -27,11 +27,12 @@ struct TaskListGroupingTests {
 
     @Test func adjacentIdMovesAndClamps() {
         let ordered = TaskListGrouping.orderedItems(items).map(\.id)
-        #expect(TaskListGrouping.adjacentId(in: items, from: nil, offset: 1) == ordered.first)
-        #expect(TaskListGrouping.adjacentId(in: items, from: ordered[0], offset: 1) == ordered[1])
-        #expect(TaskListGrouping.adjacentId(in: items, from: ordered[0], offset: -1) == ordered[0])
-        #expect(TaskListGrouping.adjacentId(in: items, from: ordered[3], offset: 1) == ordered[3])
-        #expect(TaskListGrouping.adjacentId(in: [], from: nil, offset: 1) == nil)
+        let sections = TaskListGrouping.groups(items).map { TaskSection(title: $0.title, items: $0.items) }
+        #expect(TaskArrangement.adjacentId(in: sections, from: nil, offset: 1) == ordered.first)
+        #expect(TaskArrangement.adjacentId(in: sections, from: ordered[0], offset: 1) == ordered[1])
+        #expect(TaskArrangement.adjacentId(in: sections, from: ordered[0], offset: -1) == ordered[0])
+        #expect(TaskArrangement.adjacentId(in: sections, from: ordered[3], offset: 1) == ordered[3])
+        #expect(TaskArrangement.adjacentId(in: [], from: nil, offset: 1) == nil)
     }
 
     @Test func onlyPlainHttpsLinksOpenInTheBrowser() {

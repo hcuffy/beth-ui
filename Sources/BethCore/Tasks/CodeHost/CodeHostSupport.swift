@@ -50,6 +50,17 @@ enum CodeHostJson {
     }
 }
 
+enum LabelHex {
+    static func dictionary(_ pairs: [(String, String?)]) -> [String: String] {
+        let valid = pairs.compactMap { name, color -> (String, String)? in
+            guard let color else { return nil }
+            let hex = String(color.drop { $0 == "#" })
+            return hex.count == 6 && hex.allSatisfy(\.isHexDigit) ? (name, hex) : nil
+        }
+        return Dictionary(valid, uniquingKeysWith: { first, _ in first })
+    }
+}
+
 enum CodeHostPath {
     private static let segmentAllowed: CharacterSet = {
         var allowed = CharacterSet.urlPathAllowed
@@ -92,6 +103,10 @@ struct CodeHostRequester: Sendable {
     }
 
     func perform(_ call: CodeHostRequest) async throws(TaskClientError) -> Data {
+        try await respond(to: call).body
+    }
+
+    func respond(to call: CodeHostRequest) async throws(TaskClientError) -> TaskHttpResponse {
         guard let url = URL(string: apiBase + call.target) else { throw .remote(message: "The request address is invalid.") }
         var request = URLRequest(url: url)
         request.httpMethod = call.method
@@ -103,7 +118,28 @@ struct CodeHostRequester: Sendable {
         }
         let response = try await transport.send(request)
         try TaskHttpStatus.check(response)
-        return response.body
+        return response
+    }
+}
+
+enum CodeHostPaging {
+    static func header(_ name: String, in response: TaskHttpResponse) -> String? {
+        response.headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    static func nextPage(fromLink link: String?) -> Int? {
+        guard let link else { return nil }
+        for part in link.split(separator: ",") where part.contains("rel=\"next\"") {
+            guard let start = part.firstIndex(of: "<"), let end = part.firstIndex(of: ">"), start < end else { continue }
+            let address = String(part[part.index(after: start)..<end])
+            let value = URLComponents(string: address)?.queryItems?.first { $0.name == "page" }?.value
+            return value.flatMap { Int($0) }
+        }
+        return nil
+    }
+
+    static func nextPage(fromHeader value: String?) -> Int? {
+        value.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
     }
 }
 

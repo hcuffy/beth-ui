@@ -53,12 +53,4 @@ public enum TaskListGrouping {
         return Array(ordered.prefix(max(0, limit)))
     }
 
-    public static func adjacentId(in items: [WorkItem], from currentId: String?, offset: Int) -> String? {
-        let ordered = orderedItems(items)
-        guard !ordered.isEmpty else { return nil }
-        guard let currentId, let index = ordered.firstIndex(where: { $0.id == currentId }) else {
-            return offset >= 0 ? ordered.first?.id : ordered.last?.id
-        }
-        return ordered[min(max(index + offset, 0), ordered.count - 1)].id
-    }
 }

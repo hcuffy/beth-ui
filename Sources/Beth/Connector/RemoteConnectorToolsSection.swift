@@ -1,7 +1,7 @@
 import BethCore
 import SwiftUI
 
-struct GrokBotToolsSection: View {
+struct RemoteConnectorToolsSection: View {
     @Bindable var settings: ConnectorSettings
 
     var body: some View {
@@ -27,7 +27,7 @@ struct GrokBotToolsSection: View {
             ForEach(ConnectorDetail.allCases) { detail in Text(detail.title).tag(detail) }
         }
         Text(
-            "Whatever a tool returns passes the Grok Bot and X servers and may be kept in chat history or bot memory. Finance, health and kids data get no tool. Tools only answer while the connector runs."
+            "Whatever a tool returns passes through the remote service you connect and may be kept in its chat history or memory. Tools only answer while the connector runs."
         )
         .font(.caption)
         .foregroundStyle(.secondary)

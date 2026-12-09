@@ -99,7 +99,7 @@ struct ConflictSidebarView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .help(entry.id)
+                    .tooltip(entry.id)
                     .tag(entry.id)
                 }
             }
@@ -154,7 +154,7 @@ struct ConflictBottomBar: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isWorking)
-                .help("Write the result and stage the file")
+                .tooltip("Write the result and stage the file")
             }
         }
         .padding(10)

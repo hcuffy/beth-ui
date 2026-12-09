@@ -23,8 +23,9 @@ public struct OpenSessionDetector: Sendable {
             processes[index].cwd = directories[pid]
             let environment = try? await runner.run(
                 CommandRequest(executable: "/bin/ps", arguments: ["eww", "-o", "command=", "-p", String(pid)]))
+            let output = environment?.standardOutput ?? ""
             processes[index].configPath =
-                ProcessListParser.parseConfigPath(fromEnvironmentOutput: environment?.standardOutput ?? "") ?? defaultConfigPath
+                ProcessListParser.parseConfigPath(fromEnvironmentOutput: output, arguments: processes[index].arguments) ?? defaultConfigPath
         }
         return processes
     }

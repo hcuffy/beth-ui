@@ -54,21 +54,29 @@ public struct StartTaskSettings: Sendable, Equatable {
     public var label: String
     public var linearStateName: String
     public var opensHerdrTab: Bool
-    public var advisorModelId: String
+    public var sessionModelId: String?
     public var remoteConfiguration: RemoteSourceConfiguration
+    public var hasTimer: Bool
+    public var branchNameTemplate: String
+    public var gitRemoteOverrides: [String: GitRemoteOverride]
 
     public init(
         linearTeamRepositories: [String: String] = [:], usesWorktree: Bool = false, label: String = "", linearStateName: String = "",
         opensHerdrTab: Bool = false,
-        advisorModelId: String = ModelRole.advisor.defaultModelId, remoteConfiguration: RemoteSourceConfiguration = RemoteSourceConfiguration()
+        sessionModelId: String? = nil, remoteConfiguration: RemoteSourceConfiguration = RemoteSourceConfiguration(),
+        hasTimer: Bool = false, branchNameTemplate: String = BranchNameTemplate.defaultValue,
+        gitRemoteOverrides: [String: GitRemoteOverride] = [:]
     ) {
         self.linearTeamRepositories = linearTeamRepositories
         self.usesWorktree = usesWorktree
         self.label = label
         self.linearStateName = linearStateName
         self.opensHerdrTab = opensHerdrTab
-        self.advisorModelId = advisorModelId
+        self.sessionModelId = sessionModelId
         self.remoteConfiguration = remoteConfiguration
+        self.hasTimer = hasTimer
+        self.branchNameTemplate = branchNameTemplate
+        self.gitRemoteOverrides = gitRemoteOverrides
     }
 }
 
@@ -78,8 +86,9 @@ extension AppSettings {
             linearTeamRepositories: linearTeamRepositories, usesWorktree: startTaskUsesWorktree, label: startTaskLabel,
             linearStateName: startTaskLinearStateName,
             opensHerdrTab: startTaskOpensHerdrTab,
-            advisorModelId: modelId(for: .advisor),
-            remoteConfiguration: RemoteSourceConfiguration(githubBaseUrl: githubBaseUrl, gitlabBaseUrl: gitlabBaseUrl))
+            sessionModelId: modelId(for: .session),
+            remoteConfiguration: RemoteSourceConfiguration(githubBaseUrl: githubBaseUrl, gitlabBaseUrl: gitlabBaseUrl),
+            branchNameTemplate: preferences.git.effectiveBranchNameTemplate, gitRemoteOverrides: preferences.git.remoteOverrides)
     }
 }
 
@@ -102,10 +111,10 @@ public struct StartTaskContext: Sendable {
 
 public struct StartTaskLaunch: Sendable, Equatable {
     public var directory: String
-    public var modelId: String
+    public var modelId: String?
     public var prompt: String
 
-    public init(directory: String, modelId: String, prompt: String) {
+    public init(directory: String, modelId: String?, prompt: String) {
         self.directory = directory
         self.modelId = modelId
         self.prompt = prompt

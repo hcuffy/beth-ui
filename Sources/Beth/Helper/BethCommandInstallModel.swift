@@ -8,6 +8,7 @@ final class BethCommandInstallModel {
 
     var plan: HelperInstallPlan?
     var profilePlan: ShellProfilePathPlan?
+    var isOffering = false
     var isConfirmingLink = false
     var isConfirmingProfile = false
     var message = ""
@@ -23,14 +24,33 @@ final class BethCommandInstallModel {
         isConfirmingLink = true
     }
 
-    func askOnFirstLaunch() {
+    func offerOnFirstLaunch() {
         guard !UserDefaults.standard.bool(forKey: Self.askedKey) else { return }
-        UserDefaults.standard.set(true, forKey: Self.askedKey)
-        guard let binary = HelperInstaller.bundledBinary(bundlePath: Bundle.main.bundlePath) else { return }
+        guard let binary = HelperInstaller.bundledBinary(bundlePath: Bundle.main.bundlePath) else {
+            UserDefaults.standard.set(true, forKey: Self.askedKey)
+            return
+        }
         let proposed = HelperInstaller.plan(binary: binary, linkPath: HelperInstaller.defaultLinkPath())
-        guard proposed.canApply else { return }
+        guard proposed.canApply else {
+            UserDefaults.standard.set(true, forKey: Self.askedKey)
+            return
+        }
         plan = proposed
-        isConfirmingLink = true
+        isOffering = true
+    }
+
+    func acceptOffer() {
+        answerOffer()
+        isConfirmingLink = plan != nil
+    }
+
+    func declineOffer() {
+        answerOffer()
+    }
+
+    private func answerOffer() {
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        isOffering = false
     }
 
     func applyLink(_ plan: HelperInstallPlan) {

@@ -105,7 +105,7 @@ struct VoiceCapsuleView: View {
         }
     }
 
-    private func needsModel(_ language: VoiceLanguage) -> some View {
+    private func needsModel(_ language: SpeechLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(VoiceError.modelNotInstalled(language).message)
             Text("Beth can install it. macOS downloads the model from Apple once, then speech recognition works offline.")

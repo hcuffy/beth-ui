@@ -2,7 +2,7 @@
 
 Results of checks done by hand in the built app (`make app`). Update the date when a check is repeated.
 
-## HEN-380: `beth agents` against `herdr agent list` (2026-11-25)
+## `beth agents` against `herdr agent list` (2026-11-25)
 
 - Both ran against the same machine with one herdr pane running Claude Code and one more Claude Code session started outside herdr.
 - `herdr agent list` returned the one agent in its own pane.

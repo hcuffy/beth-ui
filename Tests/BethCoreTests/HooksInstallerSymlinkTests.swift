@@ -30,7 +30,7 @@ struct HooksInstallerSymlinkTests {
         FileManager.default.createFile(atPath: target, contents: Data("{\"model\":\"opus\"}".utf8))
         let config = try linkedConfig(home: home, target: target)
         let preview = try installer(home: home).preview(.install, for: config)
-        let realTarget = URL(fileURLWithPath: target).resolvingSymlinksInPath().path
+        let realTarget = try #require(realpath(target, nil).map { String(cString: $0) })
         #expect(preview.targetPath == realTarget)
         #expect(preview.targetDescription == "settings.json → \(realTarget)")
         let backup = try #require(preview.backupPath)

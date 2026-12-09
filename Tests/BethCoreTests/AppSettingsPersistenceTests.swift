@@ -28,7 +28,7 @@ struct AppSettingsPersistenceTests {
         #expect(settings.notifyWhenAgentNeedsMe)
         #expect(settings.voiceReleaseAction == .runCommands)
         for role in ModelRole.allCases {
-            #expect(settings.modelId(for: role) == role.defaultModelId)
+            #expect(settings.modelId(for: role) == nil)
         }
     }
 
@@ -42,7 +42,7 @@ struct AppSettingsPersistenceTests {
         settings.githubBaseUrl = "https://github.example.org"
         settings.showDockIcon = true
         settings.dismissedTaskSourceHints = ["github"]
-        settings.setModelId("custom-model", for: .worker)
+        settings.setModelId("custom-model", for: .background)
         settings.voiceReleaseAction = .dictateOnly
 
         let reloaded = AppSettings(userDefaults: userDefaults)
@@ -52,8 +52,8 @@ struct AppSettingsPersistenceTests {
         #expect(reloaded.showDockIcon)
         #expect(reloaded.dismissedTaskSourceHints == ["github"])
         #expect(reloaded.voiceReleaseAction == .dictateOnly)
-        #expect(reloaded.modelId(for: .worker) == "custom-model")
-        #expect(reloaded.modelId(for: .advisor) == ModelRole.advisor.defaultModelId)
+        #expect(reloaded.modelId(for: .background) == "custom-model")
+        #expect(reloaded.modelId(for: .session) == nil)
     }
 
     @Test func resetRestoresModelDefaults() throws {
@@ -61,9 +61,9 @@ struct AppSettingsPersistenceTests {
         defer { removeUserDefaults(name: name) }
         let userDefaults = try makeUserDefaults(name: name)
         let settings = AppSettings(userDefaults: userDefaults)
-        settings.setModelId("custom-model", for: .bulk)
+        settings.setModelId("custom-model", for: .session)
         settings.resetModelIds()
-        #expect(settings.modelId(for: .bulk) == ModelRole.bulk.defaultModelId)
-        #expect(AppSettings(userDefaults: userDefaults).modelId(for: .bulk) == ModelRole.bulk.defaultModelId)
+        #expect(settings.modelId(for: .session) == nil)
+        #expect(AppSettings(userDefaults: userDefaults).modelId(for: .session) == nil)
     }
 }

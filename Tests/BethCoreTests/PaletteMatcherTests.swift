@@ -14,8 +14,8 @@ struct PaletteMatcherTests {
     @Test func bestMatchNeedsAUniqueStrongScore() {
         let sections = [item("inbox", "Go to Inbox", .navigation), item("tasks", "Go to Tasks", .navigation)]
         #expect(PaletteMatcher.bestMatch(sections, query: "go to inbox")?.id == "inbox")
-        let starts = [item("a", "Start ATR-31 A", .task), item("b", "Start ATR-327 B", .task)]
-        #expect(PaletteMatcher.bestMatch(starts, query: "start atr 3") == nil)
+        let starts = [item("a", "Start ABC-31 A", .task), item("b", "Start ABC-327 B", .task)]
+        #expect(PaletteMatcher.bestMatch(starts, query: "start abc 3") == nil)
         #expect(PaletteMatcher.bestMatch([item("x", "Reopen window")], query: "rpw") == nil)
     }
 

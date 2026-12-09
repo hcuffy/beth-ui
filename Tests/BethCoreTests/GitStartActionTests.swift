@@ -13,6 +13,23 @@ struct GitStartActionTests {
         #expect(!action.usesNetwork)
     }
 
+    @Test func otherRemotesAreUsedInArguments() throws {
+        #expect(try GitAction.fetchRemote("upstream").arguments() == ["fetch", "upstream", "--prune"])
+        let action = GitAction.switchToNewBranch(branch: "feature/abc-1", defaultBranch: "trunk", remote: "upstream")
+        #expect(try action.arguments() == ["switch", "--no-track", "-c", "feature/abc-1", "--end-of-options", "upstream/trunk"])
+        let worktree = WorktreeRequest(branch: "fix/a", path: "/work/app-worktrees/fix-a", defaultBranch: "trunk", remote: "upstream")
+        #expect(try GitAction.addWorktree(worktree).arguments().last == "upstream/trunk")
+    }
+
+    @Test func hostileRemoteNamesAreRefused() {
+        for hostile in ["--upload-pack=x", "-x", "a b", "a..b", "", "x;y"] {
+            #expect(throws: GitActionError.invalidRemote(hostile)) { try GitAction.fetchRemote(hostile).arguments() }
+            #expect(throws: GitActionError.invalidRemote(hostile)) {
+                try GitAction.switchToNewBranch(branch: "ok", defaultBranch: "main", remote: hostile).arguments()
+            }
+        }
+    }
+
     @Test func worktreeArguments() throws {
         let action = GitAction.addWorktree(WorktreeRequest(branch: "fix/abc-2", path: "/work/app-worktrees/fix-abc-2", defaultBranch: "develop"))
         #expect(

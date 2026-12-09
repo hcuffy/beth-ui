@@ -3,11 +3,11 @@ import Foundation
 public struct HerdrClaudeTab: Sendable, Equatable {
     public var directory: String
     public var label: String
-    public var modelId: String
+    public var modelId: String?
     public var prompt: String
     public var promptDirectory: String
 
-    public init(directory: String, label: String, modelId: String, prompt: String, promptDirectory: String) {
+    public init(directory: String, label: String, modelId: String?, prompt: String, promptDirectory: String) {
         self.directory = directory
         self.label = label
         self.modelId = modelId
@@ -32,9 +32,10 @@ public enum HerdrClaudeCommand {
         "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    public static func text(modelId: String, promptFile: String) -> String {
+    public static func text(modelId: String?, promptFile: String) -> String {
         let file = singleQuoted(promptFile)
-        return "claude --model \(singleQuoted(modelId)) -- \"$(cat \(file) && rm -f \(file))\""
+        let model = modelId.map { "--model \(singleQuoted($0)) " } ?? ""
+        return "claude \(model)-- \"$(cat \(file) && rm -f \(file))\""
     }
 
     public static func paneId(fromTabCreated output: String) -> String? {
@@ -49,7 +50,9 @@ public enum HerdrClaudeCommand {
 extension HerdrClient {
     @discardableResult
     public func openClaudeTab(_ tab: HerdrClaudeTab, fileManager: FileManager = .default) async throws(HerdrTabError) -> String {
-        guard ClaudeModel.isValidIdentifier(tab.modelId) else { throw .invalid(TerminalLaunchError.invalidModelId(tab.modelId).message) }
+        guard ClaudeModel.modelArguments(for: tab.modelId) != nil else {
+            throw .invalid(TerminalLaunchError.invalidModelId(tab.modelId ?? "").message)
+        }
         guard !tab.prompt.isEmpty, !tab.prompt.unicodeScalars.contains(where: { $0.value == 0 }) else {
             throw .invalid(TerminalLaunchError.invalidPrompt.message)
         }

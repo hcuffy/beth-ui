@@ -3,23 +3,20 @@ import Testing
 @testable import BethCore
 
 struct ModelRoleDefaultsTests {
-    @Test func defaultModelIds() {
-        #expect(ModelRole.advisor.defaultModelId == "claude-opus-5-5")
-        #expect(ModelRole.worker.defaultModelId == "claude-sonnet-5-5")
-        #expect(ModelRole.bulk.defaultModelId == "claude-haiku-5-5")
-        #expect(ModelRole.escalation.defaultModelId == "claude-fable-5-2")
+    @Test func rolesAreSessionAndBackground() {
+        #expect(ModelRole.allCases == [.session, .background])
     }
 
-    @Test func displayNames() {
-        #expect(ModelRole.advisor.displayName == "Opus 5.5")
-        #expect(ModelRole.worker.displayName == "Sonnet 5.5")
-        #expect(ModelRole.bulk.displayName == "Haiku 5.5")
-        #expect(ModelRole.escalation.displayName == "Fable 5.2")
-    }
-
-    @Test func everyRoleHasAPurpose() {
+    @Test func everyRoleHasANameAndAPurpose() {
         for role in ModelRole.allCases {
+            #expect(!role.roleName.isEmpty)
             #expect(!role.purpose.isEmpty)
         }
+    }
+
+    @Test func defaultLabelsAreShownForNoModel() {
+        #expect(ClaudeModel.launchLabel(for: nil) == "Claude Code default")
+        #expect(ClaudeModel.launchLabel(for: "claude-opus-5-5") == "claude-opus-5-5")
+        #expect(ClaudeModel.displayName(for: nil) == "Claude Code default")
     }
 }

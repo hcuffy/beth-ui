@@ -28,11 +28,14 @@ public struct TasksStoreDependencies {
 public final class TasksStore {
     public private(set) var items: [WorkItem] = []
     public private(set) var sourceStates: [TaskSource: TaskSourceState]
+    public private(set) var truncatedCounts: [TaskSource: Int] = [:]
     public private(set) var lastRefresh: Date?
     public private(set) var isRefreshing = false
 
     @ObservationIgnored public var onNewlyAssigned: (([WorkItem]) -> Void)?
     @ObservationIgnored public var onNewComments: (([WorkItem]) -> Void)?
+    @ObservationIgnored public var onItemsChanged: (([WorkItemChange]) -> Void)?
+    @ObservationIgnored private var firstSeen: TaskFirstSeenLedger
     @ObservationIgnored private let seenStorage: TaskSeenStorage?
     private var seenIds: [String: Date] = [:]
     @ObservationIgnored private let dependencies: TasksStoreDependencies
@@ -41,8 +44,9 @@ public final class TasksStore {
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
-    public init(dependencies: TasksStoreDependencies, seenStorage: TaskSeenStorage? = nil) {
+    public init(dependencies: TasksStoreDependencies, seenStorage: TaskSeenStorage? = nil, firstSeenStorage: TaskFirstSeenStorage? = nil) {
         self.dependencies = dependencies
+        firstSeen = TaskFirstSeenLedger(storage: firstSeenStorage)
         self.seenStorage = seenStorage
         seenIds = seenStorage?.load(now: dependencies.now()) ?? [:]
         sourceStates = Dictionary(uniqueKeysWithValues: TaskSource.allCases.map { ($0, TaskSourceState.notConfigured) })
@@ -52,10 +56,12 @@ public final class TasksStore {
         let terms = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         guard !terms.isEmpty else { return items }
         return items.filter { item in
-            let haystack = ([item.identifier, item.title, item.projectPath ?? "", item.state, item.source.displayName] + item.labels).joined(
-                separator: "\n"
-            )
-            .lowercased()
+            let haystack =
+                ([item.identifier, item.title, item.projectPath ?? "", item.state, item.source.displayName] + item.labels + [item.priority ?? ""])
+                .joined(
+                    separator: "\n"
+                )
+                .lowercased()
             return terms.allSatisfy { haystack.contains($0) }
         }
     }
@@ -118,33 +124,61 @@ public final class TasksStore {
                 sourceStates[source] = .notConfigured
                 itemsBySource[source] = nil
                 loadedSources.remove(source)
+                truncatedCounts[source] = nil
             }
         }
         let results = await Self.load(clients)
         var fresh: [WorkItem] = []
         var commented: [WorkItem] = []
+        var changes: [WorkItemChange] = []
         for source in TaskSource.allCases {
             guard let result = results[source] else { continue }
             switch result {
-            case .success(let loaded):
-                let previousIds = Set((itemsBySource[source] ?? []).map(\.id))
+            case .success(let fetchResult):
+                let previous = itemsBySource[source] ?? []
+                let isIncomplete = fetchResult.isTruncated || fetchResult.partialFailure != nil
+                let fetched = isIncomplete ? Self.keepingMissing(previous, in: fetchResult.items) : fetchResult.items
+                let loaded = firstSeen.stamp(fetched, from: source, at: dependencies.now())
+                let previousIds = Set(previous.map(\.id))
                 if loadedSources.contains(source) {
-                    let added = loaded.filter { !previousIds.contains($0.id) }
-                    fresh += added
-                    let addedIds = Set(added.map(\.id))
-                    commented += newComments(in: loaded, previous: itemsBySource[source] ?? []).filter { !addedIds.contains($0.id) }
+                    let sourceChanges = Self.changes(from: previous, to: loaded)
+                    if isIncomplete {
+                        changes += sourceChanges.filter { $0.previous != nil }
+                    } else {
+                        let added = loaded.filter { !previousIds.contains($0.id) }
+                        fresh += added
+                        changes += sourceChanges
+                        let addedIds = Set(added.map(\.id))
+                        commented += newComments(in: loaded, previous: previous).filter { !addedIds.contains($0.id) }
+                    }
                 }
                 itemsBySource[source] = loaded
                 loadedSources.insert(source)
-                sourceStates[source] = .loaded(count: loaded.count)
+                truncatedCounts[source] = fetchResult.isTruncated ? loaded.count : nil
+                if let partialFailure = fetchResult.partialFailure {
+                    sourceStates[source] = .failed(message: partialFailure.message)
+                } else {
+                    sourceStates[source] = .loaded(count: loaded.count)
+                }
             case .failure(let error):
                 sourceStates[source] = .failed(message: error.message)
             }
         }
         items = itemsBySource.values.flatMap { $0 }.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }
         lastRefresh = dependencies.now()
+        if !changes.isEmpty { onItemsChanged?(changes) }
         if !fresh.isEmpty { onNewlyAssigned?(fresh.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
         if !commented.isEmpty { onNewComments?(commented.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
+    }
+
+    private nonisolated static func keepingMissing(_ previous: [WorkItem], in fetched: [WorkItem]) -> [WorkItem] {
+        let fetchedIds = Set(fetched.map(\.id))
+        return fetched + previous.filter { !fetchedIds.contains($0.id) }
+    }
+
+    private nonisolated static func changes(from previous: [WorkItem], to loaded: [WorkItem]) -> [WorkItemChange] {
+        let previousById = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return loaded.map { WorkItemChange(previous: previousById[$0.id], current: $0) }
     }
 
     public func viewerAppeared() {
@@ -165,20 +199,20 @@ public final class TasksStore {
         pollTask = nil
     }
 
-    private nonisolated static func load(_ clients: [TaskSource: any TaskClient]) async -> [TaskSource: Result<[WorkItem], TaskClientError>] {
-        await withTaskGroup(of: (TaskSource, Result<[WorkItem], TaskClientError>).self) { group in
+    private nonisolated static func load(_ clients: [TaskSource: any TaskClient]) async -> [TaskSource: Result<TaskFetchResult, TaskClientError>] {
+        await withTaskGroup(of: (TaskSource, Result<TaskFetchResult, TaskClientError>).self) { group in
             for (source, client) in clients {
                 group.addTask { (source, await Self.fetch(client)) }
             }
-            var results: [TaskSource: Result<[WorkItem], TaskClientError>] = [:]
+            var results: [TaskSource: Result<TaskFetchResult, TaskClientError>] = [:]
             for await (source, result) in group { results[source] = result }
             return results
         }
     }
 
-    private nonisolated static func fetch(_ client: any TaskClient) async -> Result<[WorkItem], TaskClientError> {
+    private nonisolated static func fetch(_ client: any TaskClient) async -> Result<TaskFetchResult, TaskClientError> {
         do {
-            return .success(try await client.assignedItems())
+            return .success(try await client.fetchAssigned())
         } catch {
             return .failure(error)
         }

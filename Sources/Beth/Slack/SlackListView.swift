@@ -34,7 +34,7 @@ struct SlackListView: View {
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .help("Refresh (⌘R)")
+            .tooltip("Refresh (⌘R)")
             .accessibilityLabel("Refresh Slack")
             .keyboardShortcut("r", modifiers: .command)
             .disabled(store.isRefreshing)

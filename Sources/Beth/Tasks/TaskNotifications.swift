@@ -88,6 +88,29 @@ extension NotificationService {
         await deliver(UNNotificationRequest(identifier: "task.comment.\(item.id)", content: content, trigger: nil))
     }
 
+    func postTaskLabel(_ alert: LabelAlert) async {
+        guard center != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "\(alert.ruleName) task"
+        content.body = TaskNotifications.body(for: alert.item)
+        content.sound = .default
+        content.threadIdentifier = TaskNotifications.threadIdentifier
+        content.categoryIdentifier = TaskNotifications.categoryIdentifier(for: alert.item)
+        content.userInfo = [TaskNotifications.itemIdKey: alert.item.id]
+        await deliver(UNNotificationRequest(identifier: "task.label.\(alert.item.id)", content: content, trigger: nil))
+    }
+
+    func postTaskLabelSummary(extraCount: Int) async {
+        guard center != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "More label alerts"
+        content.body = "\(extraCount) more tasks got an alert label."
+        content.sound = .default
+        content.threadIdentifier = TaskNotifications.threadIdentifier
+        content.categoryIdentifier = TaskNotifications.summaryCategoryIdentifier
+        await deliver(UNNotificationRequest(identifier: "task.label.summary", content: content, trigger: nil))
+    }
+
     func postTaskSummary(extraCount: Int) async {
         guard center != nil else { return }
         let content = UNMutableNotificationContent()

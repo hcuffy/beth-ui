@@ -71,6 +71,22 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         }
     }
 
+    var summary: String {
+        switch self {
+        case .inbox: "Everything that needs you"
+        case .tasks: "Issues, reviews and pull requests"
+        case .agents: "Claude Code sessions"
+        case .projects: "Git repositories"
+        case .plugins: "Claude Code plugins and skills"
+        case .calendar: "Today's and tomorrow's meetings"
+        case .slack: "Unread messages and mentions"
+        case .time: "Your timer"
+        case .mcp: "MCP servers and tools"
+        case .insights: "Suggestions from your work"
+        case .settings: "Accounts and preferences"
+        }
+    }
+
     var emptyDescription: String {
         switch self {
         case .inbox: "Anything that needs you, from agents, tasks and messages, will show up here."

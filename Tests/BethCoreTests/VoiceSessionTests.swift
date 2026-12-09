@@ -28,13 +28,13 @@ private final class FakeCapture: SpeechCapturing {
     let startError: VoiceError?
     let starts = Mutex(0)
     let stops = Mutex(0)
-    let installs = Mutex<[VoiceLanguage]>([])
+    let installs = Mutex<[SpeechLanguage]>([])
 
     init(startError: VoiceError? = nil) {
         self.startError = startError
     }
 
-    func start(language: VoiceLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
+    func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         starts.withLock { $0 += 1 }
         if let startError { throw startError }
         let (stream, continuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
@@ -47,7 +47,7 @@ private final class FakeCapture: SpeechCapturing {
         continuation.withLock { $0?.finish() }
     }
 
-    func installModel(for language: VoiceLanguage) async throws(VoiceError) {
+    func installModel(for language: SpeechLanguage) async throws(VoiceError) {
         installs.withLock { $0.append(language) }
     }
 
@@ -179,7 +179,7 @@ struct VoiceSessionTests {
         #expect(voice.phase == .needsModel(.german))
         await voice.installModel()
         #expect(capture.installs.withLock { $0 } == [.german])
-        #expect(voice.phase == .notice("The Deutsch speech model is installed. Hold the key and speak."))
+        #expect(voice.phase == .notice("The \(SpeechLanguage.german.title) speech model is installed. Hold the key and speak."))
     }
 
     @Test func engineErrorsBecomeReadableFailures() async {

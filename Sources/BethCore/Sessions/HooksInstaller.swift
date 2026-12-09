@@ -48,19 +48,40 @@ public struct HooksInstaller: Sendable {
     }
 
     private func resolveTarget(of config: ConfigDirectory) throws(HooksInstallerError) -> ResolvedTarget {
+        guard !config.isReadOnly else {
+            throw .refused("\(config.path) was found only in a running process. Beth does not change settings there.")
+        }
         let path = config.settingsPath
+        let home = Self.realPath(homeDirectory) ?? URL(fileURLWithPath: homeDirectory).standardized.path
         var info = stat()
-        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFLNK else { return ResolvedTarget(path: path, symlinkPath: nil) }
-        let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
-        let home = URL(fileURLWithPath: homeDirectory).resolvingSymlinksInPath().path
+        let exists = lstat(path, &info) == 0
+        let isLink = exists && (info.st_mode & S_IFMT) == S_IFLNK
+        let real: String
+        if exists {
+            guard let resolved = Self.realPath(path) else {
+                throw .refused("settings.json is a symbolic link to a file that does not exist. Beth does not write there.")
+            }
+            real = resolved
+        } else {
+            guard let folder = Self.realPath(config.path) else { throw .refused("The folder \(config.path) does not exist.") }
+            real = folder + "/settings.json"
+        }
         guard real.hasPrefix(home.hasSuffix("/") ? home : home + "/") else {
-            throw .refused("settings.json is a symbolic link to \(real), which is outside your home folder. Beth does not write there.")
+            throw .refused("settings.json resolves to \(real), which is outside your home folder. Beth does not write there.")
         }
-        var target = stat()
-        guard lstat(real, &target) == 0, (target.st_mode & S_IFMT) == S_IFREG else {
-            throw .refused("settings.json is a symbolic link to \(real), which is not a regular file. Beth does not write there.")
+        if exists {
+            var target = stat()
+            guard lstat(real, &target) == 0, (target.st_mode & S_IFMT) == S_IFREG else {
+                throw .refused("settings.json resolves to \(real), which is not a regular file. Beth does not write there.")
+            }
         }
-        return ResolvedTarget(path: real, symlinkPath: path)
+        return ResolvedTarget(path: real, symlinkPath: isLink || real != path ? path : nil)
+    }
+
+    private static func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     public func state(of config: ConfigDirectory) -> HookInstallState {

@@ -28,14 +28,12 @@ public struct ProjectScanner: Sendable {
         reader.revoke(path: path)
     }
 
-    public func repositoryPaths(in folderPath: String) -> [String] {
-        let folderUrl = URL(fileURLWithPath: folderPath)
-        let entries = (try? FileManager.default.contentsOfDirectory(at: folderUrl, includingPropertiesForKeys: nil)) ?? []
-        return entries.filter(Self.isRepository).map(\.path).sorted()
+    public func repositoryPaths(in folderPath: String, options: ProjectScanOptions = ProjectScanOptions()) -> [String] {
+        ProjectTreeWalker(options: options).repositoryPaths(in: folderPath)
     }
 
-    public func scan(folderPath: String) async -> ProjectScanResult {
-        let paths = repositoryPaths(in: folderPath)
+    public func scan(folderPath: String, options: ProjectScanOptions = ProjectScanOptions()) async -> ProjectScanResult {
+        let paths = repositoryPaths(in: folderPath, options: options)
         var repositories: [GitRepository] = []
         await withTaskGroup(of: GitRepository.self) { group in
             var iterator = paths.makeIterator()
@@ -86,17 +84,5 @@ public struct ProjectScanner: Sendable {
         let target = contents.dropFirst("gitdir:".count).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !target.isEmpty else { return nil }
         return URL(fileURLWithPath: target, relativeTo: URL(fileURLWithPath: path, isDirectory: true)).standardizedFileURL.path
-    }
-
-    private static func isRepository(_ url: URL) -> Bool {
-        let name = url.lastPathComponent
-        guard !name.hasPrefix(".") else {
-            return false
-        }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            return false
-        }
-        return FileManager.default.fileExists(atPath: url.appendingPathComponent(".git").path)
     }
 }

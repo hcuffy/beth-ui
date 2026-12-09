@@ -13,7 +13,6 @@ public final class AppSettings {
     public static let notifyTaskKey = "notifyWhenTaskAssigned"
     public static let notifySlackKey = "notifyOnSlack"
     private static let voiceEnabledKey = "voiceEnabled"
-    private static let voiceLanguageKey = "voiceLanguage"
     private static let pushToTalkKeyKey = "pushToTalkKey"
     private static let voiceReleaseActionKey = "voiceReleaseAction"
     private static let quietHoursEnabledKey = "quietHoursEnabled"
@@ -36,7 +35,7 @@ public final class AppSettings {
     private static let projectsFolderKey = "projectsFolderPath"
     private static let gitlabBaseUrlKey = "gitlabBaseUrl"
     private static let githubBaseUrlKey = "githubBaseUrl"
-    private static let modelKeyPrefix = "modelId."
+    static let modelKeyPrefix = "modelId."
     private static let tmetricServerKey = "tmetricMcpServerId"
     private static let linearTeamRepositoriesKey = "linearTeamRepositories"
     private static let startTaskUsesWorktreeKey = "startTaskUsesWorktree"
@@ -45,9 +44,13 @@ public final class AppSettings {
     private static let startTaskLinearStateNameKey = "startTaskLinearStateName"
     private static let dismissedTaskSourceHintsKey = "dismissedTaskSourceHints"
 
-    @ObservationIgnored private let userDefaults: UserDefaults
+    @ObservationIgnored let userDefaults: UserDefaults
     @ObservationIgnored public let connector: ConnectorSettings
     @ObservationIgnored public let insights: InsightsSettings
+    @ObservationIgnored public let tasks: TaskSettings
+    @ObservationIgnored public let alerts: SectionAlertSettings
+    @ObservationIgnored public let ignoredProjects: IgnoredProjectSettings
+    @ObservationIgnored public let preferences: AppPreferences
 
     public var projectsFolderPath: String {
         didSet { userDefaults.set(projectsFolderPath, forKey: Self.projectsFolderKey) }
@@ -75,10 +78,6 @@ public final class AppSettings {
 
     public var voiceEnabled: Bool {
         didSet { userDefaults.set(voiceEnabled, forKey: Self.voiceEnabledKey) }
-    }
-
-    public var voiceLanguage: VoiceLanguage {
-        didSet { userDefaults.set(voiceLanguage.rawValue, forKey: Self.voiceLanguageKey) }
     }
 
     public var pushToTalkKey: PushToTalkKey {
@@ -169,13 +168,18 @@ public final class AppSettings {
         didSet { userDefaults.set(dismissedTaskSourceHints.sorted(), forKey: Self.dismissedTaskSourceHintsKey) }
     }
 
-    public private(set) var modelIds: [ModelRole: String]
+    public internal(set) var modelIds: [ModelRole: String]
 
     public init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
         connector = ConnectorSettings(userDefaults: userDefaults)
         insights = InsightsSettings(userDefaults: userDefaults)
+        tasks = TaskSettings(userDefaults: userDefaults)
+        alerts = SectionAlertSettings(userDefaults: userDefaults)
+        ignoredProjects = IgnoredProjectSettings(userDefaults: userDefaults)
+        preferences = AppPreferences(userDefaults: userDefaults)
         Self.migrate(userDefaults)
+        Self.migrateModelKeys(in: userDefaults)
         projectsFolderPath = userDefaults.string(forKey: Self.projectsFolderKey) ?? Self.defaultProjectsFolderPath
         gitlabBaseUrl = userDefaults.string(forKey: Self.gitlabBaseUrlKey) ?? Self.defaultGitlabBaseUrl
         githubBaseUrl = userDefaults.string(forKey: Self.githubBaseUrlKey) ?? Self.defaultGithubBaseUrl
@@ -183,7 +187,6 @@ public final class AppSettings {
         notifyWhenAgentNeedsMe = userDefaults.object(forKey: Self.notifyAgentKey) as? Bool ?? true
         notifyWhenTaskAssigned = userDefaults.object(forKey: Self.notifyTaskKey) as? Bool ?? true
         voiceEnabled = userDefaults.bool(forKey: Self.voiceEnabledKey)
-        voiceLanguage = userDefaults.string(forKey: Self.voiceLanguageKey).flatMap(VoiceLanguage.init(rawValue:)) ?? .english
         pushToTalkKey = userDefaults.string(forKey: Self.pushToTalkKeyKey).flatMap(PushToTalkKey.init(rawValue:)) ?? .rightOption
         voiceReleaseAction =
             userDefaults.string(forKey: Self.voiceReleaseActionKey).flatMap(VoiceReleaseAction.init(rawValue:)) ?? .runCommands
@@ -209,36 +212,6 @@ public final class AppSettings {
         startTaskOpensHerdrTab = userDefaults.bool(forKey: Self.startTaskOpensHerdrTabKey)
         startTaskLinearStateName = userDefaults.string(forKey: Self.startTaskLinearStateNameKey) ?? ""
         dismissedTaskSourceHints = Set(userDefaults.stringArray(forKey: Self.dismissedTaskSourceHintsKey) ?? [])
-        var loadedModelIds: [ModelRole: String] = [:]
-        for role in ModelRole.allCases {
-            loadedModelIds[role] = userDefaults.string(forKey: Self.modelKeyPrefix + role.rawValue) ?? role.defaultModelId
-        }
-        modelIds = loadedModelIds
-    }
-
-    private static func migrate(_ userDefaults: UserDefaults) {
-        guard userDefaults.integer(forKey: settingsVersionKey) < currentSettingsVersion else { return }
-        userDefaults.set(false, forKey: aiResolveEnabledKey)
-        userDefaults.removeObject(forKey: "aiResolveNoticeShown")
-        userDefaults.set(currentSettingsVersion, forKey: settingsVersionKey)
-    }
-
-    public func modelId(for role: ModelRole) -> String {
-        modelIds[role] ?? role.defaultModelId
-    }
-
-    @discardableResult
-    public func setModelId(_ modelId: String, for role: ModelRole) -> Bool {
-        guard ClaudeModel.isValidIdentifier(modelId) else { return false }
-        modelIds[role] = modelId
-        userDefaults.set(modelId, forKey: Self.modelKeyPrefix + role.rawValue)
-        return true
-    }
-
-    public func resetModelIds() {
-        for role in ModelRole.allCases {
-            userDefaults.removeObject(forKey: Self.modelKeyPrefix + role.rawValue)
-            modelIds[role] = role.defaultModelId
-        }
+        modelIds = Self.loadModelIds(from: userDefaults)
     }
 }

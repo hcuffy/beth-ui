@@ -2,10 +2,12 @@ import Foundation
 
 public final class VaultSecretStore: SecretStore, @unchecked Sendable {
     public static let vaultAccount = "beth.vault"
+    private static let refusals: [SecretStoreError] = [.keychain(status: errSecUserCanceled), .keychain(status: errSecAuthFailed)]
 
     private let backing: any EnumerableSecretStore
     private let lock = NSLock()
     private var cache: [String: String]?
+    private var refusal: SecretStoreError?
     private var attemptedLegacyAccounts: Set<String> = []
 
     public init(backing: any EnumerableSecretStore) {
@@ -28,6 +30,7 @@ public final class VaultSecretStore: SecretStore, @unchecked Sendable {
 
     public func saveSecret(_ secret: String, account: String) throws(SecretStoreError) {
         guard !secret.isEmpty else { throw .emptyToken }
+        allowPromptAgain()
         try withVault { vault throws(SecretStoreError) in
             var updated = vault
             updated[account] = secret
@@ -37,6 +40,7 @@ public final class VaultSecretStore: SecretStore, @unchecked Sendable {
     }
 
     public func deleteSecret(account: String) throws(SecretStoreError) {
+        allowPromptAgain()
         try withVault { vault throws(SecretStoreError) in
             var updated = vault
             if updated.removeValue(forKey: account) != nil { try persist(updated) }
@@ -55,9 +59,23 @@ public final class VaultSecretStore: SecretStore, @unchecked Sendable {
         return try body(try loadedVault())
     }
 
+    private func allowPromptAgain() {
+        lock.withLock { refusal = nil }
+    }
+
+    private func storedVault() throws(SecretStoreError) -> String? {
+        if let refusal { throw refusal }
+        do {
+            return try backing.readSecret(account: Self.vaultAccount)
+        } catch {
+            if Self.refusals.contains(error) { refusal = error }
+            throw error
+        }
+    }
+
     private func loadedVault() throws(SecretStoreError) -> [String: String] {
         if let cache { return cache }
-        if let stored = try backing.readSecret(account: Self.vaultAccount) {
+        if let stored = try storedVault() {
             guard let data = stored.data(using: .utf8), let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {
                 throw .unexpectedData
             }

@@ -1,50 +1,28 @@
 import Foundation
 
 public enum ModelRole: String, CaseIterable, Identifiable, Sendable {
-    case advisor
-    case worker
-    case bulk
-    case escalation
+    case session
+    case background
 
     public var id: String { rawValue }
 
-    public var defaultModelId: String {
-        switch self {
-        case .advisor: "claude-opus-5-5"
-        case .worker: "claude-sonnet-5-5"
-        case .bulk: "claude-haiku-5-5"
-        case .escalation: "claude-fable-5-2"
-        }
-    }
-
     public var roleName: String {
         switch self {
-        case .advisor: "Advisor"
-        case .worker: "Worker"
-        case .bulk: "Bulk"
-        case .escalation: "Escalation"
-        }
-    }
-
-    public var displayName: String {
-        switch self {
-        case .advisor: "Opus 5.5"
-        case .worker: "Sonnet 5.5"
-        case .bulk: "Haiku 5.5"
-        case .escalation: "Fable 5.2"
+        case .session: "Launched sessions"
+        case .background: "Background runs"
         }
     }
 
     public var purpose: String {
         switch self {
-        case .advisor: "Starts every task: plans, splits the work, hands it out and reviews the result."
-        case .worker: "Does the coding and writing steps handed off by the advisor."
-        case .bulk: "Cheap high-volume jobs such as sorting, triage and pulling data out of text."
-        case .escalation: "Only when the advisor got a big plan wrong, and only after you say so."
+        case .session:
+            "Model for sessions Beth starts in a terminal: Open Claude, the command palette, MCP, plugins, insights and Start task."
+        case .background:
+            "Model for runs without a terminal: AI resolve in the conflict resolver and the task assistant."
         }
     }
 
-    public var additionalUse: String? {
-        self == .worker ? "Also used for \"AI resolve\" of merge conflicts in the conflict resolver." : nil
-    }
+    static let legacyKeyNames: [String: ModelRole] = ["advisor": .session, "worker": .background]
+    static let legacyDefaultModelIds: [String: String] = ["advisor": "claude-opus-5-5", "worker": "claude-sonnet-5-5"]
+    static let removedKeyNames = ["bulk", "escalation"]
 }

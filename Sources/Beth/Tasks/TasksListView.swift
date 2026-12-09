@@ -7,6 +7,11 @@ struct TasksListView: View {
     @State private var searchText = ""
 
     private var store: TasksStore { coordinator.store }
+    private var taskSettings: TaskSettings { coordinator.settings.tasks }
+
+    private var arrangement: TaskArrangement {
+        TaskArrangement(sort: taskSettings.sort, isReversed: taskSettings.isSortReversed, rules: taskSettings.labelRules)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,11 +21,29 @@ struct TasksListView: View {
                 ActivationPolicy.bringToFront()
                 appModel.selection = .settings
             }
+            truncationHint
             content
         }
         .navigationTitle("Tasks")
         .onAppear { store.viewerAppeared() }
         .onDisappear { store.viewerDisappeared() }
+    }
+
+    @ViewBuilder
+    private var truncationHint: some View {
+        let truncated = TaskSource.allCases.compactMap { source in store.truncatedCounts[source].map { (source, $0) } }
+        if !truncated.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(truncated, id: \.0) { source, count in
+                    Text("Showing the first \(count) tasks from \(source.displayName).")
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+        }
     }
 
     private var headerRow: some View {
@@ -33,6 +56,8 @@ struct TasksListView: View {
             }
             .padding(8)
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+            TaskFilterMenu(filter: $appModel.taskFilter, items: store.items, rules: taskSettings.labelRules)
+            TaskSortMenu(settings: taskSettings)
             if store.isRefreshing {
                 ProgressView().controlSize(.small)
             }
@@ -41,7 +66,7 @@ struct TasksListView: View {
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .help(AppShortcut.refreshTasks.tooltip)
+            .tooltip(AppShortcut.refreshTasks.tooltip)
             .accessibilityLabel("Refresh tasks")
             .keyboardShortcut("r", modifiers: .command)
             .disabled(store.isRefreshing)
@@ -63,23 +88,35 @@ struct TasksListView: View {
 
     @ViewBuilder
     private var content: some View {
-        let matching = appModel.tasksScope.apply(to: store.filtered(matching: searchText))
-        if matching.isEmpty {
+        let found = appModel.tasksScope.apply(to: store.filtered(matching: searchText))
+        let matching = appModel.taskFilter.apply(to: found, rules: taskSettings.labelRules)
+        if matching.isEmpty && !found.isEmpty {
+            filteredOutState
+        } else if matching.isEmpty {
             emptyState
         } else {
+            let sections = arrangement.sections(of: matching, isHighlighted: store.needsAttention)
             List(selection: $appModel.selectedTaskId) {
-                ForEach(TaskListGrouping.groups(matching)) { group in
-                    Section(group.title) {
-                        ForEach(group.items) { item in
-                            TaskRowView(item: item, isHighlighted: store.needsAttention(item))
+                ForEach(sections) { section in
+                    Section(section.title) {
+                        ForEach(section.items) { item in
+                            TaskRowView(item: item, rules: taskSettings.labelRules, isHighlighted: store.needsAttention(item))
                                 .tag(item.id)
                         }
                     }
                 }
             }
             .onKeyPress(phases: .down) { press in
-                handle(press, in: matching)
+                handle(press, in: sections)
             }
+        }
+    }
+
+    private var filteredOutState: some View {
+        ContentUnavailableView {
+            Label("No tasks match the filters", systemImage: "line.3.horizontal.decrease.circle")
+        } actions: {
+            Button("Clear filters") { appModel.taskFilter = TaskFilter() }
         }
     }
 
@@ -101,11 +138,13 @@ struct TasksListView: View {
         }
     }
 
-    private func handle(_ press: KeyPress, in items: [WorkItem]) -> KeyPress.Result {
+    private func handle(_ press: KeyPress, in sections: [TaskSection]) -> KeyPress.Result {
         guard press.modifiers.isEmpty else { return .ignored }
+        let items = sections.flatMap(\.items)
         switch press.characters {
         case "j", "k":
-            appModel.selectedTaskId = TaskListGrouping.adjacentId(in: items, from: appModel.selectedTaskId, offset: press.characters == "j" ? 1 : -1)
+            appModel.selectedTaskId = TaskArrangement.adjacentId(
+                in: sections, from: appModel.selectedTaskId, offset: press.characters == "j" ? 1 : -1)
             return .handled
         case "s":
             guard let item = items.first(where: { $0.id == appModel.selectedTaskId }) else { return .ignored }
@@ -115,7 +154,7 @@ struct TasksListView: View {
             break
         }
         guard press.key == .return else { return .ignored }
-        appModel.selectedTaskId = appModel.selectedTaskId ?? TaskListGrouping.orderedItems(items).first?.id
+        appModel.selectedTaskId = appModel.selectedTaskId ?? items.first?.id
         return .handled
     }
 }

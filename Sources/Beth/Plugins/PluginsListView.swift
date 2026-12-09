@@ -33,7 +33,7 @@ struct PluginsListView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .help("Rescan")
+                .tooltip("Rescan")
                 .disabled(store.isScanning)
             }
             .padding(8)

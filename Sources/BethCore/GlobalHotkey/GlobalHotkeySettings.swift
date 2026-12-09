@@ -5,21 +5,27 @@ import Observation
 @Observable
 public final class GlobalHotkeySettings {
     private static let enabledKey = "globalHotkeyEnabled"
-    private static let choiceKey = "globalHotkeyChoice"
 
     @ObservationIgnored private let userDefaults: UserDefaults
+    @ObservationIgnored private let store: GlobalHotkeyCombinationStore
 
     public var isEnabled: Bool {
         didSet { userDefaults.set(isEnabled, forKey: Self.enabledKey) }
     }
 
-    public var choice: GlobalHotkeyChoice {
-        didSet { userDefaults.set(choice.rawValue, forKey: Self.choiceKey) }
+    public var combination: GlobalHotkeyCombination? {
+        didSet { store.save(combination) }
+    }
+
+    public var matchingPreset: GlobalHotkeyChoice? {
+        GlobalHotkeyChoice.allCases.first { $0.combination == combination }
     }
 
     public init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
+        let store = GlobalHotkeyCombinationStore(userDefaults: userDefaults)
+        self.store = store
         isEnabled = userDefaults.bool(forKey: Self.enabledKey)
-        choice = userDefaults.string(forKey: Self.choiceKey).flatMap(GlobalHotkeyChoice.init(rawValue:)) ?? .optionSpace
+        combination = store.load()
     }
 }

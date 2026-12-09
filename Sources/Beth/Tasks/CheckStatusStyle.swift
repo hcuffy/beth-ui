@@ -41,7 +41,16 @@ struct TaskSourceBadge: View {
             .font(.caption2.weight(.medium))
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(.quaternary, in: .capsule)
+            .background(color.opacity(0.18), in: .capsule)
+            .tooltip("From \(source.displayName)")
+    }
+
+    private var color: Color {
+        switch source {
+        case .github: .purple
+        case .gitlab: .orange
+        case .linear: .indigo
+        }
     }
 }
 
@@ -53,12 +62,12 @@ struct CheckStatusBadge: View {
             if let status = item.checkStatus {
                 Image(systemName: status.symbolName)
                     .foregroundStyle(status.color)
-                    .help(status.accessibilityLabel)
+                    .tooltip(status.accessibilityLabel)
                     .accessibilityLabel(status.accessibilityLabel)
             } else {
                 Image(systemName: "minus.circle")
                     .foregroundStyle(.secondary)
-                    .help("No checks reported")
+                    .tooltip("No checks reported")
                     .accessibilityLabel("No checks reported")
             }
         }

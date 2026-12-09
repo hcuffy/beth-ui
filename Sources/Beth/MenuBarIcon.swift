@@ -96,7 +96,8 @@ struct MenuBarLabel: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let count = inboxContext.entries.count
+        let count = inboxContext.countedEntries.count
+        let severity = inboxContext.tasks.settings.alerts.isShown(.agents) ? severity : MenuBarSeverity(counts: [:])
         return HStack(spacing: 4) {
             Image(nsImage: MenuBarIcon.image(severity: severity, isHighContrast: contrast == .increased))
                 .renderingMode(.original)

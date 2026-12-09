@@ -11,13 +11,17 @@ extension GitAction {
     }
 
     public func arguments() throws(GitActionError) -> [String] {
+        try arguments(pushRemote: GitRepositoryQueries.fallbackRemoteName)
+    }
+
+    public func arguments(pushRemote: String) throws(GitActionError) -> [String] {
         switch self {
         case .pull: return ["pull", "--ff-only"]
         case .pullRebase: return ["pull", "--rebase"]
         case .push: throw .missingUpstream
         case .pushToOrigin(let branch):
             guard GitRefValidator.isValidBranchName(branch) else { throw .invalidBranch(branch) }
-            return ["push", "-u", "origin", GitPushTarget.refspec(source: branch, destination: branch)]
+            return ["push", "-u", try Self.remoteName(pushRemote), GitPushTarget.refspec(source: branch, destination: branch)]
         case .stash(let request):
             var arguments = ["stash", "push"]
             if request.includesUntracked {
@@ -35,13 +39,14 @@ extension GitAction {
         case .resetHard(let target): return ["reset", "--hard", "--end-of-options", try Self.validatedTarget(target)]
         case .continueOperation(let operation): return [operation.commandName, "--continue"]
         case .abortOperation(let operation): return [operation.commandName, "--abort"]
-        case .fetchOrigin: return ["fetch", "origin", "--prune"]
-        case .switchToNewBranch(let branch, let defaultBranch):
-            return ["switch", "--no-track", "-c", try Self.newBranch(branch), "--end-of-options", try Self.originReference(defaultBranch)]
+        case .fetchRemote(let remote): return ["fetch", try Self.remoteName(remote), "--prune"]
+        case .switchToNewBranch(let branch, let defaultBranch, let remote):
+            let base = try Self.remoteReference(defaultBranch, remote: remote)
+            return ["switch", "--no-track", "-c", try Self.newBranch(branch), "--end-of-options", base]
         case .addWorktree(let request):
             guard request.path.hasPrefix("/"), !request.path.contains("\0") else { throw .invalidTarget(request.path) }
             let branch = try Self.newBranch(request.branch)
-            let base = try Self.originReference(request.defaultBranch)
+            let base = try Self.remoteReference(request.defaultBranch, remote: request.remote)
             return ["worktree", "add", "--no-track", "-b", branch, "--end-of-options", request.path, base]
         }
     }
@@ -56,9 +61,14 @@ extension GitAction {
         return name
     }
 
-    private static func originReference(_ defaultBranch: String) throws(GitActionError) -> String {
+    private static func remoteName(_ name: String) throws(GitActionError) -> String {
+        guard GitRemoteName.isValid(name) else { throw .invalidRemote(name) }
+        return name
+    }
+
+    private static func remoteReference(_ defaultBranch: String, remote: String) throws(GitActionError) -> String {
         guard GitRefValidator.isValidBranchName(defaultBranch) else { throw .invalidBranch(defaultBranch) }
-        return "origin/\(defaultBranch)"
+        return "\(try remoteName(remote))/\(defaultBranch)"
     }
 
     private static func validatedTarget(_ target: String) throws(GitActionError) -> String {

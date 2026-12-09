@@ -326,9 +326,11 @@ Pinned widgets:
 - Manage: enable, disable, update, uninstall, install and configure (show options only, no values are written) run only as `claude plugin <action> <id>` through `ProcessCommandRunner` (120 s timeout, argv only, `claude` found through `ExecutableSearchPath`). The plugin id must match `^[A-Za-z0-9][A-Za-z0-9._-]*(@[A-Za-z0-9][A-Za-z0-9._-]*)?$` (stricter than a bare character class so an id can never look like an option). No `--scope` is passed, the CLI auto-detects. Each action shows the exact command line (with the `CLAUDE_CONFIG_DIR=` prefix when used) and the folder in a confirm sheet, then the output (control characters removed, 64 KB cap, kept in memory only). `claude plugin details` is read-only and runs without a confirm. Uninstall is styled destructive. The install sheet warns that plugins can run code (hooks, MCP servers) and should be trusted. The index is rescanned after every manage action and when `<config>/plugins` or `<config>/skills` change (FSEvents).
 - Discovery: MCP Discover has the source "Claude Code plugin": `.mcp.json` (with or without the `mcpServers` wrapper) and `plugin.json` `mcpServers` (inline object only) inside each installed plugin's install path, read only, with the same dedupe and secret migration as the other sources. `${CLAUDE_PLUGIN_ROOT}` in the command, arguments and env values is replaced with the install path.
 - Palette: one "Run /plugin:command" item per runnable of enabled plugins and standalone skills; it opens the same run sheet.
-- Out of scope here: voice ("run sprint planning") waits for HEN-382, which is not built yet.
+- Out of scope here: voice ("run sprint planning") waits for the voice step, which is not built yet.
 
 ## B43: Grok Bot connector
+
+Renamed later to the generic "Remote connector" (see B72). The text below keeps the old name.
 
 Beth hosts a small MCP server so Grok Bot (and any other remote MCP client) can read two summaries. It is off by default and stops when Beth quits.
 
@@ -359,6 +361,8 @@ Call log: `connector-log.json` in the Application Support folder (folder 0700, f
 Deferred: researching how Grok Bot installs a custom connector or plugin (Settings only shows generic remote MCP values), a JSON Canvas map.
 
 ## B44: Grok Bot add_task and the local task list
+
+Renamed later to the generic "Remote connector" (see B72).
 
 `add_task` is the first write tool of the Grok Bot connector (B43). It writes to a new Beth-local task list, not to Linear, GitHub, GitLab or Reminders.
 
@@ -412,6 +416,8 @@ Interface:
 Out of scope: manual client id (a server without dynamic registration says "This server needs a client ID Beth cannot register; not supported yet."), the loopback redirect, the 403 `insufficient_scope` step-up, reusing a client id between accounts or servers, the RFC 9207 `iss` callback parameter.
 
 ## B46: Grok Bot approval outcomes and notification permission
+
+Renamed later to the generic "Remote connector" (see B72).
 
 A manual test of B44 showed that `add_task` waited the full 120 seconds and then answered "The user rejected this action." when the approval notification was never shown (Beth had no notification permission). The bot and the log could not tell this apart from a real Reject.
 
@@ -474,7 +480,7 @@ Connections and menu bar (amends B39):
 
 ## B52: Voice commands run through the palette
 
-HEN-382 step 1. When push-to-talk ends, Beth turns what was said into a ⌘K item instead of only showing it for copying.
+Voice step 1. When push-to-talk ends, Beth turns what was said into a ⌘K item instead of only showing it for copying.
 
 Decided by the maintainer (2026-11-26):
 - Approach: run a clear palette match, otherwise open the palette with the words. A palette that only fills in (press ↵ every time) was rejected as never hands-free. A separate voice grammar was rejected because it duplicates the palette and drifts from it. Voice uses the same items as ⌘K, so it follows connections automatically.
@@ -494,7 +500,7 @@ App:
 
 ## B53: Voice typing into Beth's own fields
 
-HEN-382, typing instead of commands. Decided by the maintainer (2026-11-26):
+Voice step 2, typing instead of commands. Decided by the maintainer (2026-11-26):
 - Only inside Beth. Typing into other apps would need the Accessibility permission and overlaps with macOS Dictation.
 - When push-to-talk starts while Beth is in front and the cursor is in an editable text field or the terminal, that field is remembered (`VoiceTextTarget`). On release the transcript is typed there through `NSTextInputClient.insertText`, which Beth's SwiftTerm terminal and AppKit field editors both implement. No clipboard is used.
 - The field is chosen at press time. If focus moved to another field or view before release, nothing is typed and the review capsule shows the text. For a field editor, "moved" means its delegate changed, because one field editor serves every field in a window.
@@ -620,3 +626,117 @@ The pipe count is process-wide, so suites that start processes or open pipes wou
 - Beth writes an empty `running` file at launch and removes it on a normal quit. When the file is still there at launch and no other copy runs, Beth asks before anything else loads. Keep settings is the default button. A person who is stuck cannot be expected to know about the Option key.
 - A normal quit does not trigger the question, so a freeze that still lets Beth quit needs the Option key.
 - The reset runs in `BethMain`, before `BethApp` is created, because the stored properties of `BethApp` already read settings.
+
+## B65: Task labels, sorting and tooltips
+
+Sources name priorities differently, so a user list of labels with other names maps them to one level. The list order is the priority order. Linear's priority field joins the match because it is not a label.
+
+None of the three sources returns an assignment date in the list call. Beth records the date it first saw each task in `task-first-seen.json` instead of reading each task's history.
+
+Tooltips go through one `tooltip` modifier so a single setting can turn them all off. The accessibility hint stays when they are off.
+
+## B66: Editing tasks and the task assistant
+
+Beth writes comments, descriptions and states only on the user's click. Description and status changes ask for confirmation first.
+
+The task list holds a shortened description, so the editor loads the full text before editing. It reads the text again before saving and refuses when it changed, to avoid overwriting someone else's edit.
+
+The assistant reuses the AI resolve invocation: headless Claude Code with no tools, hooks or MCP servers. It is off by default, shows the full prompt every time, refuses secret-like text and treats task text as data. Chats stay in memory only.
+
+## B67: Silencing per section
+
+Each section has three levels: on, silent and dead silent. Notifications are filtered at the point of delivery by their thread identifier, so new notification kinds in a section are covered. Remote connector approval requests are never silenced, since no reply means reject.
+
+## B68: Ignoring projects
+
+Ignored projects are stored as repository paths in `UserDefaults`, so the choice survives rescans and Beth writes nothing into the repository. A moved or renamed folder counts again.
+
+Ignoring only changes the Projects list and its sidebar badge. Inbox, agents, tasks, the command palette and git still see every repository.
+
+The ignored part starts collapsed and opens while searching, so a search match is never hidden.
+
+## B69: One Dock icon rule and one Keychain prompt per launch
+
+The cause of the freeze after quit and reopen is not proven. Two launch defects fit it and are fixed. A restored main window switched Beth to a regular app, and the application delegate could then switch it back to an accessory while the window was open. `ActivationPolicy.apply()` now derives the policy from the Dock icon setting and the open window count, and every caller uses it. A refused Keychain prompt was repeated on every later token check, so `VaultSecretStore` now remembers a refusal until the next save or delete. Other Keychain errors are retried.
+
+## B70: First-run prompts ask before acting
+
+Notification permission is requested once, at the first delivery (`NotificationService.ensureAuthorizationRequested`). Settings, General shows a notice while it is not asked or denied (`NotificationPermissionPolicy` in BethCore). The `beth` command offer moved from a modal alert to a dismissible main window banner, with the same `hasAskedToInstallBethCommand` key, set when the user answers. The first launch MCP scan no longer runs silently: a banner asks first (`McpDiscoveryStore.offerFirstLaunchScanIfNeeded`, `acceptScanOffer`, `declineScanOffer`), and the answer is kept under `mcpDiscoveryOfferAnswered`. The old `mcpDiscoveryScanned` key is still read, so existing users are not asked.
+
+Why: Beth is public, and nothing should read other tools' config files or show a surprise system prompt without the user's say.
+
+## B71: No model argument by default
+
+Beth passed `claude-opus-5-5` on every launch. That overrode the user's Claude Code default and failed on plans without that model. Now Beth adds no `--model` unless the user chose one.
+
+`ModelRole` has two roles with callers: `session` (terminal launches) and `background` (AI resolve, task assistant). The bulk and escalation roles had no callers and are removed. A per-role override is optional (nil means the Claude Code default). `ClaudeModel.isValidIdentifier` validates it, and it is passed as an argument array only.
+
+Migration (`AppSettings+Models`): the legacy keys `modelId.advisor` and `modelId.worker` map to session and background. The old built-in defaults (Opus, Sonnet) become unset and other valid ids are kept. `modelId.bulk` and `modelId.escalation` are deleted. Stored invalid ids are ignored. The model table in `docs/PLAN.md` describes the original plan for building Beth, not what the app does.
+
+## B72: The connector is generic
+
+The Grok Bot connector (B43, B44, B46) is now the "Remote connector". The settings tab, notifications, setup text, uninstall list and task origin carry no product name.
+
+`LocalTaskOrigin` is a struct with an optional client name (from `clientInfo.name` in `initialize`, control characters stripped, 40 characters at most, display only). It is kept per MCP session and passed to the `add_task` tool. Saved tasks with origin `grokBot`, or any unknown value, decode to the generic origin. New tasks encode the origin as `{"kind":"remoteConnector","clientName":...}`.
+
+The settings keys of the connector are unchanged, and the settings tab enum case was renamed (it is not persisted). Approval prompts and safety checks are unchanged.
+
+## B73: Terminal and editor apps are settings
+
+Terminal and editor are `AgentPreferences` with auto-detection from lists of known bundle ids through `NSWorkspace` (`KnownApps`, `AppResolver`, injected `InstalledAppsProvider`). The lists are defaults only: "Choose app…" takes any `.app`. "Jump to pane" and the editor button are hidden unless they can work (`JumpContext`). The editor opens through `NSWorkspace` with the repository URL, with no `open` process.
+
+Two switches stop the `ps` and `lsof` poll and the herdr poll (`SessionsStore.apply(SessionMonitoring)`). Hooks stay passive and no data is deleted. The herdr switch defaults to on only when herdr is found.
+
+Why: Beth is public, and nobody should depend on Ghostty, herdr or Cursor.
+
+## B74: Projects scan depth
+
+A new setting, "Look this many folders deep" (1 to 3, default 1, key `projectScanDepth` in `ProjectPreferences`), lets layouts like `~/code/org/repo` work without changing the default.
+
+`ProjectTreeWalker` walks level by level. A folder with `.git` is a repository and is not scanned further. Hidden folders and `node_modules`, `Pods`, `.build`, `build` and `vendor` are skipped. Symlinks are resolved with a visited set. A scan lists at most `ProjectScanOptions.defaultDirectoryCap` (2000) folders, so a huge tree cannot freeze Beth. Repositories with the same name get a parent-folder label (`ProjectNameLabels`), longer only if the parents also collide. Trust, approval and protected-branch rules are unchanged.
+
+## B75: Start task finds the remote, the base branch and the branch name
+
+Start task no longer assumes `origin` and `master`. `resolveRemote` picks the only remote, else the upstream remote of the current branch, else `origin`, else it fails with a typed error. `resolveDefaultBranch` reads the remote's HEAD, then `main`, then `master`, else it fails. `git remote show` is not used because it needs the network. `GitPreferences` can hold a per-repository override (remote, default branch), used only when it exists. There is no settings screen for it yet.
+
+Branch names come from a validated template (`BranchNameTemplate`, placeholders `{type}`, `{id}`, `{slug}`). The default is the old output, and an invalid template falls back to the default. Slugs keep Unicode letters and digits. Push rules, protected branches and `GitInvocation` are unchanged.
+
+## B76: The timer step needs a linked timer
+
+Start task adds the timer step only when a timer is linked (`StartTaskSettings.hasTimer`, set from `TMetricStore.linkedAccount`), so users without one no longer see a failed step. The manual-add template uses neutral placeholders. The hint says Beth currently works with the TMetric MCP server, because the tool names are hard-coded (`TMetricTimer`) and the import only recognises servers that mention "tmetric". The stored key (`tmetricMcpServerId`) and the Keychain account (`integration.tmetric`) are unchanged. A generic mapping of time tracker tools is left for later.
+
+## B77: The global hotkey is recorded
+
+The hotkey is a recorded key code and modifier flags (keys `globalHotkeyKeyCode`, `globalHotkeyModifiers`, `globalHotkeyCleared`), not a fixed list of two choices. The old `globalHotkeyChoice` is read once to migrate and left in place. The hotkey stays off by default. When it is turned on with nothing recorded, the old default combination (⌥Space) is used.
+
+Recording uses a first-responder `NSView` in the Settings window only, with no global or local event monitor, and the registered hotkey is ignored while recording. A new combination is registered before the old one is released, so a taken combination keeps the previous working hotkey. At least one of ⌘ ⌥ ⌃ is needed, and plain Esc cancels. Key names come from a static US table.
+
+## B78: Finding the claude command and the config folders
+
+`ClaudeLocator` uses the login shell PATH (`ExecutableSearchPath`) first, then fixed directories and version manager directories (nvm, fnm, volta, asdf, mise, bun, npm). The child PATH is the same list. `ClaudeLocation.locate()` delegates to it.
+
+`SessionDiscovery` also takes Beth's own `CLAUDE_CONFIG_DIR` (only for the real home, so tests stay deterministic) and the config paths of running Claude processes. A folder must exist and hold `projects`, `plugins`, `settings.json` or `.claude.json`, so there is no arbitrary scanning. Discovery is read-only. Hook writes keep the inside-home, symlink, backup and ask rules, so a folder outside the home folder is listed but writes are refused. `parseConfigPath` reads up to the next ` KEY=` token, so paths with spaces work.
+
+## B79: Task lists page through all results
+
+Task lists page until the host says there are no more (GitHub `Link` header and GraphQL `pageInfo`, GitLab `X-Next-Page`, Linear `pageInfo` cursors). Requests stay sequential. A named ceiling, `TaskPaging.maxPages` (10 pages of 50), stops a runaway host and sets `TaskFetchResult.isTruncated`. A failed later page keeps the earlier pages and comes back as `TaskFetchResult.partialFailure`. A failed first page still throws.
+
+`TaskClient.fetchAssigned()` is the entry point, and `TasksStore` now calls it. A truncated result keeps its items and shows one hint line (`truncatedCounts`). A partial failure keeps the items and sets the source to the failed state, like a failed refresh. `assignedItems()` stays and returns the items only.
+
+## B80: Terminal colours and voice language
+
+Terminal appearance and font size live in `DisplayPreferences` (keys `terminalAppearance`, `terminalFontSize`). Palettes and contrast checks are pure code in BethCore (`TerminalPalette`, `ColorContrast`), so the colours are tested. Bright black in the dark palette was lightened to pass 4.5:1. Terminals are restyled in place (font and colours only), so scrollback and the process are never touched.
+
+Voice language is a locale (`SpeechLanguage`, key `voiceLocaleIdentifier`) chosen from `SFSpeechRecognizer.supportedLocales()`. The legacy `voiceLanguage` values map to en-US and de-DE and are migrated on first read. Voice commands still match English palette titles only. The settings say so, and no translated commands are claimed.
+
+## B81: Push uses the resolved remote
+
+`pushToOrigin` keeps its name and still defaults to `origin`, but the service resolves the remote with `resolveRemote` and refuses with the remote error when it is unclear. The protected-branch rules use the resolved remote's HEAD. Start task disables its Start button while `remoteProblem` is set.
+
+## B82: UX review fixes
+
+The main window toolbar has no Quit button: it was destructive with no confirm, and ⌘Q, the app menu and the menu bar panel remain. The menu bar footer is built from a list in rows of three, so no blank cell appears, and the voice control is a labelled button. General settings is split into General, Workspace and Notifications. Nothing about keys or behaviour changed, only where controls live. Uninstall stays last in General with a red header.
+
+Top-of-window notices use one `OfferBanner` with `OfferBannerAction` primary and secondary actions, message left, buttons right, divider below. `tooltip(_:)` no longer adds an accessibility hint: `.help` already exposes the text to VoiceOver and the hint repeated the label. Turning tooltips off still empties `.help`.
+
+The project list shows the ignore eye on hover or focus only, says "Ignored" in words, uses `.searchable`, shows a toolbar spinner during rescans, and uses primary text on the orange changed-file badge (`ChangedFilesBadge`) for contrast. Window minimum width is 980 so the detail pane keeps at least 400pt. Fixed point sizes became Dynamic Type styles or `@ScaledMetric`. The sidebar Projects badge still counts non-ignored projects, by request.

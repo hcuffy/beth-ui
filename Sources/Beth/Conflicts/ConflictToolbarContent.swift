@@ -15,23 +15,23 @@ struct ConflictToolbarContent: ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Apply non-conflicting", systemImage: "wand.and.stars") { model.mutateSession { $0.applyNonConflicting() } }
                 .disabled(!isMergeable || (model.session?.pendingNonConflictingIndexes.isEmpty ?? true))
-                .help("Apply all non-conflicting changes")
+                .tooltip("Apply all non-conflicting changes")
             Button("Accept Left", systemImage: "arrow.right.to.line") { model.mutateSession { $0.acceptWholeFile(.ours) } }
                 .disabled(!isMergeable)
-                .help("Use the left side for the whole file")
+                .tooltip("Use the left side for the whole file")
             Button("Accept Right", systemImage: "arrow.left.to.line") { model.mutateSession { $0.acceptWholeFile(.theirs) } }
                 .disabled(!isMergeable)
-                .help("Use the right side for the whole file")
+                .tooltip("Use the right side for the whole file")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Previous conflict", systemImage: "chevron.up") { model.goToPreviousConflict() }
                 .keyboardShortcut(.functionSeven, modifiers: .shift)
                 .disabled(model.unresolvedCount == 0)
-                .help("Previous conflict (⇧F7, ⌘↑)")
+                .tooltip("Previous conflict (⇧F7, ⌘↑)")
             Button("Next conflict", systemImage: "chevron.down") { model.goToNextConflict() }
                 .keyboardShortcut(.functionSeven, modifiers: [])
                 .disabled(model.unresolvedCount == 0)
-                .help("Next conflict (F7, ⌘↓)")
+                .tooltip("Next conflict (F7, ⌘↓)")
             Text(counterText)
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -40,7 +40,7 @@ struct ConflictToolbarContent: ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.mutateSession { $0.undo() } }
                 .disabled(!(model.session?.canUndo ?? false))
-                .help("Undo the last resolution")
+                .tooltip("Undo the last resolution")
             aiControls
         }
     }
@@ -74,7 +74,7 @@ struct ConflictToolbarContent: ToolbarContent {
                 model.requestAiResolve()
             }
             .disabled(!model.isAiAvailable)
-            .help(model.isAiAvailable ? "Ask Claude for proposals for the open conflicts" : "AI resolve is off or there is nothing to resolve")
+            .tooltip(model.isAiAvailable ? "Ask Claude for proposals for the open conflicts" : "AI resolve is off or there is nothing to resolve")
         }
         if let session = model.session, !session.proposals.isEmpty {
             Button("Accept all AI proposals") { model.mutateSession { $0.acceptAllProposals() } }

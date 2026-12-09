@@ -35,8 +35,19 @@ struct LinearViewerData: Decodable {
 }
 
 struct LinearIssuesData: Decodable {
+    struct PageInfo: Decodable {
+        var hasNextPage: Bool?
+        var endCursor: String?
+    }
+
     struct Connection: Decodable {
         var nodes: [LinearIssueNode]
+        var pageInfo: PageInfo?
+
+        var nextCursor: String? {
+            guard pageInfo?.hasNextPage == true, let cursor = pageInfo?.endCursor, !cursor.isEmpty else { return nil }
+            return cursor
+        }
     }
 
     struct Viewer: Decodable {
@@ -55,6 +66,7 @@ struct LinearIssueNode: Decodable {
     struct Labels: Decodable {
         struct Label: Decodable {
             var name: String
+            var color: String?
         }
 
         var nodes: [Label]
@@ -70,6 +82,8 @@ struct LinearIssueNode: Decodable {
     var url: String
     var description: String?
     var updatedAt: String?
+    var createdAt: String?
+    var priorityLabel: String?
     var state: State?
     var labels: Labels?
     var team: Team?

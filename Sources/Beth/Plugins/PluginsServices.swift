@@ -8,7 +8,7 @@ struct PluginsServices {
     let settings: AppSettings
     let appModel: AppModel
 
-    var modelId: String { settings.modelId(for: .advisor) }
+    var modelId: String? { settings.modelId(for: .session) }
 
     var defaultDirectory: String {
         AskDirectory.resolve(
