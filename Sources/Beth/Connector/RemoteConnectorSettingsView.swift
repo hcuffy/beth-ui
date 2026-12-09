@@ -1,7 +1,7 @@
 import BethCore
 import SwiftUI
 
-struct GrokBotSettingsView: View {
+struct RemoteConnectorSettingsView: View {
     let host: ConnectorHost
     @State private var portText: String
     @State private var notificationsAllowed = true
@@ -16,7 +16,7 @@ struct GrokBotSettingsView: View {
         Form {
             Section {
                 Toggle(
-                    "Run the Grok Bot connector",
+                    "Run the remote connector",
                     isOn: Binding(
                         get: { settings.isEnabled },
                         set: { newValue in
@@ -40,10 +40,10 @@ struct GrokBotSettingsView: View {
                     "Beth listens on 127.0.0.1 only. You run your own tunnel (Cloudflare Tunnel, ngrok, Tailscale Funnel) and paste its public URL here."
                 )
             }
-            Section("Access token") { GrokBotTokenRow(host: host) }
-            Section("Connector setup") { GrokBotSetupSection(host: host) }
-            Section("Tools") { GrokBotToolsSection(settings: settings) }
-            Section("Call log") { GrokBotLogSection(log: host.log) }
+            Section("Access token") { RemoteConnectorTokenRow(host: host) }
+            Section("Connector setup") { RemoteConnectorSetupSection(host: host) }
+            Section("Tools") { RemoteConnectorToolsSection(settings: settings) }
+            Section("Call log") { RemoteConnectorLogSection(log: host.log) }
         }
         .formStyle(.grouped)
         .task { notificationsAllowed = await NotificationService.shared.isAuthorized() }

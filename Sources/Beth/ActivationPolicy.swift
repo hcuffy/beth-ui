@@ -7,16 +7,18 @@ enum ActivationPolicy {
 
     static func windowOpened() {
         openWindowCount += 1
-        NSApplication.shared.setActivationPolicy(.regular)
+        apply()
         NSApplication.shared.activate()
     }
 
     static func windowClosed() {
         openWindowCount = max(openWindowCount - 1, 0)
-        let showDockIcon = UserDefaults.standard.bool(forKey: AppSettings.showDockIconKey)
-        if openWindowCount == 0 && !showDockIcon {
-            NSApplication.shared.setActivationPolicy(.accessory)
-        }
+        apply()
+    }
+
+    static func apply() {
+        let showsDockIcon = UserDefaults.standard.bool(forKey: AppSettings.showDockIconKey)
+        NSApplication.shared.setActivationPolicy(showsDockIcon || openWindowCount > 0 ? .regular : .accessory)
     }
 
     static func bringToFront() {

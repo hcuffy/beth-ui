@@ -126,6 +126,5 @@ struct AIResolveSettingsTests {
         settings.aiResolveEnabled = true
         let reloaded = AppSettings(userDefaults: defaults)
         #expect(reloaded.aiResolveEnabled)
-        #expect(ModelRole.worker.additionalUse != nil && ModelRole.advisor.additionalUse == nil)
     }
 }

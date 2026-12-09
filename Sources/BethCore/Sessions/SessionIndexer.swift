@@ -22,9 +22,9 @@ public actor SessionIndexer {
         self.discovery = discovery
     }
 
-    public func refresh(now: Date = Date()) -> SessionIndex {
+    public func refresh(now: Date = Date(), runningConfigPaths: [String] = []) -> SessionIndex {
         expireStalePaths(now: now)
-        let configs = discovery.configDirectories()
+        let configs = discovery.configDirectories(runningConfigPaths: runningConfigPaths)
         var sessions: [IndexedSession] = []
         var seenPaths = Set<String>()
         for config in configs {

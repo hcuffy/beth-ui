@@ -45,7 +45,7 @@ struct SlackStatusView: View {
                         Image(systemName: "xmark")
                     }
                     .buttonStyle(.borderless)
-                    .help("Hide this hint")
+                    .tooltip("Hide this hint")
                     .accessibilityLabel("Hide the Slack setup hint")
                 }
                 .font(.callout)

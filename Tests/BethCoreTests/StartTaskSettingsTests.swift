@@ -46,7 +46,7 @@ struct StartTaskSettingsTests {
         #expect(reloaded.startTaskUsesWorktree)
         #expect(reloaded.startTaskLabel == "in-progress")
         let snapshot = reloaded.startTaskSettings
-        #expect(snapshot.advisorModelId == "claude-opus-5-5")
+        #expect(snapshot.sessionModelId == nil)
         #expect(snapshot.remoteConfiguration.githubBaseUrl == AppSettings.defaultGithubBaseUrl)
     }
 

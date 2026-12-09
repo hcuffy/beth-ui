@@ -8,7 +8,7 @@ struct InboxDetailView: View {
     var body: some View {
         switch entry.content {
         case .agent(let snapshot): AgentDetailView(snapshot: snapshot, coordinator: context.agents)
-        case .workItem(let item): TaskDetailView(item: item, coordinator: context.tasks)
+        case .workItem(let item): TaskDetailView(item: item, coordinator: context.tasks).id(item.id)
         case .slack(let item): SlackDetailView(item: item, coordinator: context.slack, marksSeenOnAppear: false)
         case .localTask(let task): LocalTaskDetailView(task: task) { context.markDone(entry) }
         }

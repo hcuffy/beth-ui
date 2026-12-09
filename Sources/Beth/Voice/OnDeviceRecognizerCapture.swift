@@ -16,12 +16,12 @@ actor OnDeviceRecognizerCapture: SpeechCapturing {
     private static let finishGrace: Duration = .seconds(3)
     private var active: Active?
 
-    static func supports(_ language: VoiceLanguage) -> Bool {
+    static func supports(_ language: SpeechLanguage) -> Bool {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.localeIdentifier)) else { return false }
         return recognizer.isAvailable && recognizer.supportsOnDeviceRecognition
     }
 
-    func start(language: VoiceLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
+    func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         guard Self.supports(language), let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.localeIdentifier)) else {
             throw .onDeviceUnavailable(language)
         }
@@ -65,7 +65,7 @@ actor OnDeviceRecognizerCapture: SpeechCapturing {
         }
     }
 
-    func installModel(for language: VoiceLanguage) async throws(VoiceError) {
+    func installModel(for language: SpeechLanguage) async throws(VoiceError) {
         throw .failed("Turn on dictation for \(language.title) in System Settings → Keyboard → Dictation, then try again.")
     }
 }

@@ -8,17 +8,53 @@ public struct TranscriptListing: Sendable, Equatable {
 public struct SessionDiscovery: Sendable {
     public static let defaultMaximumAge: TimeInterval = 30 * 24 * 3600
 
+    public static let configDirectoryVariable = "CLAUDE_CONFIG_DIR"
+
+    private static let configMarkers = ["projects", "plugins", "settings.json", ".claude.json"]
+
     private let homeDirectory: String
     private let maximumAge: TimeInterval
+    private let environment: [String: String]
 
-    public init(homeDirectory: String = NSHomeDirectory(), maximumAge: TimeInterval = SessionDiscovery.defaultMaximumAge) {
+    public init(
+        homeDirectory: String = NSHomeDirectory(), maximumAge: TimeInterval = SessionDiscovery.defaultMaximumAge,
+        environment: [String: String]? = nil
+    ) {
         self.homeDirectory = homeDirectory
         self.maximumAge = maximumAge
+        self.environment = environment ?? (homeDirectory == NSHomeDirectory() ? ProcessInfo.processInfo.environment : [:])
     }
 
     public var defaultConfigPath: String { homeDirectory + "/.claude" }
 
-    public func configDirectories() -> [ConfigDirectory] {
+    public func configDirectories(runningConfigPaths: [String] = []) -> [ConfigDirectory] {
+        var directories = homeConfigDirectories()
+        var seen = Set(directories.map(\.path))
+        let trusted = [environment[Self.configDirectoryVariable]].compactMap { $0 }.map { (path: $0, isReadOnly: false) }
+        let observed = runningConfigPaths.sorted().map { (path: $0, isReadOnly: true) }
+        for candidate in trusted + observed {
+            guard var directory = additionalConfigDirectory(candidate.path), seen.insert(directory.path).inserted else { continue }
+            directory.isReadOnly = candidate.isReadOnly
+            directories.append(directory)
+        }
+        return directories
+    }
+
+    private func additionalConfigDirectory(_ candidate: String) -> ConfigDirectory? {
+        let trimmed = ProcessListParser.trimmedTrailingSlash(candidate.trimmingCharacters(in: .whitespaces))
+        guard trimmed.hasPrefix("/") else { return nil }
+        let path = URL(fileURLWithPath: trimmed).standardized.path
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue,
+            Self.configMarkers.contains(where: { FileManager.default.fileExists(atPath: path + "/" + $0) })
+        else { return nil }
+        let name = (path as NSString).lastPathComponent
+        let isDefault = path == defaultConfigPath
+        let stripped = name.hasPrefix(".claude-") ? String(name.dropFirst(".claude-".count)) : String(name.drop { $0 == "." })
+        return ConfigDirectory(path: path, label: isDefault ? "default" : (stripped.isEmpty ? name : stripped), isDefault: isDefault)
+    }
+
+    private func homeConfigDirectories() -> [ConfigDirectory] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: homeDirectory)) ?? []
         return names.filter { $0 == ".claude" || $0.hasPrefix(".claude-") }.sorted().compactMap { name in
             let path = homeDirectory + "/" + name

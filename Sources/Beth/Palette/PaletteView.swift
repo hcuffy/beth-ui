@@ -4,18 +4,18 @@ import SwiftUI
 struct PaletteView: View {
     @State private var model: PaletteModel
     @FocusState private var isSearchFocused: Bool
-    private let advisorModelId: String
+    private let modelId: String?
 
     init(context: PaletteContext, dismiss: @escaping @MainActor (_ afterwards: (@MainActor () -> Void)?) -> Void) {
         _model = State(initialValue: PaletteModel(context: context, dismiss: dismiss))
-        advisorModelId = context.settings.modelId(for: .advisor)
+        modelId = context.settings.modelId(for: .session)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             if let pending = model.pendingAsk {
                 PaletteAskConfirmView(
-                    pending: pending, modelId: advisorModelId, confirm: { model.confirmAsk() }, cancel: { model.cancelAsk() })
+                    pending: pending, modelId: modelId, confirm: { model.confirmAsk() }, cancel: { model.cancelAsk() })
             } else {
                 searchField
                 Divider()
@@ -58,7 +58,7 @@ struct PaletteView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
-            .help("Close (Esc)")
+            .tooltip("Close (Esc)")
             .accessibilityLabel("Close command palette")
         }
         .padding(12)

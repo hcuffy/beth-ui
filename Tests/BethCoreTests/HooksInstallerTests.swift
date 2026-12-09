@@ -9,7 +9,7 @@ struct HooksInstallerTests {
     }
 
     private func installer() -> HooksInstaller {
-        HooksInstaller(command: "\"/tmp/Beth/hook.sh\"", now: { Date(timeIntervalSince1970: 1_700_000_000) })
+        HooksInstaller(command: "\"/tmp/Beth/hook.sh\"", homeDirectory: NSTemporaryDirectory(), now: { Date(timeIntervalSince1970: 1_700_000_000) })
     }
 
     @Test func applyBacksUpWritesAndKeepsPermissions() throws {

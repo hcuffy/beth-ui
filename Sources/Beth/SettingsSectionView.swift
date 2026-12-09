@@ -41,11 +41,17 @@ struct SettingsDetailView: View {
     private var content: some View {
         switch tab {
         case .general:
-            GeneralSettingsView(settings: services.settings, projectsStore: services.projectsStore, hotkeyHost: services.hotkeyHost)
+            GeneralSettingsView(settings: services.settings, hotkeyHost: services.hotkeyHost)
+        case .workspace:
+            WorkspaceSettingsView(settings: services.settings, projectsStore: services.projectsStore)
+        case .notifications:
+            NotificationsSettingsView(settings: services.settings)
         case .accounts:
             AccountsSettingsView(
                 settings: services.settings, secretStore: services.secretStore, customAccountsStore: services.customAccountsStore,
                 tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore, projectsStore: services.projectsStore)
+        case .tasks:
+            TaskLabelsSettingsView(settings: services.settings.tasks)
         case .agents:
             AgentsSettingsView(
                 settings: services.settings, sessionsStore: services.coordinator.sessionsStore, hooksManager: services.coordinator.hooksManager)
@@ -56,8 +62,8 @@ struct SettingsDetailView: View {
                 settings: services.settings, store: services.calendarCoordinator.store, coordinator: services.calendarCoordinator)
         case .voice:
             VoiceSettingsView(settings: services.settings)
-        case .grokBot:
-            GrokBotSettingsView(host: services.connectorHost)
+        case .remoteConnector:
+            RemoteConnectorSettingsView(host: services.connectorHost)
         case .insights:
             InsightsSettingsView(
                 settings: services.settings.insights, store: services.insightStore, projectsFolderPath: services.settings.projectsFolderPath)

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct VoiceSettingsView: View {
     @Bindable var settings: AppSettings
+
+    private var display: DisplayPreferences { settings.preferences.display }
     @State private var permissions = VoicePermissions(microphone: .notDetermined, speechRecognition: .notDetermined)
     @State private var hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess
 
@@ -25,10 +27,7 @@ struct VoiceSettingsView: View {
                     ForEach(PushToTalkKey.allCases) { key in Text(key.title).tag(key) }
                 }
                 .onChange(of: settings.pushToTalkKey) { VoiceCoordinator.shared.apply() }
-                Picker("Language", selection: $settings.voiceLanguage) {
-                    ForEach(VoiceLanguage.allCases) { language in Text(language.title).tag(language) }
-                }
-                .onChange(of: settings.voiceLanguage) { VoiceCoordinator.shared.apply() }
+                languagePicker
                 globalKeyRow
             }
             Section("Permissions") {
@@ -43,6 +42,32 @@ struct VoiceSettingsView: View {
         .formStyle(.grouped)
         .task { await refresh() }
         .onAppear { hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess }
+    }
+
+    private var languageBinding: Binding<SpeechLanguage> {
+        Binding(
+            get: { display.voiceLanguage(supported: SystemSpeechLocales.identifiers, currentLocale: Locale.current.identifier) },
+            set: { language in
+                display.chooseVoiceLanguage(language)
+                VoiceCoordinator.shared.apply()
+            }
+        )
+    }
+
+    private var languagePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Language", selection: languageBinding) {
+                ForEach(
+                    VoiceLanguageCatalog.options(
+                        supported: SystemSpeechLocales.identifiers, selected: languageBinding.wrappedValue, displayLocale: .current)
+                ) { language in
+                    Text(language.title).tag(language)
+                }
+            }
+            Text("Voice commands match English command titles only, whatever language you speak.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var globalKeyRow: some View {

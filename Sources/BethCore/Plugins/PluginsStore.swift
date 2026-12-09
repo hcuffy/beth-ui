@@ -10,10 +10,9 @@ public struct ClaudeLocation: Sendable, Equatable {
         self.searchPath = searchPath
     }
 
-    public static func locate() async -> ClaudeLocation? {
-        let resolver = await ExecutableSearchPath.shared.resolver()
-        guard let executable = resolver.resolve(PluginCommandPlan.commandName) else { return nil }
-        return ClaudeLocation(executable: executable, searchPath: resolver.pathValue)
+    public static func locate(configuration: ClaudeLocatorConfiguration? = nil) async -> ClaudeLocation? {
+        guard let configuration else { return await ClaudeLocator.locate() }
+        return ClaudeLocator(configuration: configuration).locate()
     }
 }
 

@@ -3,11 +3,14 @@ import Foundation
 public enum SessionResumeError: Error, Sendable, Equatable {
     case invalidSessionId
     case unknownConfigDirectory
+    case readOnlyConfigDirectory
 
     public var message: String {
         switch self {
         case .invalidSessionId: "This session has an invalid ID and cannot be resumed."
         case .unknownConfigDirectory: "This session belongs to a Claude config folder Beth does not know."
+        case .readOnlyConfigDirectory:
+            "This session belongs to a config folder found only in a running process. Beth lists it but does not resume it."
         }
     }
 }
@@ -33,6 +36,7 @@ public enum SessionResume {
         -> TerminalTabRequest
     {
         guard SessionIdentifier.isValid(request.session.id) else { throw .invalidSessionId }
+        guard !request.session.config.isReadOnly else { throw .readOnlyConfigDirectory }
         guard request.knownConfigs.contains(request.session.config) else { throw .unknownConfigDirectory }
         let command = TerminalLaunchCommand(script: request.isFork ? forkScript : resumeScript, arguments: [request.session.id])
         var isDirectory: ObjCBool = false

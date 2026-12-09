@@ -6,16 +6,20 @@ struct UninstallSection: View {
     @State private var model = UninstallModel.live()
 
     var body: some View {
-        Section("Uninstall") {
+        Section {
             HStack {
-                Text("Remove Beth and everything it added to this Mac.")
+                Label("Remove Beth and everything it added to this Mac.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Uninstall…", role: .destructive) {
                     Task { await model.begin() }
                 }
                 .disabled(model.phase != .idle)
+                .tooltip("Shows what will be removed first, then asks before it does anything.")
             }
+        } header: {
+            Text("Uninstall")
+                .foregroundStyle(.red)
         }
         .alert("A Claude session is still running. Continue?", isPresented: sessionWarningBinding) {
             Button("No", role: .cancel) { model.cancel() }
@@ -28,6 +32,7 @@ struct UninstallSection: View {
         }
         .onChange(of: model.phase) { _, phase in
             guard case .finished(let report) = phase, report.failures.isEmpty else { return }
+            RunMarker().finish()
             exit(0)
         }
     }

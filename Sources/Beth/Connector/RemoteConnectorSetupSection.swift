@@ -2,16 +2,18 @@ import AppKit
 import BethCore
 import SwiftUI
 
-struct GrokBotSetupSection: View {
+struct RemoteConnectorSetupSection: View {
     let host: ConnectorHost
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             valueRow(title: "URL", text: endpoint ?? "Enter the public URL above.", copyText: endpoint)
             valueRow(title: "Header", text: "Authorization: Bearer ••••••••", copyText: header)
-            Text("The install path in Grok Bot is not researched yet, so this is a generic remote MCP connector setup.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                "In your remote MCP client, add a custom remote MCP server. Use Streamable HTTP, paste the URL, and send the header with the access token. Then pick the tools it may use below."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
     }
 

@@ -12,11 +12,13 @@ public struct ConnectorToolCall: Sendable {
     public var name: String
     public var arguments: JsonValue?
     public var detail: ConnectorDetail
+    public var clientName: String?
 
-    public init(name: String, arguments: JsonValue? = nil, detail: ConnectorDetail) {
+    public init(name: String, arguments: JsonValue? = nil, detail: ConnectorDetail, clientName: String? = nil) {
         self.name = name
         self.arguments = arguments
         self.detail = detail
+        self.clientName = clientName
     }
 }
 
@@ -76,14 +78,14 @@ public struct ConnectorToolRunner: ConnectorToolRunning {
         case ConnectorTools.listToday.name:
             return ConnectorTodayBuilder.value(from: await data.today(), detail: call.detail)
         case ConnectorTools.addTask.name:
-            return try await addTask(arguments: call.arguments)
+            return try await addTask(call)
         default:
             throw .failed
         }
     }
 
-    private func addTask(arguments: JsonValue?) async throws(ConnectorToolError) -> JsonValue {
-        let parsed = try ConnectorToolArguments.addTask(arguments)
+    private func addTask(_ call: ConnectorToolCall) async throws(ConnectorToolError) -> JsonValue {
+        let parsed = try ConnectorToolArguments.addTask(call.arguments, clientName: call.clientName)
         let draft: LocalTaskDraft
         do {
             draft = try LocalTaskValidator.validated(parsed)

@@ -3,46 +3,32 @@ import SwiftUI
 
 struct ProjectsListView: View {
     @Bindable var projectsStore: ProjectsStore
+    let ignoredProjects: IgnoredProjectSettings
     @Bindable var appModel: AppModel
-    @FocusState private var isSearchFocused: Bool
+    @State private var isIgnoredExpanded = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            searchField
-            content
-        }
-        .navigationTitle("Projects")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { await projectsStore.refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+        content
+            .navigationTitle("Projects")
+            .searchable(text: $projectsStore.searchText, placement: .toolbar, prompt: "Search projects")
+            .toolbar {
+                ToolbarItem {
+                    HStack(spacing: 8) {
+                        if projectsStore.isScanning && !projectsStore.repositories.isEmpty {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Scanning projects")
+                        }
+                        Button {
+                            Task { await projectsStore.refresh() }
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .disabled(projectsStore.isScanning)
+                        .tooltip("Rescan the projects folder")
+                    }
                 }
-                .disabled(projectsStore.isScanning)
-                .help("Rescan the projects folder")
             }
-        }
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-            TextField("Search projects", text: $projectsStore.searchText)
-                .textFieldStyle(.plain)
-                .focused($isSearchFocused)
-            Button("Focus search") {
-                isSearchFocused = true
-            }
-            .keyboardShortcut("f", modifiers: .command)
-            .frame(width: 0, height: 0)
-            .opacity(0)
-            .accessibilityHidden(true)
-        }
-        .padding(8)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-        .padding(8)
     }
 
     @ViewBuilder
@@ -57,23 +43,80 @@ struct ProjectsListView: View {
             } description: {
                 Text("\(projectsStore.folderPath) does not exist. Choose another folder in Settings.")
             } actions: {
-                Button("Open Settings") { appModel.selection = .settings }
+                Button("Open Settings") {
+                    ActivationPolicy.bringToFront()
+                    appModel.settingsTab = .workspace
+                    appModel.selection = .settings
+                }
             }
         } else if projectsStore.repositories.isEmpty {
-            ContentUnavailableView(
-                "No repositories",
-                systemImage: "folder",
-                description: Text("No folder with a .git entry was found directly inside \(projectsStore.folderPath).")
-            )
+            ContentUnavailableView {
+                Label("No repositories", systemImage: "folder")
+            } description: {
+                Text(emptyDescription)
+            } actions: {
+                Button("Choose folder…") { ProjectFolderPicker.chooseFolder(for: projectsStore) }
+                    .tooltip("Pick a different projects folder")
+                if projectsStore.canScanDeeper {
+                    Button("Look deeper") { Task { await projectsStore.scanDeeper() } }
+                        .tooltip("Also look one folder level further down")
+                }
+            }
         } else if repositories.isEmpty {
             ContentUnavailableView.search(text: projectsStore.searchText)
         } else {
-            List(repositories, selection: $appModel.selectedProjectId) { repository in
-                ProjectRowView(repository: repository) {
-                    Task { await projectsStore.approve(path: repository.path) }
+            list(ignoredProjects.split(repositories))
+        }
+    }
+
+    private var emptyDescription: String {
+        let depth = projectsStore.scanDepth
+        let levels = depth == 1 ? "directly inside" : "within \(depth) folder levels of"
+        return "No folder with a .git entry was found \(levels) \(projectsStore.folderPath)."
+    }
+
+    private func list(_ split: ProjectSplit) -> some View {
+        List(selection: $appModel.selectedProjectId) {
+            ForEach(split.counted) { row($0) }
+            if !split.ignored.isEmpty {
+                Section {
+                    if showsIgnored {
+                        ForEach(split.ignored) { row($0) }
+                    }
+                } header: {
+                    ignoredHeader(count: split.ignored.count)
                 }
-                .tag(repository.path)
             }
         }
+    }
+
+    private var showsIgnored: Bool {
+        isIgnoredExpanded || !projectsStore.searchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func ignoredHeader(count: Int) -> some View {
+        Button {
+            isIgnoredExpanded.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: showsIgnored ? "chevron.down" : "chevron.right")
+                    .frame(width: 12)
+                Text("Ignored (\(count))")
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .tooltip("Show or hide ignored projects")
+        .accessibilityValue(showsIgnored ? "Expanded" : "Collapsed")
+    }
+
+    private func row(_ repository: GitRepository) -> some View {
+        ProjectRowView(
+            repository: repository, ignoredProjects: ignoredProjects, parentLabel: projectsStore.parentLabels[repository.path]
+        ) {
+            Task { await projectsStore.approve(path: repository.path) }
+        }
+        .tag(repository.path)
     }
 }

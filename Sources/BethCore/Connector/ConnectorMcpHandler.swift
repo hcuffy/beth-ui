@@ -33,7 +33,9 @@ final class ConnectorMcpHandler: Sendable {
         switch method {
         case "ping": return ConnectorRpcResponses.result(.object([:]), ConnectorRpcContext(id: id))
         case "tools/list": return ConnectorRpcResponses.result(listTools(config), ConnectorRpcContext(id: id))
-        case "tools/call": return await callTool(id: id, params: object["params"], config: config)
+        case "tools/call":
+            return await callTool(
+                CallRequest(id: id, params: object["params"], clientName: sessionId.flatMap(sessions.clientName(for:))), config: config)
         default:
             return ConnectorRpcResponses.error(
                 ConnectorRpcFailure(code: ConnectorRpcResponses.methodNotFound, message: "Method not found"), ConnectorRpcContext(id: id))
@@ -72,7 +74,7 @@ final class ConnectorMcpHandler: Sendable {
         guard let id else { return invalidRequest() }
         let requested = params?["protocolVersion"]?.stringValue ?? ""
         let version = Self.supportedProtocolVersions.contains(requested) ? requested : Self.latestProtocolVersion
-        guard let session = try? sessions.issue() else {
+        guard let session = try? sessions.issue(clientName: params?["clientInfo"]?["name"]?.stringValue) else {
             return ConnectorRpcResponses.error(
                 ConnectorRpcFailure(code: ConnectorRpcResponses.internalError, message: "Internal error"), ConnectorRpcContext(id: id, status: 500))
         }
@@ -88,14 +90,24 @@ final class ConnectorMcpHandler: Sendable {
         .object(["tools": .array(ConnectorTools.all.filter { config.enabledTools.contains($0.name) }.map(\.descriptor))])
     }
 
-    private func callTool(id: JsonValue, params: JsonValue?, config: ConnectorRuntimeConfig) async -> ConnectorMcpResult {
+    private struct CallRequest {
+        let id: JsonValue
+        let params: JsonValue?
+        let clientName: String?
+    }
+
+    private func callTool(_ request: CallRequest, config: ConnectorRuntimeConfig) async -> ConnectorMcpResult {
+        let id = request.id
+        let params = request.params
+        let clientName = request.clientName
         guard let name = params?["name"]?.stringValue, ConnectorTools.tool(named: name) != nil, config.enabledTools.contains(name) else {
             return ConnectorRpcResponses.error(
                 ConnectorRpcFailure(code: ConnectorRpcResponses.invalidParams, message: "Unknown or disabled tool"),
                 ConnectorRpcContext(id: id, call: ConnectorLoggedCall(tool: "-", outcome: .error)))
         }
         do {
-            let value = try await tools.run(ConnectorToolCall(name: name, arguments: params?["arguments"], detail: config.todayDetail))
+            let value = try await tools.run(
+                ConnectorToolCall(name: name, arguments: params?["arguments"], detail: config.todayDetail, clientName: clientName))
             return ConnectorRpcResponses.result(
                 ConnectorRpcResponses.toolResult(value), ConnectorRpcContext(id: id, call: ConnectorLoggedCall(tool: name, outcome: .allowed)))
         } catch .rejectedByUser {

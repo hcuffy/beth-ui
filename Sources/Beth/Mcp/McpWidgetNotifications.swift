@@ -30,6 +30,7 @@ extension NotificationService {
         content.sound = .default
         content.threadIdentifier = McpWidgetNotifications.threadIdentifier
         content.categoryIdentifier = McpWidgetNotifications.categoryIdentifier
+        guard !isSilenced(content) else { return }
         try? await center.add(UNNotificationRequest(identifier: "mcp.widget.\(widget.id.uuidString)", content: content, trigger: nil))
     }
 }

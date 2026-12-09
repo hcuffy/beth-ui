@@ -39,11 +39,13 @@ public struct WorktreeRequest: Sendable, Equatable {
     public var branch: String
     public var path: String
     public var defaultBranch: String
+    public var remote: String
 
-    public init(branch: String, path: String, defaultBranch: String) {
+    public init(branch: String, path: String, defaultBranch: String, remote: String = GitRepositoryQueries.fallbackRemoteName) {
         self.branch = branch
         self.path = path
         self.defaultBranch = defaultBranch
+        self.remote = remote
     }
 }
 
@@ -60,13 +62,15 @@ public enum GitAction: Sendable, Equatable {
     case resetHard(target: String)
     case continueOperation(RepositoryOperation)
     case abortOperation(RepositoryOperation)
-    case fetchOrigin
-    case switchToNewBranch(branch: String, defaultBranch: String)
+    case fetchRemote(String)
+    case switchToNewBranch(branch: String, defaultBranch: String, remote: String = GitRepositoryQueries.fallbackRemoteName)
     case addWorktree(WorktreeRequest)
+
+    public static var fetchOrigin: GitAction { .fetchRemote(GitRepositoryQueries.fallbackRemoteName) }
 
     public var usesNetwork: Bool {
         switch self {
-        case .pull, .pullRebase, .push, .pushToOrigin, .fetchOrigin: true
+        case .pull, .pullRebase, .push, .pushToOrigin, .fetchRemote: true
         default: false
         }
     }
@@ -85,7 +89,7 @@ public enum GitAction: Sendable, Equatable {
         case .resetHard: "Reset (hard)"
         case .continueOperation(let operation): "Continue \(operation.commandName)"
         case .abortOperation(let operation): "Abort \(operation.commandName)"
-        case .fetchOrigin: "Fetch"
+        case .fetchRemote: "Fetch"
         case .switchToNewBranch: "Create branch"
         case .addWorktree: "Add worktree"
         }
@@ -95,6 +99,7 @@ public enum GitAction: Sendable, Equatable {
 public enum GitActionError: Error, Equatable {
     case invalidBranch(String)
     case invalidTarget(String)
+    case invalidRemote(String)
     case invalidStashIndex(Int)
     case missingUpstream
 }

@@ -19,10 +19,10 @@ struct InsightsView: View {
         .navigationTitle("Insights")
         .sheet(item: $pendingSend) { pending in
             InsightSendSheet(
-                pending: pending, modelId: settings.modelId(for: .advisor),
+                pending: pending, modelId: settings.modelId(for: .session),
                 send: {
                     pendingSend = nil
-                    opener.openClaudeInPlanMode(in: pending.directory, modelId: settings.modelId(for: .advisor), prompt: pending.prompt)
+                    opener.openClaudeInPlanMode(in: pending.directory, modelId: settings.modelId(for: .session), prompt: pending.prompt)
                 },
                 cancel: { pendingSend = nil })
         }

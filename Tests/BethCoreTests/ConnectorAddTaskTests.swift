@@ -34,6 +34,54 @@ struct ConnectorAddTaskTests {
         return try #require(result.response.headers["Mcp-Session-Id"])
     }
 
+    private func clientSession(_ handler: ConnectorMcpHandler, clientName: JsonValue) async throws -> String {
+        let params: [String: JsonValue] = ["clientInfo": .object(["name": clientName, "version": .string("1")])]
+        let result = await handler.handle(
+            body: ConnectorFixtures.body("initialize", params: params), sessionId: nil,
+            config: ConnectorFixtures.config(tools: ConnectorFixtures.allTools))
+        return try #require(result.response.headers["Mcp-Session-Id"])
+    }
+
+    private func callAddTask(_ handler: ConnectorMcpHandler, session: String) async -> ConnectorMcpResult {
+        let params: [String: JsonValue] = ["name": .string("add_task"), "arguments": .object(["title": .string("Buy milk")])]
+        return await handler.handle(
+            body: ConnectorFixtures.body("tools/call", params: params), sessionId: session,
+            config: ConnectorFixtures.config(tools: ConnectorFixtures.allTools))
+    }
+
+    @Test func clientNameFromInitializeIsRecordedOnTheTaskOrigin() async throws {
+        let probe = AddTaskProbe()
+        let handler = makeHandler(probe)
+        let session = try await clientSession(handler, clientName: .string("Example\nClient\u{1B}"))
+        let result = await callAddTask(handler, session: session)
+        #expect(!isError(result))
+        let task = try #require(probe.store.tasks.first)
+        #expect(task.origin == LocalTaskOrigin(clientName: "Example Client"))
+        #expect(task.origin.title == "Remote connector (Example Client)")
+        #expect(probe.approvals.first?.summary == "Add task: Buy milk")
+    }
+
+    @Test func missingOrInvalidClientNameFallsBackToTheGenericOrigin() async throws {
+        for name in [JsonValue.null, .number(5), .string("  "), .object([:])] {
+            let probe = AddTaskProbe()
+            let handler = makeHandler(probe)
+            let session = try await clientSession(handler, clientName: name)
+            _ = await callAddTask(handler, session: session)
+            #expect(probe.store.tasks.first?.origin == .remoteConnector)
+        }
+        let probe = AddTaskProbe()
+        _ = try await call(makeHandler(probe), arguments: .object(["title": .string("x")]))
+        #expect(probe.store.tasks.first?.origin == .remoteConnector)
+    }
+
+    @Test func clientNameIsCappedAtTheLimit() async throws {
+        let probe = AddTaskProbe()
+        let handler = makeHandler(probe)
+        let session = try await clientSession(handler, clientName: .string(String(repeating: "n", count: 1000)))
+        _ = await callAddTask(handler, session: session)
+        #expect(probe.store.tasks.first?.origin.clientName?.count == LocalTaskOrigin.clientNameLimit)
+    }
+
     private func call(_ handler: ConnectorMcpHandler, arguments: JsonValue?) async throws -> ConnectorMcpResult {
         var params: [String: JsonValue] = ["name": .string("add_task")]
         if let arguments { params["arguments"] = arguments }
@@ -133,7 +181,7 @@ struct ConnectorAddTaskTests {
         let task = try #require(probe.store.tasks.first)
         #expect(task.title == "Buy milk")
         #expect(task.note == "two\nlines")
-        #expect(task.origin == .grokBot)
+        #expect(task.origin == .remoteConnector)
         let structured = ConnectorFixtures.json(result.response)?["result"]?["structuredContent"]
         #expect(structured == .object(["added": .bool(true), "id": .string(task.id), "title": .string("Buy milk")]))
         #expect(probe.approvals.first?.summary == "Add task: Buy milk — Note: two\nlines")
@@ -142,7 +190,7 @@ struct ConnectorAddTaskTests {
 
     @Test func aFullStoreFailsTheCallAfterApproval() async throws {
         let probe = AddTaskProbe()
-        for index in 0..<LocalTaskValidator.maximumTasks { try probe.store.add(LocalTaskDraft(title: "t\(index)", origin: .grokBot)) }
+        for index in 0..<LocalTaskValidator.maximumTasks { try probe.store.add(LocalTaskDraft(title: "t\(index)", origin: .remoteConnector)) }
         let result = try await call(makeHandler(probe), arguments: .object(["title": .string("one more")]))
         #expect(isError(result))
         #expect(result.call?.outcome == .error)

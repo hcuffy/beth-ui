@@ -66,6 +66,10 @@ public struct WorkItem: Identifiable, Equatable, Hashable, Codable, Sendable {
     public var projectPath: String?
     public var state: String
     public var labels: [String]
+    public var labelColors: [String: String]
+    public var priority: String?
+    public var createdAt: Date
+    public var assignedAt: Date
     public var body: String
     public var updatedAt: Date
     public var checkStatus: CheckStatus?
@@ -86,6 +90,10 @@ public struct WorkItem: Identifiable, Equatable, Hashable, Codable, Sendable {
         self.projectPath = nil
         self.state = ""
         self.labels = []
+        self.labelColors = [:]
+        self.priority = nil
+        self.createdAt = .distantPast
+        self.assignedAt = .distantPast
         self.body = ""
         self.updatedAt = .distantPast
         self.checkStatus = nil
@@ -135,6 +143,7 @@ public protocol TaskClient: Sendable {
     var source: TaskSource { get }
     func currentAccount() async throws(TaskClientError) -> TaskAccount
     func assignedItems() async throws(TaskClientError) -> [WorkItem]
+    func fetchAssigned() async throws(TaskClientError) -> TaskFetchResult
 }
 
 public protocol CodeHost: TaskClient {

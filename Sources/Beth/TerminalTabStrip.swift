@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TerminalTabStrip: View {
     let opener: TerminalOpener
+    let theme: TerminalTheme
 
     private var store: TerminalSessionStore { opener.terminalStore }
 
@@ -17,7 +18,7 @@ struct TerminalTabStrip: View {
                 Image(systemName: "plus")
             }
             .buttonStyle(.borderless)
-            .help("New terminal tab")
+            .tooltip("New terminal tab")
             .accessibilityLabel("New terminal tab")
             Spacer()
             Button {
@@ -26,13 +27,13 @@ struct TerminalTabStrip: View {
                 Image(systemName: "chevron.down")
             }
             .buttonStyle(.borderless)
-            .help("Hide terminal")
+            .tooltip("Hide terminal")
             .accessibilityLabel("Hide terminal")
         }
-        .foregroundStyle(.white.opacity(0.75))
+        .foregroundStyle(Color.primary.opacity(0.75))
         .padding(.horizontal, 8)
         .frame(height: 30)
-        .background(TerminalTheme.stripColor)
+        .background(theme.stripColor)
     }
 }
 
@@ -61,7 +62,7 @@ struct TerminalTabButton: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(isSelected ? Color.white.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 6))
+        .background(isSelected ? Color.primary.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 6))
         .contentShape(.rect)
         .onTapGesture {
             store.selectedTabId = tab.id

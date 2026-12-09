@@ -11,7 +11,7 @@ struct MeetingRowView: View {
             Text(formatter.time(event.startDate))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
+                .frame(minWidth: 64, alignment: .leading)
             CalendarColorDot(color: event.calendar.color)
             Text(event.displayTitle)
                 .lineLimit(1)

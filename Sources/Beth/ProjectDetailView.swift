@@ -4,7 +4,7 @@ import SwiftUI
 struct ProjectDetailView: View {
     let repository: GitRepository
     let opener: TerminalOpener
-    let advisorModelId: String
+    let modelId: String?
     let approval: ApprovalActions
     @Environment(GitActionsStore.self) private var gitActions
 
@@ -12,7 +12,7 @@ struct ProjectDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
-                ProjectActionsView(repository: repository, opener: opener, advisorModelId: advisorModelId)
+                ProjectActionsView(repository: repository, opener: opener, modelId: modelId)
                 if repository.trust == .needsApproval {
                     ApprovalBadgeView(onApprove: approval.approve)
                 }
@@ -53,8 +53,12 @@ struct ProjectDetailView: View {
                         Text("Status not scanned")
                             .foregroundStyle(.secondary)
                     } else {
-                        Text(repository.isDirty ? "\(repository.changedFileCount) changed files" : "Clean")
-                            .foregroundStyle(repository.isDirty ? .orange : .secondary)
+                        if repository.isDirty {
+                            ChangedFilesBadge(text: "\(repository.changedFileCount) changed files", count: repository.changedFileCount)
+                        } else {
+                            Text("Clean")
+                                .foregroundStyle(.secondary)
+                        }
                         if let aheadBehind = repository.aheadBehind {
                             AheadBehindView(aheadBehind: aheadBehind)
                         } else {

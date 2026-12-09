@@ -66,7 +66,7 @@ struct McpServerLoginView: View {
             Spacer()
             Button("Log in") { Task { await coordinator.login(accountId: account.id) } }
                 .controlSize(.small)
-                .help("Opens a login page at \(host)")
+                .tooltip("Opens a login page at \(host)")
                 .accessibilityLabel("Log in to \(accountName)")
                 .accessibilityHint("Opens a login page at \(host)")
         }

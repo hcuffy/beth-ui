@@ -14,9 +14,12 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        RunMarker().finish()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let showDockIcon = UserDefaults.standard.bool(forKey: AppSettings.showDockIconKey)
-        NSApplication.shared.setActivationPolicy(showDockIcon ? .regular : .accessory)
+        ActivationPolicy.apply()
         NotificationService.shared.installDelegate()
     }
 }

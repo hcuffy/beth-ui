@@ -12,8 +12,11 @@ struct StartTaskModelTests {
         return GitRepository(path: path, status: status, listings: listings)
     }
 
-    private func model(repositories: [GitRepository]) -> StartTaskModel {
+    private func model(repositories: [GitRepository], remotes: String = "origin\n") -> StartTaskModel {
         let commands = FakeCommandRunner { request in
+            if GitInvocation.subcommand(of: request) == "remote", !request.arguments.contains("get-url") {
+                return CommandResult(standardOutput: remotes)
+            }
             if request.arguments.contains("get-url") { return CommandResult(standardOutput: "https://github.com/example/app.git\n") }
             if request.arguments.contains("symbolic-ref") { return CommandResult(standardOutput: "origin/main\n") }
             return CommandResult(standardOutput: "")
@@ -60,5 +63,17 @@ struct StartTaskModelTests {
         #expect(text.contains("git switch --no-track -c feature/7-add-export --end-of-options origin/main"))
         subject.setUsesWorktree(true)
         #expect(subject.stepDescription(.createBranch).contains("git worktree add"))
+    }
+
+    @Test func aMissingRemoteBlocksStartOnlyWhileTheBranchStepIsOn() async {
+        let subject = model(repositories: [repository("/work/a")], remotes: "")
+        await subject.load()
+        await subject.selectRepository(path: "/work/a")
+        #expect(subject.remoteProblem == .noRemote)
+        #expect(subject.isBlockedByRemote)
+        #expect(!subject.canStart)
+        subject.setEnabled(false, for: .createBranch)
+        #expect(!subject.isBlockedByRemote)
+        #expect(subject.canStart)
     }
 }

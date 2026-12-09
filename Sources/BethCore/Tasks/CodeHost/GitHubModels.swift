@@ -7,6 +7,7 @@ struct GitHubUser: Decodable {
 
 struct GitHubLabel: Decodable {
     var name: String
+    var color: String?
 }
 
 struct GitHubPullRequestMarker: Decodable {}
@@ -20,6 +21,7 @@ struct GitHubIssue: Decodable {
     var labels: [GitHubLabel]?
     var body: String?
     var updatedAt: String?
+    var createdAt: String?
     var pullRequest: GitHubPullRequestMarker?
 
     func workItem(kind: WorkItemKind) -> WorkItem? {
@@ -28,6 +30,8 @@ struct GitHubIssue: Decodable {
         item.projectPath = projectPath
         item.state = state ?? ""
         item.labels = (labels ?? []).map(\.name)
+        item.labelColors = LabelHex.dictionary((labels ?? []).map { ($0.name, $0.color) })
+        item.createdAt = CodeHostJson.date(createdAt)
         item.body = CodeHostJson.capped(body)
         item.updatedAt = CodeHostJson.date(updatedAt)
         return item

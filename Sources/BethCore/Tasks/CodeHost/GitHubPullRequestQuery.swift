@@ -1,16 +1,31 @@
 import Foundation
 
+struct GitHubPullRequestCursor: Sendable {
+    var assignedAfter: String?
+    var reviewsAfter: String?
+    var includesAssigned = true
+    var includesReviews = true
+}
+
+struct GitHubPullRequestPage {
+    var assigned: [WorkItem]
+    var reviews: [WorkItem]
+    var next: GitHubPullRequestCursor?
+}
+
 enum GitHubPullRequestQuery {
     static let text = """
-        query {
-          assigned: search(query: "is:open is:pr archived:false assignee:@me", type: ISSUE, first: 50) { nodes { ...pullRequestFields } }
-          reviews: search(query: "is:open is:pr archived:false review-requested:@me", type: ISSUE, first: 50) { nodes { ...pullRequestFields } }
+        query($includeAssigned: Boolean!, $includeReviews: Boolean!, $assignedAfter: String, $reviewsAfter: String) {
+          assigned: search(query: "is:open is:pr archived:false assignee:@me", type: ISSUE, first: 50, after: $assignedAfter)
+            @include(if: $includeAssigned) { nodes { ...pullRequestFields } pageInfo { hasNextPage endCursor } }
+          reviews: search(query: "is:open is:pr archived:false review-requested:@me", type: ISSUE, first: 50, after: $reviewsAfter)
+            @include(if: $includeReviews) { nodes { ...pullRequestFields } pageInfo { hasNextPage endCursor } }
         }
         fragment pullRequestFields on SearchResultItem {
           ... on PullRequest {
-            number title url isDraft state updatedAt body
+            number title url isDraft state createdAt updatedAt body
             repository { nameWithOwner }
-            labels(first: 20) { nodes { name } }
+            labels(first: 20) { nodes { name color } }
             reviewDecision
             approvals: reviews(states: APPROVED) { totalCount }
             commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -18,17 +33,43 @@ enum GitHubPullRequestQuery {
         }
         """
 
-    static func body() throws(TaskClientError) -> Data {
-        guard let data = try? JSONEncoder().encode(["query": text]) else { throw .remote(message: "The request is invalid.") }
+    private struct Variables: Encodable {
+        var includeAssigned: Bool
+        var includeReviews: Bool
+        var assignedAfter: String?
+        var reviewsAfter: String?
+    }
+
+    private struct Payload: Encodable {
+        var query: String
+        var variables: Variables
+    }
+
+    static func body(cursor: GitHubPullRequestCursor = GitHubPullRequestCursor()) throws(TaskClientError) -> Data {
+        let variables = Variables(
+            includeAssigned: cursor.includesAssigned, includeReviews: cursor.includesReviews,
+            assignedAfter: cursor.assignedAfter, reviewsAfter: cursor.reviewsAfter)
+        guard let data = try? JSONEncoder().encode(Payload(query: text, variables: variables)) else {
+            throw .remote(message: "The request is invalid.")
+        }
         return data
     }
 
-    static func items(from data: Data) throws(TaskClientError) -> (assigned: [WorkItem], reviews: [WorkItem]) {
+    static func page(from data: Data) throws(TaskClientError) -> GitHubPullRequestPage {
         let answer = try CodeHostJson.decode(GitHubGraphQlAnswer.self, from: data)
         guard let content = answer.data else { throw .remote(message: "GitHub rejected the pull request query.") }
-        return (
-            content.assigned?.nodes.compactMap { $0.workItem(kind: .changeRequest) } ?? [],
-            content.reviews?.nodes.compactMap { $0.workItem(kind: .reviewRequest) } ?? []
+        let assignedAfter = content.assigned?.nextCursor
+        let reviewsAfter = content.reviews?.nextCursor
+        let next =
+            assignedAfter == nil && reviewsAfter == nil
+            ? nil
+            : GitHubPullRequestCursor(
+                assignedAfter: assignedAfter, reviewsAfter: reviewsAfter, includesAssigned: assignedAfter != nil, includesReviews: reviewsAfter != nil
+            )
+        return GitHubPullRequestPage(
+            assigned: content.assigned?.nodes.compactMap { $0.workItem(kind: .changeRequest) } ?? [],
+            reviews: content.reviews?.nodes.compactMap { $0.workItem(kind: .reviewRequest) } ?? [],
+            next: next
         )
     }
 }
@@ -42,8 +83,19 @@ struct GitHubGraphQlData: Decodable {
     var reviews: GitHubGraphQlSearch?
 }
 
+struct GitHubGraphQlPageInfo: Decodable {
+    var hasNextPage: Bool?
+    var endCursor: String?
+}
+
 struct GitHubGraphQlSearch: Decodable {
     var nodes: [GitHubPullRequestNode]
+    var pageInfo: GitHubGraphQlPageInfo?
+
+    var nextCursor: String? {
+        guard pageInfo?.hasNextPage == true, let cursor = pageInfo?.endCursor, !cursor.isEmpty else { return nil }
+        return cursor
+    }
 }
 
 struct GitHubGraphQlRepository: Decodable {
@@ -81,6 +133,7 @@ struct GitHubPullRequestNode: Decodable {
     var isDraft: Bool?
     var state: String?
     var updatedAt: String?
+    var createdAt: String?
     var body: String?
     var repository: GitHubGraphQlRepository?
     var labels: GitHubGraphQlLabels?
@@ -94,6 +147,8 @@ struct GitHubPullRequestNode: Decodable {
         item.projectPath = repository?.nameWithOwner
         item.state = (state ?? "").lowercased()
         item.labels = (labels?.nodes ?? []).map(\.name)
+        item.labelColors = LabelHex.dictionary((labels?.nodes ?? []).map { ($0.name, $0.color) })
+        item.createdAt = CodeHostJson.date(createdAt)
         item.body = CodeHostJson.capped(body)
         item.updatedAt = CodeHostJson.date(updatedAt)
         item.isDraft = isDraft ?? false

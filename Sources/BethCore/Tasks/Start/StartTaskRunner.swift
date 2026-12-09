@@ -42,9 +42,11 @@ public struct StartTaskRunnerDependencies: Sendable {
 
 public struct StartTaskRunner: Sendable {
     private let dependencies: StartTaskRunnerDependencies
+    private let remoteOverrides: [String: GitRemoteOverride]
 
-    public init(dependencies: StartTaskRunnerDependencies) {
+    public init(dependencies: StartTaskRunnerDependencies, remoteOverrides: [String: GitRemoteOverride] = [:]) {
         self.dependencies = dependencies
+        self.remoteOverrides = remoteOverrides
     }
 
     public func run(_ plan: StartTaskPlan) async -> StartTaskResult {
@@ -88,16 +90,26 @@ public struct StartTaskRunner: Sendable {
     }
 
     private func createBranch(_ plan: StartTaskPlan, in repository: GitRepository) async -> StartTaskStepOutcome {
-        let fetch = await dependencies.git.perform(.fetchOrigin, in: repository)
+        let override = remoteOverrides[repository.path]
+        let remote: String
+        do {
+            remote = try await dependencies.queries.resolveRemote(path: repository.path, override: override)
+        } catch {
+            return .failed(error.message)
+        }
+        let fetch = await dependencies.git.perform(.fetchRemote(remote), in: repository)
         if let failure = Self.failure(fetch) { return .failed(failure) }
-        guard let defaultBranch = await dependencies.queries.defaultRemoteBranch(path: repository.path) else {
-            return .failed("The default branch of origin could not be found.")
+        let defaultBranch: String
+        do {
+            defaultBranch = try await dependencies.queries.resolveDefaultBranch(path: repository.path, remote: remote, override: override)
+        } catch {
+            return .failed(error.message)
         }
         let action: GitAction
         if plan.useWorktree, let path = plan.worktreePath {
-            action = .addWorktree(WorktreeRequest(branch: plan.branchName, path: path, defaultBranch: defaultBranch))
+            action = .addWorktree(WorktreeRequest(branch: plan.branchName, path: path, defaultBranch: defaultBranch, remote: remote))
         } else {
-            action = .switchToNewBranch(branch: plan.branchName, defaultBranch: defaultBranch)
+            action = .switchToNewBranch(branch: plan.branchName, defaultBranch: defaultBranch, remote: remote)
         }
         let outcome = await dependencies.git.perform(action, in: repository)
         return Self.failure(outcome).map(StartTaskStepOutcome.failed) ?? .succeeded

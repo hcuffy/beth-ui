@@ -16,8 +16,17 @@ struct GitPushPolicyTests {
     @Test func defaultsAndMessage() {
         #expect(GitPushPolicy.defaultProtectedBranches == ["main", "master", "trunk", "develop"])
         #expect(GitPushPolicy.message(for: "main") == "Pushing to main is blocked in Beth. Open a pull request instead.")
-        #expect(GitPushPolicy.branchName(fromRemoteReference: "origin/release/1") == "release/1")
-        #expect(GitPushPolicy.branchName(fromRemoteReference: "main") == nil)
+        #expect(GitPushPolicy.branchName(fromRemoteReference: "origin/release/1", remote: "origin") == "release/1")
+        #expect(GitPushPolicy.branchName(fromRemoteReference: "main", remote: "origin") == nil)
+    }
+
+    @Test func remoteNamesWithASlashAreStrippedWhole() {
+        #expect(GitPushPolicy.branchName(fromRemoteReference: "team/fork/develop", remote: "team/fork") == "develop")
+        #expect(GitPushPolicy.branchName(fromRemoteReference: "remotes/origin/main", remote: "origin") == "main")
+        #expect(GitPushPolicy.branchName(fromRemoteReference: "other/main", remote: "origin") == nil)
+        let remoteDefault = GitPushPolicy.branchName(fromRemoteReference: "team/fork/release", remote: "team/fork")
+        #expect(remoteDefault == "release")
+        #expect(GitPushPolicy().blockedBranch(candidates: ["release"], remoteDefault: remoteDefault) == "release")
     }
 
     @Test func pushToOriginOfMainIsRefusedAndNothingIsPushed() async throws {

@@ -18,6 +18,7 @@ final class AppModel {
     var selectedMeetingId: String?
     var selectedTaskId: String?
     var tasksScope: TaskScope = .all
+    var taskFilter = TaskFilter()
     var selectedSlackId: String?
     var selectedInboxId: String?
     var selectedMcpToolId: String?

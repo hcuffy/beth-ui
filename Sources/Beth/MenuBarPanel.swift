@@ -17,47 +17,11 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(MenuBarLayout.blocks(for: services), id: \.self) { block in
+            ForEach(visibleBlocks, id: \.self) { block in
                 blockView(block)
             }
             Divider()
-            HStack {
-                Button("Open Beth") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                }
-                .keyboardShortcut(.defaultAction)
-                Button("Palette") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                    inboxContext.appModel.isPaletteVisible = true
-                }
-                .keyboardShortcut("k", modifiers: .command)
-                .help(AppShortcut.commandPalette.tooltip)
-                if VoiceCoordinator.shared.isEnabled {
-                    Button {
-                        VoiceCoordinator.shared.toggleFromButton()
-                    } label: {
-                        Image(systemName: "mic")
-                    }
-                    .help("Start voice input. Click Done in the capsule when you finish.")
-                    .accessibilityLabel("Start voice input")
-                }
-                Button("New terminal") {
-                    openWindow(id: "main")
-                    NSApplication.shared.activate()
-                    opener.openNewTab()
-                }
-                Spacer()
-                Button("Settings") {
-                    ActivationPolicy.bringToFront()
-                    openWindow(id: "main")
-                    opener.appModel.selection = .settings
-                }
-                Button("Quit") {
-                    NSApplication.shared.terminate(nil)
-                }
-            }
+            footer
         }
         .padding(16)
         .frame(width: 360)
@@ -75,6 +39,80 @@ struct MenuBarPanel: View {
             tmetricStore.viewerDisappeared()
             tasksCoordinator.store.viewerDisappeared()
             slackCoordinator.store.viewerDisappeared()
+        }
+    }
+
+    private var visibleBlocks: [MenuBarBlock] {
+        MenuBarLayout.blocks(for: services).filter { inboxContext.tasks.settings.alerts.isShown(AlertArea(block: $0)) }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(footerItems.chunked(into: 3).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 8) {
+                    ForEach(row) { item in
+                        footerButton(item)
+                    }
+                }
+            }
+        }
+    }
+
+    private var footerItems: [FooterItem] {
+        var items = [
+            FooterItem(id: "open", title: "Open Beth", tooltip: "Open the main window", shortcut: .defaultAction) {
+                openWindow(id: "main")
+                NSApplication.shared.activate()
+            },
+            FooterItem(
+                id: "palette", title: "Palette", tooltip: AppShortcut.commandPalette.tooltip, shortcut: KeyboardShortcut("k", modifiers: .command)
+            ) {
+                openWindow(id: "main")
+                NSApplication.shared.activate()
+                inboxContext.appModel.isPaletteVisible = true
+            },
+            FooterItem(id: "terminal", title: "New terminal", tooltip: "Open a new terminal tab in Beth") {
+                openWindow(id: "main")
+                NSApplication.shared.activate()
+                opener.openNewTab()
+            },
+            FooterItem(id: "settings", title: "Settings", tooltip: "Open Beth's settings") {
+                ActivationPolicy.bringToFront()
+                openWindow(id: "main")
+                opener.appModel.selection = .settings
+            },
+        ]
+        if VoiceCoordinator.shared.isEnabled {
+            items.append(
+                FooterItem(
+                    id: "voice", title: "Voice", systemImage: "mic", tooltip: "Start voice input. Click Done in the capsule when you finish.",
+                    accessibilityLabel: "Start voice input"
+                ) {
+                    VoiceCoordinator.shared.toggleFromButton()
+                })
+        }
+        items.append(
+            FooterItem(id: "quit", title: "Quit", tooltip: "Quit Beth and stop its notifications") {
+                NSApplication.shared.terminate(nil)
+            })
+        return items
+    }
+
+    private func footerButton(_ item: FooterItem) -> some View {
+        Button(action: item.action) {
+            footerLabel(item).frame(maxWidth: .infinity)
+        }
+        .keyboardShortcut(item.shortcut)
+        .tooltip(item.tooltip)
+        .accessibilityLabel(item.accessibilityLabel ?? item.title)
+    }
+
+    @ViewBuilder
+    private func footerLabel(_ item: FooterItem) -> some View {
+        if let systemImage = item.systemImage {
+            Label(item.title, systemImage: systemImage)
+        } else {
+            Text(item.title)
         }
     }
 
@@ -119,5 +157,22 @@ struct MenuBarPanel: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+private struct FooterItem: Identifiable {
+    let id: String
+    let title: String
+    var systemImage: String?
+    let tooltip: String
+    var shortcut: KeyboardShortcut?
+    var accessibilityLabel: String?
+    let action: () -> Void
+
+}
+
+extension Array {
+    fileprivate func chunked(into size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
     }
 }

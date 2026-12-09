@@ -10,7 +10,7 @@ struct QuietHoursSettings: View {
             DatePicker("From", selection: time($settings.quietHoursStartMinute), displayedComponents: .hourAndMinute)
             DatePicker("Until", selection: time($settings.quietHoursEndMinute), displayedComponents: .hourAndMinute)
             Text(
-                "Applies to Slack, task, agent and Grok Bot notifications. Items still appear in the Inbox. A Grok Bot request that cannot be shown during quiet hours is refused and nothing is done."
+                "Applies to Slack, task, agent and remote connector notifications. Items still appear in the Inbox. A remote connector request that cannot be shown during quiet hours is refused and nothing is done."
             )
             .font(.callout)
             .foregroundStyle(.secondary)

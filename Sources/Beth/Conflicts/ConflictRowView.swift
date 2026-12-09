@@ -51,7 +51,7 @@ struct ConflictRowView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(proposal.lines.enumerated()), id: \.offset) { _, line in
                         Text(line.isEmpty ? " " : line)
-                            .font(.system(size: ConflictMetrics.fontSize, design: .monospaced))
+                            .font(.callout.monospaced())
                             .lineLimit(1)
                             .frame(height: ConflictMetrics.lineHeight, alignment: .leading)
                     }
@@ -98,7 +98,7 @@ struct ConflictRowView: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .frame(width: 24, height: 18)
-                    .help("Accept both")
+                    .tooltip("Accept both")
                 }
             }
         }
@@ -111,11 +111,11 @@ struct ConflictRowView: View {
     private func gutterButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .frame(width: 24, height: 18)
         }
         .buttonStyle(.borderless)
-        .help(help)
+        .tooltip(help)
         .accessibilityLabel(help)
     }
 }
@@ -129,7 +129,7 @@ struct ConflictSideCell: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line.isEmpty ? " " : line)
-                    .font(.system(size: ConflictMetrics.fontSize, design: .monospaced))
+                    .font(.callout.monospaced())
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(height: ConflictMetrics.lineHeight, alignment: .leading)

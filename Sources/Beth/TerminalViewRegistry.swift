@@ -8,12 +8,25 @@ final class TerminalViewRegistry: NSObject, LocalProcessTerminalViewDelegate {
     private var views: [UUID: LocalProcessTerminalView] = [:]
     private var identifiers: [ObjectIdentifier: UUID] = [:]
     private var clipboardGuards: [UUID: TerminalClipboardGuard] = [:]
+    private var appliedThemes: [UUID: TerminalTheme] = [:]
+    private(set) var theme = TerminalTheme(style: TerminalStyle(appearance: .system, fontSize: TerminalStyle.defaultFontSize, systemIsDark: true))
+    let display: DisplayPreferences
 
     private static let scrollbackLines = 10000
     private static let helperDirectory = HelperInstaller.bundledDirectory(bundlePath: Bundle.main.bundlePath)
 
-    init(store: TerminalSessionStore) {
+    init(store: TerminalSessionStore, display: DisplayPreferences) {
         self.store = store
+        self.display = display
+    }
+
+    func update(style: TerminalStyle) {
+        guard style != theme.style else { return }
+        theme = TerminalTheme(style: style)
+        for (identifier, view) in views {
+            theme.apply(to: view, replacing: appliedThemes[identifier])
+            appliedThemes[identifier] = theme
+        }
     }
 
     var isTerminalFocused: Bool {
@@ -31,7 +44,8 @@ final class TerminalViewRegistry: NSObject, LocalProcessTerminalViewDelegate {
         let clipboardGuard = TerminalClipboardGuard(view: created)
         created.terminalDelegate = clipboardGuard
         clipboardGuards[tab.id] = clipboardGuard
-        TerminalTheme.apply(to: created)
+        theme.apply(to: created, replacing: nil)
+        appliedThemes[tab.id] = theme
         views[tab.id] = created
         identifiers[ObjectIdentifier(created)] = tab.id
         start(created, for: tab)
@@ -45,6 +59,7 @@ final class TerminalViewRegistry: NSObject, LocalProcessTerminalViewDelegate {
             view.removeFromSuperview()
             identifiers[ObjectIdentifier(view)] = nil
             clipboardGuards[identifier] = nil
+            appliedThemes[identifier] = nil
             views[identifier] = nil
         }
     }

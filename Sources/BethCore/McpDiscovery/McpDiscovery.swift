@@ -3,10 +3,12 @@ import Foundation
 public struct McpDiscovery: Sendable {
     private let homeDirectory: String
     private let projectFolders: [String]
+    private let runningConfigPaths: [String]
 
-    public init(homeDirectory: String = NSHomeDirectory(), projectFolders: [String] = []) {
+    public init(homeDirectory: String = NSHomeDirectory(), projectFolders: [String] = [], runningConfigPaths: [String] = []) {
         self.homeDirectory = homeDirectory
         self.projectFolders = projectFolders
+        self.runningConfigPaths = runningConfigPaths
     }
 
     public func sourceFiles() -> [McpDiscoveryFile] {
@@ -18,6 +20,14 @@ public struct McpDiscovery: Sendable {
             let path = home(name + "/.claude.json")
             let label = "Claude · " + name.dropFirst(".claude-".count)
             files.append(McpDiscoveryFile(source: DiscoverySource(label: label, scope: .user, path: path), includesProjects: true))
+        }
+        let covered = Set(files.map(\.source.path))
+        let discovery = SessionDiscovery(homeDirectory: homeDirectory)
+        for config in discovery.configDirectories(runningConfigPaths: runningConfigPaths) where !config.isDefault {
+            let path = config.path + "/.claude.json"
+            guard !covered.contains(path) else { continue }
+            files.append(
+                McpDiscoveryFile(source: DiscoverySource(label: "Claude · " + config.label, scope: .user, path: path), includesProjects: true))
         }
         files.append(McpDiscoveryFile(source: DiscoverySource(label: "Cursor", scope: .user, path: home(".cursor/mcp.json"))))
         let desktopPath = home("Library/Application Support/Claude/claude_desktop_config.json")

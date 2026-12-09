@@ -7,7 +7,7 @@ public final class VoiceSession {
     public private(set) var phase: VoicePhase = .idle
     public private(set) var transcript = ""
     public private(set) var level: Double = 0
-    public var language: VoiceLanguage
+    public var language: SpeechLanguage
 
     @ObservationIgnored private let permissions: any VoicePermissionProviding
     @ObservationIgnored private let capture: any SpeechCapturing
@@ -19,7 +19,7 @@ public final class VoiceSession {
     @ObservationIgnored private var endTask: Task<Void, Never>?
     @ObservationIgnored private var isStarting = false
 
-    public init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, language: VoiceLanguage) {
+    public init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, language: SpeechLanguage) {
         self.permissions = permissions
         self.capture = capture
         self.language = language

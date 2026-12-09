@@ -23,25 +23,39 @@ public enum TerminalLaunch {
     public static let claudeScript = "claude --model \"$1\"; exec \"$SHELL\" -l"
     public static let claudePromptScript = "claude --model \"$1\" -- \"$2\"; exec \"$SHELL\" -l"
     public static let claudePlanPromptScript = "claude --model \"$1\" --permission-mode plan -- \"$2\"; exec \"$SHELL\" -l"
+    public static let claudeDefaultScript = "claude; exec \"$SHELL\" -l"
+    public static let claudeDefaultPromptScript = "claude -- \"$1\"; exec \"$SHELL\" -l"
+    public static let claudeDefaultPlanPromptScript = "claude --permission-mode plan -- \"$1\"; exec \"$SHELL\" -l"
     public static let scriptName = "beth"
     public static let fallbackShellPath = "/bin/zsh"
     private static let posixShellNames: Set<String> = ["sh", "bash", "zsh", "ksh", "dash"]
 
-    public static func claude(modelId: String) throws(TerminalLaunchError) -> TerminalLaunchCommand {
-        guard ClaudeModel.isValidIdentifier(modelId) else {
-            throw .invalidModelId(modelId)
-        }
-        return TerminalLaunchCommand(script: claudeScript, arguments: [modelId])
+    public static func claude(modelId: String?) throws(TerminalLaunchError) -> TerminalLaunchCommand {
+        let model = try validatedModelId(modelId)
+        return TerminalLaunchCommand(script: model == nil ? claudeDefaultScript : claudeScript, arguments: modelArgument(model))
     }
 
-    public static func claude(modelId: String, prompt: String, isPlanMode: Bool = false) throws(TerminalLaunchError) -> TerminalLaunchCommand {
-        guard ClaudeModel.isValidIdentifier(modelId) else {
-            throw .invalidModelId(modelId)
-        }
+    public static func claude(modelId: String?, prompt: String, isPlanMode: Bool = false) throws(TerminalLaunchError) -> TerminalLaunchCommand {
+        let model = try validatedModelId(modelId)
         guard !prompt.isEmpty, !prompt.unicodeScalars.contains(where: { $0.value == 0 }) else {
             throw .invalidPrompt
         }
-        return TerminalLaunchCommand(script: isPlanMode ? claudePlanPromptScript : claudePromptScript, arguments: [modelId, prompt])
+        let script =
+            model == nil
+            ? (isPlanMode ? claudeDefaultPlanPromptScript : claudeDefaultPromptScript)
+            : (isPlanMode ? claudePlanPromptScript : claudePromptScript)
+        return TerminalLaunchCommand(script: script, arguments: modelArgument(model) + [prompt])
+    }
+
+    private static func validatedModelId(_ modelId: String?) throws(TerminalLaunchError) -> String? {
+        guard ClaudeModel.modelArguments(for: modelId) != nil else {
+            throw .invalidModelId(modelId ?? "")
+        }
+        return modelId
+    }
+
+    private static func modelArgument(_ modelId: String?) -> [String] {
+        modelId.map { [$0] } ?? []
     }
 
     public static func shellArguments(for command: TerminalLaunchCommand?) -> [String] {

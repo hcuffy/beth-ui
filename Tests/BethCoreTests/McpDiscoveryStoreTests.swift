@@ -74,40 +74,79 @@ struct McpDiscoveryStoreTests {
         #expect(report.imported.first?.accountName == "other (Claude · default)")
     }
 
-    @Test func firstLaunchScanShowsABannerOnce() async throws {
+    private func reopen(_ fixture: Fixture) -> McpDiscoveryStore {
+        McpDiscoveryStore(
+            accounts: fixture.accounts, dependencies: McpDiscoveryDependencies(homeDirectory: fixture.home, userDefaults: fixture.defaults))
+    }
+
+    @Test func firstLaunchOffersWithoutReadingAnyFile() throws {
         let fixture = try makeFixture(files: [".claude.json": claudeFile])
         defer { cleanUp(fixture) }
-        await fixture.store.runFirstLaunchScanIfNeeded()
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        #expect(fixture.store.isOfferingScan)
+        #expect(fixture.store.servers.isEmpty)
+        #expect(fixture.store.bannerCount == 0)
+    }
+
+    @Test func acceptingTheOfferScansAndShowsABannerOnce() async throws {
+        let fixture = try makeFixture(files: [".claude.json": claudeFile])
+        defer { cleanUp(fixture) }
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        await fixture.store.acceptScanOffer()
+        #expect(!fixture.store.isOfferingScan)
         #expect(fixture.store.bannerCount == 2)
-        let reopened = McpDiscoveryStore(
-            accounts: fixture.accounts, dependencies: McpDiscoveryDependencies(homeDirectory: fixture.home, userDefaults: fixture.defaults))
+        let reopened = reopen(fixture)
         #expect(reopened.bannerCount == 2)
         reopened.dismissBanner()
         #expect(reopened.bannerCount == 0)
-        let again = McpDiscoveryStore(
-            accounts: fixture.accounts, dependencies: McpDiscoveryDependencies(homeDirectory: fixture.home, userDefaults: fixture.defaults))
+        let again = reopen(fixture)
         #expect(again.bannerCount == 0)
-        await again.runFirstLaunchScanIfNeeded()
+        again.offerFirstLaunchScanIfNeeded()
+        #expect(!again.isOfferingScan)
         #expect(again.servers.isEmpty)
     }
 
-    @Test func firstLaunchScanIsSkippedWhenMcpServersExist() async throws {
+    @Test func decliningTheOfferIsRememberedAndScansNothing() async throws {
+        let fixture = try makeFixture(files: [".claude.json": claudeFile])
+        defer { cleanUp(fixture) }
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        fixture.store.declineScanOffer()
+        #expect(!fixture.store.isOfferingScan)
+        #expect(fixture.store.servers.isEmpty)
+        let reopened = reopen(fixture)
+        reopened.offerFirstLaunchScanIfNeeded()
+        #expect(!reopened.isOfferingScan)
+        await reopened.scan()
+        #expect(reopened.servers.count == 2)
+    }
+
+    @Test func existingUsersWhoCompletedTheOldScanAreNotAsked() throws {
+        let fixture = try makeFixture(files: [".claude.json": claudeFile])
+        defer { cleanUp(fixture) }
+        fixture.defaults.set(true, forKey: McpDiscoveryStore.scannedKey)
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        #expect(!fixture.store.isOfferingScan)
+    }
+
+    @Test func firstLaunchOfferIsSkippedWhenMcpServersExist() throws {
         let fixture = try makeFixture(files: [".claude.json": claudeFile])
         defer { cleanUp(fixture) }
         var existing = CustomAccountDraft(kind: .mcpStdio)
         existing.name = "mine"
         existing.command = "node"
         try fixture.accounts.save(try #require(existing.build()))
-        await fixture.store.runFirstLaunchScanIfNeeded()
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        #expect(!fixture.store.isOfferingScan)
         #expect(fixture.store.bannerCount == 0)
         #expect(fixture.store.servers.isEmpty)
         #expect(fixture.defaults.bool(forKey: McpDiscoveryStore.scannedKey))
     }
 
-    @Test func firstLaunchScanWithNothingFoundShowsNoBanner() async throws {
+    @Test func acceptingWithNothingFoundShowsNoBanner() async throws {
         let fixture = try makeFixture(files: [:])
         defer { cleanUp(fixture) }
-        await fixture.store.runFirstLaunchScanIfNeeded()
+        fixture.store.offerFirstLaunchScanIfNeeded()
+        await fixture.store.acceptScanOffer()
         #expect(fixture.store.bannerCount == 0)
     }
 

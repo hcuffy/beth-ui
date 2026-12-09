@@ -51,7 +51,7 @@ struct InsightRowView: View {
         HStack {
             Button("Send to Claude", action: sendToClaude)
                 .disabled(!row.canSend)
-                .help(row.canSend ? "Review the prompt, then open Claude in a new terminal tab" : "The prompt looks like it contains a secret")
+                .tooltip(row.canSend ? "Review the prompt, then open Claude in a new terminal tab" : "The prompt looks like it contains a secret")
             Button("Done", action: markDone)
                 .disabled(!row.canMarkDone)
             Button("Dismiss", role: .destructive, action: dismiss)

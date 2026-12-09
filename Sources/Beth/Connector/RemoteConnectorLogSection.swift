@@ -1,7 +1,7 @@
 import BethCore
 import SwiftUI
 
-struct GrokBotLogSection: View {
+struct RemoteConnectorLogSection: View {
     let log: ConnectorCallLog
     @State private var isConfirmingClear = false
 

@@ -39,10 +39,15 @@ public final class SessionsStore {
     @ObservationIgnored private var hooks = HookStateTable()
     @ObservationIgnored private var herdrAgents: [HerdrAgent] = []
     @ObservationIgnored private var processes: [ClaudeProcess]?
+    @ObservationIgnored private var requestedConfigPaths = Set<String>()
     @ObservationIgnored private var detector = AttentionTransitionDetector()
     @ObservationIgnored private var watcher: PathChangeWatcher?
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
-    @ObservationIgnored private var loops: [Task<Void, Never>] = []
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var processLoop: Task<Void, Never>?
+    @ObservationIgnored private var herdrLoop: Task<Void, Never>?
+    @ObservationIgnored private var isStarted = false
+    @ObservationIgnored private var monitoring = SessionMonitoring.all
 
     public init(sources: SessionSources, now: @escaping @Sendable () -> Date = { Date() }) {
         self.sources = sources
@@ -52,7 +57,8 @@ public final class SessionsStore {
     public var attentionCount: Int { liveSessions.filter { $0.status.needsAttention }.count }
     public var attentionSessions: [SessionSnapshot] { liveSessions.filter { $0.status.needsAttention } }
     public var severity: MenuBarSeverity { MenuBarSeverity(counts: counts) }
-    public var herdr: HerdrClient? { sources.herdr }
+    public var herdr: HerdrClient? { monitoring.usesHerdr ? sources.herdr : nil }
+    public var isHerdrInstalled: Bool { sources.herdr != nil }
 
     public var summaryLine: String {
         var parts: [String] = []
@@ -76,25 +82,58 @@ public final class SessionsStore {
     }
 
     public func start() {
-        guard loops.isEmpty else { return }
+        guard !isStarted else { return }
+        isStarted = true
         try? HookScript.install(at: sources.paths)
         watcher = PathChangeWatcher { [weak self] in
             Task { @MainActor in self?.requestRefresh() }
         }
-        loops = [
-            Task { [weak self] in await self?.refreshAll() },
-            Task { [weak self] in await self?.runProcessLoop() },
-            Task { [weak self] in await self?.runHerdrLoop() },
-        ]
+        refreshTask = Task { [weak self] in await self?.refreshAll() }
+        syncLoops()
     }
 
     public func stop() {
-        loops.forEach { $0.cancel() }
-        loops = []
+        isStarted = false
+        refreshTask?.cancel()
+        refreshTask = nil
+        processLoop?.cancel()
+        processLoop = nil
+        herdrLoop?.cancel()
+        herdrLoop = nil
         pendingRefresh?.cancel()
         pendingRefresh = nil
         watcher?.stop()
         watcher = nil
+    }
+
+    public func apply(_ monitoring: SessionMonitoring) {
+        guard monitoring != self.monitoring else { return }
+        self.monitoring = monitoring
+        syncLoops()
+    }
+
+    private func syncLoops() {
+        guard isStarted else { return }
+        var didDrop = false
+        if monitoring.watchesProcesses {
+            if processLoop == nil { processLoop = Task { [weak self] in await self?.runProcessLoop() } }
+        } else if let loop = processLoop {
+            loop.cancel()
+            processLoop = nil
+            processes = nil
+            requestedConfigPaths = []
+            didDrop = true
+            requestRefresh()
+        }
+        if monitoring.usesHerdr, sources.herdr != nil {
+            if herdrLoop == nil { herdrLoop = Task { [weak self] in await self?.runHerdrLoop() } }
+        } else if let loop = herdrLoop {
+            loop.cancel()
+            herdrLoop = nil
+            herdrAgents = []
+            didDrop = true
+        }
+        if didDrop { recompute() }
     }
 
     public func requestRefresh() {
@@ -109,7 +148,7 @@ public final class SessionsStore {
 
     public func refreshAll() async {
         let events = await sources.hookReader.readNewEvents()
-        let index = await sources.indexer.refresh(now: now())
+        let index = await sources.indexer.refresh(now: now(), runningConfigPaths: (processes ?? []).compactMap(\.configPath))
         hooks.apply(events)
         sessions = index.sessions
         configs = index.configs
@@ -121,9 +160,20 @@ public final class SessionsStore {
         ([sources.paths.directory] + configs.map { $0.path + "/projects" }).filter { FileManager.default.fileExists(atPath: $0) }
     }
 
+    private func refreshForNewConfigPaths() {
+        let known = Set(configs.map(\.path))
+        let fresh = Set((processes ?? []).compactMap(\.configPath)).subtracting(known).subtracting(requestedConfigPaths)
+        guard !fresh.isEmpty else { return }
+        requestedConfigPaths.formUnion(fresh)
+        requestRefresh()
+    }
+
     private func runProcessLoop() async {
         while !Task.isCancelled {
-            processes = await sources.processDetector.detectProcesses(now: now())
+            let detected = await sources.processDetector.detectProcesses(now: now())
+            guard !Task.isCancelled else { return }
+            processes = detected
+            refreshForNewConfigPaths()
             recompute()
             try? await Task.sleep(for: SessionsStore.processInterval)
         }
@@ -134,9 +184,12 @@ public final class SessionsStore {
         var interval = PollInterval()
         while !Task.isCancelled {
             do {
-                herdrAgents = try await herdr.agents()
+                let agents = try await herdr.agents()
+                guard !Task.isCancelled else { return }
+                herdrAgents = agents
                 interval.record(success: true)
             } catch {
+                guard !Task.isCancelled else { return }
                 herdrAgents = []
                 interval.record(success: false)
             }

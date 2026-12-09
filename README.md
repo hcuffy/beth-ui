@@ -1,27 +1,31 @@
 # Beth
 
-Beth is my command center on the Mac. I run a lot of Claude Code sessions across a lot of repos, and I was tired of jumping between apps to see which agent needs me, what's on my plate, and when my next meeting is.
+Beth is a native macOS app for developers who run Claude Code, in the menu bar and in a full window. It keeps your coding day in one place: which agents work or wait for you, what is assigned to you, your next meeting and your running timer.
 
-Beth shows every agent's status at a glance (working, waiting, blocked or done) and pings me when one needs a reply. It has terminals built in, git quick actions, AI help with merge conflicts, my GitHub, GitLab and Linear tasks, calendar reminders with one-click join, and a TMetric timer. You can plug in any MCP server and run its tools from one palette.
+Everything Beth connects to is optional. It shows only what you have set up, and each section appears once its service is connected. It is written in Swift and SwiftUI. Secrets stay in the macOS Keychain, and nothing leaves your Mac unless you confirm it.
 
-It's native Swift and SwiftUI, and secrets stay in the Keychain. Nothing leaves the Mac unless I say so.
+Status: early development. What works today:
 
-Status: early development. Working today:
+- Claude Code sessions across all config folders, with notifications when one works, waits for you or needs permission, plus optional hooks and herdr support
+- An Inbox that ranks everything that needs you, with done and snooze
+- Projects and branches in your projects folder, quick git actions and a three-way conflict resolver, with optional AI resolve
+- A built-in terminal with tabs, and a `beth` command for any terminal
+- A command palette (⌘K), push-to-talk voice input and a global hotkey
+- Tasks from GitHub, GitLab and Linear, with labels, sorting, editing and a Start task flow that creates a branch and opens Claude
+- Unread Slack direct messages and mentions (read-only)
+- Meeting reminders from the calendars in macOS Calendar, with one-click join
+- A time tracker timer through a local MCP server (TMetric today)
+- Any MCP server, added by hand or discovered in Claude Code, Cursor and Claude Desktop configs, with tools in the palette, pinned widgets and login for remote servers (OAuth)
+- Claude Code plugins and skills, productivity insights and a remote connector that lets a remote MCP client read a summary of your day
 
-- Claude Code sessions across all config folders, with which ones work, wait for you or need permission, and notifications
-- Projects and branches in your projects folder, quick git actions and a three-way conflict resolver
-- A built-in terminal with tabs
-- Meeting reminders from the calendars in macOS Calendar
-- Any MCP server, added by hand or discovered in Claude Code, Cursor and Claude Desktop configs, plus the TMetric timer through its MCP server. Remote servers that need a login can be logged in to from the MCP section (OAuth)
-
-Planned: GitLab and Linear tasks, Slack mentions, a command palette and voice commands. See [`docs/PLAN.md`](docs/PLAN.md).
+Planned: voice replies to agents, more connector tools, a list of Linear issues that are ready for you, and a signed and notarized download. See [`docs/PLAN.md`](docs/PLAN.md).
 
 See the [user manual](docs/MANUAL.md) for how to use what works today.
 
 ## Requirements
 
 - macOS 26 or newer
-- Xcode 26 command line tools (Swift 6.2 or newer): `xcode-select --install`
+- To build from source: Xcode 26 command line tools (Swift 6.2 or newer), installed with `xcode-select --install`
 
 ## Install a release
 
@@ -30,7 +34,7 @@ See the [user manual](docs/MANUAL.md) for how to use what works today.
 3. Releases are not signed by Apple yet, so macOS blocks the first start. Right-click Beth in Applications, choose Open, then Open again. On recent macOS, you may instead need System Settings, Privacy & Security, "Open Anyway".
 4. If macOS still says the app is damaged or cannot be opened, remove the download quarantine flag: `xattr -dr com.apple.quarantine /Applications/Beth.app`. Only do this for a disk image you downloaded from the Releases page above.
 
-## Build and install
+## Build from source
 
 ```sh
 git config core.hooksPath .githooks
@@ -40,7 +44,7 @@ make install
 
 `make install` builds `build/Beth.app`, copies it to `~/Applications` and opens it. Beth appears in the menu bar.
 
-The leakcheck hooks read `.leakcheck` at the root of the checkout. Linked git worktrees without their own `.leakcheck` use the one in the main checkout.
+The first two commands are for contributors: they turn on the git hooks that check every commit and push for personal data. The hooks read a local, untracked `.leakcheck` file at the root of the checkout. Linked git worktrees without their own `.leakcheck` use the one in the main checkout. See [CONTRIBUTING.md](CONTRIBUTING.md). To only run the app, `make install` is enough.
 
 Optional, recommended: run `sh scripts/createDevSigningIdentity.sh` once. It creates a local "Beth Dev" code signing certificate (macOS asks for your password to trust it). Builds then sign with it instead of ad hoc, so macOS keeps calendar and Keychain permissions across rebuilds.
 

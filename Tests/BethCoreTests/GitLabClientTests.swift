@@ -38,9 +38,9 @@ struct GitLabClientTests {
         #expect(
             urls == [
                 "https://gitlab.example.com/api/v4/user",
-                "https://gitlab.example.com/api/v4/issues?scope=assigned_to_me&state=opened&per_page=50",
-                "https://gitlab.example.com/api/v4/merge_requests?scope=assigned_to_me&state=opened&per_page=50",
-                "https://gitlab.example.com/api/v4/merge_requests?reviewer_username=tester&state=opened&per_page=50",
+                "https://gitlab.example.com/api/v4/issues?scope=assigned_to_me&state=opened&per_page=50&with_labels_details=true",
+                "https://gitlab.example.com/api/v4/merge_requests?scope=assigned_to_me&state=opened&per_page=50&with_labels_details=true",
+                "https://gitlab.example.com/api/v4/merge_requests?reviewer_username=tester&state=opened&per_page=50&with_labels_details=true",
             ])
         #expect(items.count == 3)
         let issue = try #require(items.first { $0.kind == .issue })

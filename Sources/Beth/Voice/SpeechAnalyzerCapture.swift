@@ -12,12 +12,12 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
 
     private var active: Active?
 
-    static func supports(_ language: VoiceLanguage) async -> Bool {
+    static func supports(_ language: SpeechLanguage) async -> Bool {
         guard SpeechTranscriber.isAvailable else { return false }
         return await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) != nil
     }
 
-    func start(language: VoiceLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
+    func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         guard SpeechTranscriber.isAvailable else { throw .onDeviceUnavailable(language) }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) else {
             throw .languageUnsupported(language)
@@ -79,7 +79,7 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
         }
     }
 
-    func installModel(for language: VoiceLanguage) async throws(VoiceError) {
+    func installModel(for language: SpeechLanguage) async throws(VoiceError) {
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) else {
             throw .languageUnsupported(language)
         }

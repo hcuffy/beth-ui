@@ -9,6 +9,7 @@ struct StartTaskFormView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     repositoryPicker(plan)
+                    remoteProblemNotice
                     branchSection(plan)
                     stepsSection(plan)
                     promptSection(plan)
@@ -74,9 +75,12 @@ struct StartTaskFormView: View {
 
     private func promptSection(_ plan: StartTaskPlan) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(plan.isEnabled(.openClaude) ? "Prompt sent to Claude (\(plan.modelId))" : "Prompt (not sent, Open Claude is off)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+            Text(
+                plan.isEnabled(.openClaude)
+                    ? "Prompt sent to Claude (\(ClaudeModel.launchLabel(for: plan.modelId)))" : "Prompt (not sent, Open Claude is off)"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
             ScrollView {
                 Text(verbatim: plan.prompt)
                     .font(.caption.monospaced())
@@ -86,6 +90,36 @@ struct StartTaskFormView: View {
             }
             .frame(height: 170)
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+        }
+    }
+
+    @ViewBuilder
+    private var remoteProblemNotice: some View {
+        if let problem = model.remoteProblem, model.isBlockedByRemote {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(Self.remoteProblemTitle(problem), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                Text(Self.remoteProblemHint(problem))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 20)
+            }
+            .font(.callout)
+        }
+    }
+
+    private static func remoteProblemTitle(_ problem: GitRemoteError) -> String {
+        switch problem {
+        case .noRemote: "This repository has no remote."
+        case .ambiguousRemote(let names): "This repository has more than one remote (\(names.joined(separator: ", ")))."
+        case .defaultBranchUnknown(let remote): "The default branch of \(remote) could not be found."
+        }
+    }
+
+    private static func remoteProblemHint(_ problem: GitRemoteError) -> String {
+        switch problem {
+        case .noRemote: "Add one with git remote add, then reopen this window."
+        case .ambiguousRemote: "Set an upstream for the current branch with git branch --set-upstream-to, then reopen this window."
+        case .defaultBranchUnknown: "Run git fetch in the repository, then reopen this window."
         }
     }
 

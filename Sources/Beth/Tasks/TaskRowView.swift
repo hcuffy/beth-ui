@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TaskRowView: View {
     let item: WorkItem
+    var rules: [LabelRule] = []
     var isHighlighted = false
 
     var body: some View {
@@ -25,6 +26,10 @@ struct TaskRowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                let chips = LabelChips.chips(for: item, rules: rules)
+                if !chips.isEmpty {
+                    LabelChipsView(chips: chips, limit: 4)
+                }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {
@@ -50,7 +55,7 @@ struct TaskRowView: View {
     }
 
     private var detailLine: String {
-        let parts = [item.projectPath ?? "", item.state] + item.labels
+        let parts = [item.projectPath ?? "", item.state]
         return ControlCharacterSanitizer.singleLine(parts.filter { !$0.isEmpty }.joined(separator: " · "))
     }
 }

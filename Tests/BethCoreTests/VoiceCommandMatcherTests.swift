@@ -6,8 +6,8 @@ struct VoiceCommandMatcherTests {
     private static let inbox = PaletteItem(id: "go:inbox", title: "Go to Inbox", group: .navigation)
     private static let agents = PaletteItem(id: "go:agents", title: "Go to Agents", group: .navigation)
     private static let jumpWaiting = PaletteItem(id: "action:jump-waiting", title: "Jump to waiting agent", group: .action)
-    private static let startTask = PaletteItem(id: "task-start:github:issue:example/app:ATR-327", title: "Start ATR-327 Fix login", group: .task)
-    private static let openTask = PaletteItem(id: "task-open:github:issue:example/app:ATR-327", title: "Open ATR-327 Fix login", group: .task)
+    private static let startTask = PaletteItem(id: "task-start:github:issue:example/app:ABC-327", title: "Start ABC-327 Fix login", group: .task)
+    private static let openTask = PaletteItem(id: "task-open:github:issue:example/app:ABC-327", title: "Open ABC-327 Fix login", group: .task)
     private static let closeTab = PaletteItem(id: "action:close-tab", title: "Close terminal tab", group: .action)
     private static let claude = PaletteItem(id: "project-claude:/Users/example/app", title: "Claude in app", group: .project)
 
@@ -30,7 +30,7 @@ struct VoiceCommandMatcherTests {
     }
 
     @Test func spokenIdentifierMatchesHyphenated() {
-        #expect(decide("start ATR 327") == .run(Self.startTask))
+        #expect(decide("start ABC 327") == .run(Self.startTask))
     }
 
     @Test func closeTabGoesToThePaletteSelected() {
@@ -42,8 +42,8 @@ struct VoiceCommandMatcherTests {
     }
 
     @Test func tieOpensThePalette() {
-        let other = PaletteItem(id: "task-start:github:issue:example/app:ATR-31", title: "Start ATR-31 Other", group: .task)
-        #expect(decide("start atr 3", items: Self.items + [other]) == .palette(query: "start atr 3", selectedId: nil))
+        let other = PaletteItem(id: "task-start:github:issue:example/app:ABC-31", title: "Start ABC-31 Other", group: .task)
+        #expect(decide("start abc 3", items: Self.items + [other]) == .palette(query: "start abc 3", selectedId: nil))
     }
 
     @Test func freeSpeechKeepsTheWords() {

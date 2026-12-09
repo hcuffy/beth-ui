@@ -9,6 +9,7 @@ struct AgentNotificationResponse: Sendable {
 }
 
 enum AgentNotifications {
+    static let threadPrefix = "agents."
     static let categoryIdentifier = "agent.attention"
     static let jumpActionIdentifier = "agent.jump"
     static let sessionIdKey = "sessionId"
@@ -35,7 +36,7 @@ extension NotificationService {
         content.title = AgentNotifications.title(for: event)
         content.body = "Claude Code · \(event.configLabel)"
         content.sound = .default
-        content.threadIdentifier = "agents.\(event.configLabel)"
+        content.threadIdentifier = AgentNotifications.threadPrefix + event.configLabel
         content.categoryIdentifier = AgentNotifications.categoryIdentifier
         var information: [String: String] = [AgentNotifications.sessionIdKey: event.sessionId]
         if let paneId = event.paneId { information[AgentNotifications.paneIdKey] = paneId }

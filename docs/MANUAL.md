@@ -8,34 +8,31 @@ If you change something a person can see in the app, update this page in the sam
 
 ## Install and first run
 
-Beth is not in the App Store yet. You build it on your Mac.
+Beth needs macOS 26 or newer. It is not in the App Store yet.
 
-You need:
+### Download
 
-- macOS 26 or newer
-- Apple's command line tools for Xcode 26. In Terminal, run `xcode-select --install` if they are not already installed.
+1. Download `Beth-<version>.dmg` from the GitHub Releases page of the project.
+2. Open the disk image and drag Beth to Applications.
+3. Open Beth. The disk image is not signed by Apple yet, so macOS may warn the first time. The README explains how to open it anyway.
 
-Then, in the Beth folder:
+A Beth icon appears in the menu bar, near the clock.
+
+### Build from source
+
+You need Apple's command line tools for Xcode 26. In Terminal, run `xcode-select --install` if they are not already installed. Then, in the Beth folder, run:
 
 ```sh
-git config core.hooksPath .githooks
-sh scripts/createStarterLeakcheck.sh
 make install
 ```
 
-That builds the app, copies it to `~/Applications/Beth.app`, and opens it. A Beth icon appears in the menu bar, near the clock.
+That builds the app, copies it to `~/Applications/Beth.app`, and opens it. To make a disk image for someone else, run `make dmg`. It builds the image in the `dist` folder. The README has the steps for people who work on the code.
 
-The first two commands are for people who work on the code. They turn on a safety check that looks for secrets before a commit is saved. If you only want to run the app and those steps are already done, `make install` is enough.
+### Quit and remove
 
-A one-time extra step is worth doing. Run `sh scripts/createDevSigningIdentity.sh`. macOS will ask for your password so it can trust a local "Beth Dev" certificate. After that, each rebuild keeps the permissions you already granted, such as calendar access and saved tokens. Without this, macOS may treat every new build as a different app and ask again.
+To quit, use Quit in the menu bar panel, or the Beth app menu, or press ⌘Q.
 
-You can also download a ready disk image, `Beth-<version>.dmg`, from the GitHub Releases page of the project. The README explains how to open it the first time.
-
-To hand Beth to someone else, `make dmg` builds a disk image in the `dist` folder. Open it and drag Beth to Applications. The image is not signed by Apple, so macOS may warn the first time it opens.
-
-To quit, use Quit in the menu bar panel, or Quit Beth in the window toolbar, or press ⌘Q.
-
-To remove Beth, quit it, then delete `~/Applications/Beth.app`. Your tokens stay in Keychain Access until you delete them. See [Settings, accounts and secrets](#settings-accounts-and-secrets).
+To remove Beth, use Settings → General → Uninstall…, or quit it and delete `Beth.app`. Your tokens stay in Keychain Access until you delete them. See [Settings, accounts and secrets](#settings-accounts-and-secrets).
 
 ## The menu bar and the window
 
@@ -51,7 +48,7 @@ Click the Beth icon in the menu bar to open a compact panel. Agents always come 
 
 A number next to the menu bar icon shows how many Inbox items need you. It is hidden when there are none, and shows "99+" above 99.
 
-From the panel you can Open Beth, open the command palette, open a new terminal, open Settings, or quit. Click a waiting session to jump to it.
+From the panel you can Open Beth, open the command palette, open a new terminal, open Settings, or quit. These are text buttons in rows of three at the bottom of the panel. A Voice button joins them when voice input is on. The last row fills the full width. Click a waiting session to jump to it.
 
 Open Beth to get the full window. Beth opens on Agents. The sidebar only shows a section once its service is set up. Agents, Inbox, Projects, Plugins and Settings are always there.
 
@@ -71,15 +68,31 @@ Open Beth to get the full window. Beth opens on Agents. The sidebar only shows a
 
 The shortcuts stay the same even when a section is hidden. If a section disappears while you are looking at it, Beth goes back to Agents.
 
-The window toolbar has the command palette (⌘K), New terminal (⌘T), Settings (⌘,) and Quit Beth.
+The window toolbar has the command palette (⌘K), New terminal (⌘T), and Settings (⌘,). To quit, use ⌘Q, the Beth app menu, or Quit in the menu bar panel.
+
+Notices at the top of the window, such as adding the `beth` command or importing MCP servers Beth found, show the message on the left and the buttons on the right. The main action comes first. Every notice has a Not now or Dismiss button to hide it. Long text wraps to a second line.
 
 By default Beth stays in the menu bar and does not show a Dock icon. Turn on "Show Dock icon" in Settings → General if you want one. You can also turn on "Launch at login" so Beth starts when you log in.
 
+Rest the pointer on a button to see a short tooltip. Turn tooltips off in Settings → General, under Appearance and help.
+
+### Silencing sections
+
+Right-click Inbox, Agents, Tasks, Slack, Calendar or MCP in the sidebar, or use Settings → Notifications → Silence.
+
+- **On:** notifications and counts.
+- **Silent:** no notifications. Counts stay.
+- **Dead silent:** no notifications, no count in the menu bar or sidebar, and the section leaves the menu bar popup. It still works in the main window.
+
+"Dead silent everywhere" sets every section at once. Requests from the remote connector to approve a change always notify, because an unanswered request is rejected.
+
 ## Global hotkey
 
-You can show or hide Beth from any app with one key combination. Turn it on in Settings → General, under Global hotkey, and pick ⌥ Space or ⇧⌘ Space. It is off by default, because ⌥ Space normally types a special space character.
+You can show or hide Beth from any app with one key combination. It is off by default. Turn it on in Settings → General, under Global hotkey.
 
-The hotkey brings the main window to the front. If the main window is already in front, it hides Beth. If macOS or another app already uses the combination, Beth says so.
+Pick your own shortcut. Click "Record shortcut", then press the keys you want. Use at least one of ⌘, ⌥ or ⌃ with a key. Shift alone is not enough. Press Esc to cancel. "Presets" offers ⌥ Space and ⇧⌘ Space. "Clear" removes the shortcut.
+
+The hotkey brings the main window to the front. If the main window is already in front, it hides Beth. If macOS or another app already uses your shortcut, Beth says so and keeps the shortcut that worked before.
 
 ## Command palette
 
@@ -99,7 +112,7 @@ If nothing fits, the last row is "Ask Claude" with what you typed. Beth first sh
 
 ## Claude Code sessions
 
-Beth looks for Claude Code sessions across your usual config folders. That includes the default `~/.claude` folder and any extra folders named like `~/.claude-something`.
+Beth looks for Claude Code sessions across your usual config folders. That includes the default `~/.claude` folder and any extra folders named like `~/.claude-something`. Beth also reads the folder you set with `CLAUDE_CONFIG_DIR`, and the folder used by a running Claude session. Folder names with spaces work. Beth only reads these folders. Writes still stay inside your home folder and still ask first.
 
 Each session has a status:
 
@@ -114,7 +127,7 @@ The menu bar icon gets more urgent when a session needs you. The Agents list sho
 
 From a session you can:
 
-- Jump to pane, if the session is running in a herdr pane. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed.
+- Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed.
 - Resume in Beth, which reopens the session in Beth's own terminal.
 - Fork in Beth, which starts a copy of the session so you can try a different path.
 
@@ -122,7 +135,14 @@ Beth can also notify you when an agent needs you. This is on by default. You can
 
 For the most accurate status, install Beth's hooks in Settings → Agents. A hook is a small helper that Claude Code runs when something happens, so Beth hears about it right away. Beth shows you the exact change, makes a backup first, and waits for you to confirm. Without hooks, Beth still tries to guess the status from herdr and from which processes are running, but that can lag.
 
-If you have not allowed notifications yet, go to Settings → General and click Allow notifications. You can send a test notification from the same place.
+Beth asks macOS for permission to notify you the first time it has a notification to show. In Settings → Notifications, a notice stays visible while macOS has not been asked yet or is blocking Beth. Click Allow notifications to ask, or Open Notifications settings to turn them on in System Settings. You can send a test notification from the same place.
+
+Settings → Agents has four groups:
+
+- **Monitoring:** "Watch for running Claude Code sessions" is on by default. Turn it off and Beth stops looking at running processes and stops asking herdr. Hooks still report status, and nothing is deleted. The Agents list then shows a short note with a "Turn on" button. "Use herdr when installed" is on by default only if herdr is found. If herdr is not installed, the switch is off and greyed out. Install herdr and restart Beth to use it.
+- **Apps:** "Terminal app" is the app Beth brings forward when you jump to an agent's pane. Automatic uses the first installed one of Ghostty, iTerm, Terminal, Warp, WezTerm, kitty and Alacritty. Pick another one from the list, or use "Choose app…" for any app. "Open in…" is the editor for the project action. Automatic uses the first installed editor from a list that includes Visual Studio Code, Cursor, Zed, Xcode, Sublime Text, Windsurf, the JetBrains IDEs and Android Studio. Use "Choose app…" for any app.
+- **Claude Code hooks:** install or remove Beth's hooks for each Claude config folder found. Beth shows the change and asks first.
+- **Notifications:** the switch for agent notifications.
 
 ## Inbox
 
@@ -135,7 +155,7 @@ The Inbox gathers everything that needs you, most urgent first:
 - New assignments: GitHub and GitLab issues newly assigned to you
 - Comments and mentions: new comments on your GitHub and Linear tasks
 - Notifications that do not belong to a task you already see
-- Tasks your Grok Bot added (see [Grok Bot connector](#grok-bot-connector))
+- Tasks your remote connector added (see [Remote connector](#remote-connector))
 - Unread Slack messages and mentions
 
 When you first connect a service, its existing issues are not shown as new. Only later assignments are.
@@ -154,7 +174,11 @@ Pinned MCP widgets show at the top of the Inbox, under Pinned.
 
 ## Projects, branches and git
 
-In Settings → General, set your projects folder. The default is `~/Projects`. Beth lists every git repository in that folder. A git repository is a project folder that tracks changes with git.
+In Settings → Workspace, set your projects folder. The default is `~/Projects`. Beth lists the git repositories it finds in that folder. A git repository is a project folder that tracks changes with git.
+
+By default Beth only looks at the folders directly inside it. If your repositories sit deeper (for example `code/team/repo`), raise "Look this many folders deep" to 2 or 3 in the same place. A folder that is a repository is listed and not searched further. Hidden folders, `node_modules`, `Pods`, `.build`, `build` and `vendor` are skipped. If two repositories have the same name, the folder they sit in is shown under the name. When nothing is found, the Projects list offers "Choose folder…" and "Look deeper" (one level more, up to 3).
+
+Some projects you may not care about. Rest the pointer on a project, or tab to it, and click the crossed-out eye, or right-click it and choose Ignore project. The project moves to "Ignored" at the bottom of the list, and the number next to Projects in the sidebar no longer counts it. Ignored projects also say "Ignored" in words. Click "Ignored" to open that part, then click the eye to bring a project back. Search also finds ignored projects. Search is the standard field in the window toolbar (⌘F). While Beth rescans, a small spinner shows next to Refresh. If the projects folder is missing, Open Settings opens the Workspace tab. Ignoring changes nothing else: the folder and git stay as they are.
 
 For each project you can see the current branch, whether files have uncommitted changes, and whether your branch is ahead of or behind the remote. You can also see local branches and worktrees. A worktree is a second working copy of the same project, usually on another branch, in its own folder.
 
@@ -165,20 +189,20 @@ On a project page you can:
 - Open a terminal in that folder
 - Open Claude in that folder, in Beth's terminal
 - Reveal the folder in Finder
-- Open it in Cursor, if Cursor is installed
+- Open it in your editor. The button reads "Open in <editor name>" and is hidden when Beth finds no editor. Choose the editor in Settings → Agents, under Apps.
 - Copy the folder path
 
 Git actions, once the repository is approved:
 
 - Pull (only a fast-forward, which means git will not rewrite your work)
 - Pull with rebase
-- Push, or push and set origin as the upstream if none is set
+- Push, or push and set the upstream if none is set
 - Stash your uncommitted changes (this sets them aside for later)
 - Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away.
 
 You can also use these git actions from the right-click menu on a project in the list.
 
-Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → General. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin.
+Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → Workspace. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin: it pushes to the remote of the branch's upstream, or the only remote, or `origin`. Protected branches stay blocked on every remote.
 
 If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
 
@@ -203,6 +227,7 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 - Show or hide it with ⌘J, or open a tab with ⌘T or the New terminal button.
 - Close the current tab with ⌘W when the terminal is focused. If the terminal is not focused, ⌘W closes the window as usual.
 - Drag the top edge of the drawer to resize it.
+- In Settings → Workspace, under Terminal, "Terminal appearance" is Follow system, Dark or Light. Follow system uses a light terminal in light mode and a dark one in dark mode. "Terminal font size" is 9 to 24 pt, default 12. Open terminals change at once. Your running commands and scrollback are not touched.
 - From a project, Open terminal here or Open Claude here starts a tab in that folder.
 - The menu bar's New terminal button opens the window and a new tab.
 - The `beth` command already works in Beth's own terminal tabs. See [The `beth` command](#the-beth-command).
@@ -219,7 +244,7 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 
 Beth has to be running. `beth help` shows every command.
 
-To use it in other terminals, go to Settings → General and click Install `beth` command…. Beth shows what it will do and asks first. It adds a link at `~/.local/bin/beth`. If that folder is not on your PATH, Beth offers to add one line to your shell profile, again after asking.
+The first time you open the main window, a notice at the top asks "Add the `beth` command to your terminal?". Click Install and Beth shows what it will do and asks first. Click Not now to skip. Beth does not ask again. You can install it any time in Settings → General, under Command line. It adds a link at `~/.local/bin/beth`. If that folder is not on your PATH, Beth offers to add one line to your shell profile, again after asking.
 
 ## Calendar reminders
 
@@ -235,7 +260,15 @@ If access is denied, Settings → Calendar will say so, and it offers a button t
 
 ## Tasks
 
-If you add a GitHub, GitLab or Linear token in Settings → Accounts, the Tasks section lists work assigned to you, plus review requests and pull or merge requests. You can search and refresh the list (⌘R). The menu bar shows tasks that need attention, and Beth can notify you when a new task is assigned. That notification is on by default.
+If you add a GitHub, GitLab or Linear token in Settings → Accounts, the Tasks section lists work assigned to you, plus review requests and pull or merge requests. Beth reads up to 10 pages of 50 per list from each source. When a source has more tasks than that, the list shows "Showing the first N tasks from <source>." above it. If a source fails part way, the tasks already loaded stay in the list and the source shows its error line. You can search and refresh the list (⌘R). The menu bar shows tasks that need attention, and Beth can notify you when a new task is assigned. That notification is on by default.
+
+**Sort** (arrows button): by last modified, created, assigned, priority label, project or connection. "Reverse order" flips it. Sorting by project or connection also groups the list that way. "Assigned" is the date Beth first saw the task in your list, so tasks that were already there on the first load share one date.
+
+**Filter** (lines button): by connection, project or label. "Clear filters" shows everything again.
+
+**Labels** show as colored chips, with the labels from GitHub, GitLab and Linear. Linear priority counts as a label too. Settings → Tasks holds your main labels: Blocker, Critical, High, Medium, Low, Done and Closed. You can add and remove labels, change colors and order, and list other names that mean the same, for example `p1` for High. The top label sorts first. "Restore default labels" asks before it replaces your list.
+
+**Label alerts:** turn on Alert for a label in Settings → Tasks. Beth then notifies you when a task gets that label while Beth is running. Quiet hours apply. Beth only loads open tasks, so a task you close leaves the list without a Done or Closed alert.
 
 Pull requests show whether they are drafts, how many approvals they have and whether their checks pass. "No checks reported" means the repository runs no checks on it.
 
@@ -243,10 +276,20 @@ Switch the list to "Waiting for my merge" to see your GitHub pull requests that 
 
 New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. Some GitHub tokens cannot read notifications; then tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear.
 
+**Change a task:** open it to work on it without leaving Beth.
+
+- **Details:** click Edit to change the description. Beth asks before it replaces the text, and refuses to save if someone else changed it meanwhile.
+- **Change status:** GitHub and GitLab items can be closed or reopened. Linear issues can move to any state of their team. Beth asks first. A closed or finished task leaves your list.
+- **Comments:** read the first 100 comments and post a new one.
+
+Changes need a token that is allowed to write. With a read-only token, Beth shows a permission error and changes nothing.
+
+**Ask Claude** is off until you turn it on in Settings → Tasks. It adds a tab where you can ask about a task or have a comment drafted. Before each question Beth shows exactly what is sent (title, status, labels, description, recent comments and your chat) and waits for Send. Claude cannot change anything. "Use as comment draft" only fills the comment box.
+
 Open a task for its details, or click Start task. Beth shows you a plan and waits for you to confirm. The plan can:
 
-- Create a branch, or a worktree if you turned that on
-- Start a TMetric timer (a running timer is stopped first). The timer note includes the issue link.
+- Create a branch, or a worktree if you turned that on. Beth finds the remote for you: the only remote, else the upstream remote of the current branch, else `origin`. The base branch comes from the remote's HEAD, then `main`, then `master`.
+- Start a timer (a running timer is stopped first). The timer note includes the issue link. This step only appears when a time tracker is linked in Settings → Accounts. Without one, the plan has no timer step.
 - Mark the item as started (a Linear issue moves to a started state; a GitHub or GitLab item can get a label you choose)
 - Open Claude in Beth's terminal, or in a herdr tab, in the right folder
 
@@ -257,6 +300,9 @@ In Settings → Accounts, under Start task, you can:
 - Set a label to add on GitHub and GitLab
 - Name the Linear state a started issue moves to. Empty means the first started state.
 - Map a Linear team key to a repository, so Beth knows which folder to use
+- Set a branch name template. The default is `{type}/{id}-{slug}`: `{type}` is feature or fix, `{id}` is the issue number, and `{slug}` is the title in lowercase words. Titles in any language keep their letters. The field shows a live example and a red message when the template is not valid. An invalid template is ignored and the default is used.
+
+If the repository has no remote, several remotes with none fitting, or an unknown default branch, the Start task window says what is wrong and how to fix it. The Start button stays off only while "Create branch" is on, so a repository without a remote can still just open Claude. Beth does not guess.
 
 GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in the same Accounts tab.
 
@@ -268,15 +314,15 @@ Notifications are on by default. Message text in the notification is off by defa
 
 ## Quiet hours
 
-In Settings → General, turn on "Quiet hours (no notifications)" and pick a start and end time. The default is 22:00 to 7:00. During quiet hours Beth sends no Slack, task, agent or Grok Bot notifications. Everything still shows up in the Inbox.
+In Settings → Notifications, turn on "Quiet hours (no notifications)" and pick a start and end time. The default is 22:00 to 7:00. During quiet hours Beth sends no Slack, task, agent or remote connector notifications. Everything still shows up in the Inbox.
 
-A Grok Bot request that needs your approval cannot be shown during quiet hours, so Beth refuses it right away and does nothing.
+A remote connector request that needs your approval cannot be shown during quiet hours, so Beth refuses it right away and does nothing.
 
 ## Voice
 
 You can talk to Beth. Turn it on in Settings → Voice. It is off by default.
 
-Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. You can speak English or German. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
+Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
 
 What happens when you let go:
 
@@ -284,7 +330,7 @@ What happens when you let go:
 - Otherwise, with "Run commands" (the default), Beth looks for a clear match in the command palette. Say things like "open inbox", "jump to waiting agent" or "refresh tasks". Anything that changes something, such as Start task, still shows its confirm step. If the match is unclear, the palette opens with your words, so you can pick or ask Claude.
 - With "Dictate only", Beth shows the text so you can copy it.
 
-German words work for typing. Commands are matched against English titles, so German commands open the palette instead.
+Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Voice commands match the English command titles in the command palette, whatever language you speak. Words in other languages work for typing, and commands open the palette instead.
 
 Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front.
 
@@ -294,7 +340,7 @@ An MCP server is a small program that lets Beth talk to another tool. TMetric is
 
 ### Adding servers
 
-Beth may show a banner on first launch if it finds servers already set up in Claude Code, Cursor or Claude Desktop. Click Review and import to choose which ones to add. Beth only reads those files. It does not change them.
+On first launch Beth asks in a bar at the top of the main window: "Beth can look for MCP servers you already set up in other tools. Look now?". Beth reads nothing until you click Look. Click Not now to skip. Beth does not ask again. If you click Look and it finds servers in Claude Code, Cursor or Claude Desktop, another bar offers Review and import to choose which ones to add. Beth only reads those files. It does not change them.
 
 You can also add or import servers later in Settings → Accounts, under Custom:
 
@@ -313,7 +359,7 @@ The MCP section lists your servers and their tools. Pick a tool, fill in the for
 After a run you can:
 
 - Send to Claude in terminal. Beth shows the full text, the folder and the model, and asks every time. Claude opens in plan mode, so it cannot change anything without you.
-- Pin… a read-only tool as a widget, in the Inbox, the menu bar, or both. It refreshes every 1, 5, 15 or 60 minutes. It can notify you when the result changes; the notification never shows the result itself. Turn these off in Settings → General with "MCP widget changes".
+- Pin… a read-only tool as a widget, in the Inbox, the menu bar, or both. It refreshes every 1, 5, 15 or 60 minutes. It can notify you when the result changes; the notification never shows the result itself. Turn these off in Settings → Notifications with "MCP widget changes".
 
 ### Logging in to a server
 
@@ -327,7 +373,7 @@ The Plugins section lists the Claude Code plugins and skills on your Mac, with t
 
 Click Run on a command or skill to start it in a new Claude tab. Beth shows the exact text first. You can also run them from the command palette.
 
-You can enable, disable, update, install and uninstall plugins. Beth runs the `claude plugin` command for this, and shows you the exact command and asks first. Only install plugins you trust: they can run code on your Mac.
+You can enable, disable, update, install and uninstall plugins. Beth runs the `claude plugin` command for this, and shows you the exact command and asks first. Beth finds the `claude` command through your normal shell PATH first, then in common places (`~/.claude/local`, `~/.local/bin`, Homebrew, npm, bun, Volta, asdf, mise, nvm, fnm). AI resolve and the task assistant use the same lookup. Only install plugins you trust: they can run code on your Mac.
 
 ## Insights
 
@@ -374,18 +420,19 @@ Schedule: choose "Manual only" (the default), "Daily" or "Weekly" in Settings �
 
 TMetric is not connected with a token typed into Beth. It goes through a local MCP server.
 
-In Settings → Accounts → TMetric, pick an MCP server, or import one from Claude Code, or add one by hand. The usual setup is a `node` command that runs the TMetric server, with your TMetric API token stored as a secret. After you choose a server, use Test. If Beth asks you to confirm the command, review it, then click Run and test.
+In Settings → Accounts → TMetric, pick an MCP server, or import one from Claude Code, or add one by hand. Beth currently works with the TMetric MCP server. "Add manually" fills in a template with placeholders (name, command, path, API_TOKEN): replace them with the values of your server. The usual setup is a `node` command that runs the server, with your API token stored as a secret. After you choose a server, use Test. If Beth asks you to confirm the command, review it, then click Run and test.
 
 Once it is connected, the menu bar and the Time section show the running timer. You can stop it (Beth asks you to confirm) or start one with a short note about what you are working on.
 
-## Grok Bot connector
+## Remote connector
 
-Beth can let your Grok Bot (or another remote MCP client) read a short summary of your day. It is off by default. Set it up in Settings → Grok Bot.
+Beth can let a remote MCP client (an AI assistant or bot that supports custom remote MCP servers) read a short summary of your day. It is off by default. Set it up in Settings → Remote connector.
 
-- Beth only listens on your own Mac. To reach it from the internet, run your own tunnel and paste its public `https` address into Settings. Beth then shows the address to give the bot.
-- The bot needs the access token shown in Settings. Rotate… makes a new one; the bot then needs the new token too.
-- Pick which tools the bot may use. "Get agent status" and "List today" only read. Choose "Counts only" or "With titles" for how much they share. Anything the bot reads may be kept in its chat history.
-- "Add task" lets the bot add a task to a list in Beth. It is off by default. Every time the bot uses it, Beth shows a notification with the task, and you click Approve or Reject. No answer within 2 minutes counts as no. If Beth cannot show the notification (notifications not allowed, or quiet hours), the request is refused right away. Added tasks appear in the Inbox under Tasks. Press E to remove one when it is done.
+- Beth only listens on your own Mac. To reach it from the internet, run your own tunnel and paste its public `https` address into Settings. Beth then shows the URL to give the client.
+- In your client, add a custom remote MCP server (Streamable HTTP), paste the URL and send the header `Authorization: Bearer <token>`. The token is shown in Settings. Rotate… makes a new one; the client then needs the new token too.
+- Pick which tools the client may use. "Get agent status" and "List today" only read. Choose "Counts only" or "With titles" for how much they share. Anything the client reads may be kept in its chat history.
+- "Add task" lets the client add a task to a list in Beth. It is off by default. Every time the client uses it, Beth shows a notification with the task, and you click Approve or Reject. No answer within 2 minutes counts as no. If Beth cannot show the notification (notifications not allowed, or quiet hours), the request is refused right away. Added tasks appear in the Inbox under Tasks. Press E to remove one when it is done.
+- Tasks added through the connector show "Remote connector" as their origin, plus the client's name when the client sends one, for example "Remote connector (Example Client)". The name is only shown, never trusted.
 - The call log lists which tools were called and how it went, never what was sent.
 
 Turning the connector on asks for notification permission, and Settings shows a red notice when notifications are not allowed.
@@ -394,18 +441,31 @@ Turning the connector on asks for notification permission, and Settings shows a 
 
 Settings is a section in the main window. Open it from the sidebar, the menu bar panel, the window toolbar, or with ⌘,.
 
-- General: launch at login, Dock icon, global hotkey, projects folder, protected branches, notification switches, quiet hours, the `beth` command, and Uninstall.
+- General: launch at login, Dock icon, tooltips, global hotkey, the `beth` command, and Uninstall at the bottom in red.
+- Workspace: terminal appearance and font size, projects folder and how deep to look, and protected branches.
+- Notifications: the notification permission notice, notification switches, quiet hours, a test notification, and Silence for each section.
 - Accounts: GitHub, GitLab, Linear, Slack and TMetric, plus custom servers and Start task options.
-- Agents: Claude Code hooks and the agent notification switch.
-- Models: which Claude model Beth uses for things like "Open Claude here", and the switch for AI resolve in the conflict resolver.
+- Tasks: the task assistant switch (Ask Claude tab), your task labels with their colors and order, and an alert switch for each label.
+- Agents: monitoring, terminal and editor apps, Claude Code hooks and the agent notification switch.
+- Models: an optional Claude model for launched sessions and for background runs, and the switch for AI resolve in the conflict resolver.
 - Calendar: reminders, lead time and which calendars to include.
 - Voice: voice input, push-to-talk key, language and permissions.
-- Grok Bot: the connector, its token, tools and call log.
+- Remote connector: the connector, its token, tools and call log.
 - Insights: the on/off switch, sources, schedule and folders.
+
+### Models
+
+Beth does not pick a Claude model for you. By default every session Beth starts (Open Claude, the command palette, MCP, plugins, insights, Start task) and every background run (AI resolve, task assistant) uses your own Claude Code default. Beth adds no model option.
+
+Open Settings → Models to override this. There are two settings: "Launched sessions" (sessions Beth opens in a terminal) and "Background runs" (AI resolve and the task assistant). Each one starts as "Claude Code default". Pick a model from the list or choose "Custom model ID…" and type one. "Use the Claude Code default for all" removes both overrides. Screens that ask before sending text to Claude show "Claude Code default" on the Model line when you have not chosen a model.
+
+If you saved a model before, Beth keeps it. A saved Opus (launched sessions) or Sonnet (background runs) that was only the old built-in choice becomes "Claude Code default".
+
+### Secrets
 
 Tokens and other secrets live in the macOS Keychain, the password store on your Mac. In Keychain Access, look for the service name `io.github.hcuffy.beth`. Account names for the built-in services look like `integration.github`. Custom server secrets and MCP logins are stored there too.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done and snooze marks, pinned widgets, Grok Bot tasks, the Grok Bot call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done and snooze marks, pinned widgets, remote connector tasks, the remote connector call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
 
 To remove a token, use the Remove button in Settings → Accounts, or delete the item in Keychain Access.
 
@@ -418,7 +478,7 @@ Settings → General → Uninstall… removes Beth from this Mac.
    - Beth's hooks in Claude Code settings. Only Beth's entries go. Your other settings and hooks stay, and a `.beth-backup-` copy is saved first.
    - Launch at login.
    - The `beth` command link in `~/.local/bin`, if it points into Beth.app.
-   - The local "Beth Dev" signing certificate and its private key.
+   - The local signing certificate that Beth's build script can create, with its private key.
    - Privacy permissions for calendar, microphone and speech recognition.
    - Beth's data folder `~/Library/Application Support/Beth/`, with conflict backups.
    - Caches, web storage and saved window state that macOS keeps for Beth.
@@ -429,13 +489,17 @@ Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` c
 
 ## Troubleshooting
 
-**I do not see Beth in the menu bar.** Check that `~/Applications/Beth.app` is running. Open it from there if needed. If you just rebuilt the app, `make install` quits the old one and opens the new one.
+**Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. Beth asks whether to reset its settings, because it did not close properly. Choose the red Reset settings button, or Keep settings to change nothing. The same question appears after a crash or a power cut. You can also hold ⌥ Option while you open Beth to reset without the question, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`). Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
 
-**macOS keeps asking for calendar or Keychain permission after every rebuild.** Run `sh scripts/createDevSigningIdentity.sh` once, then `make install` again, and grant the permission one more time. After that it should stick.
+**I do not see Beth in the menu bar.** Check that Beth is running. Open it from the folder where you installed it if needed. If you just rebuilt the app, `make install` quits the old one and opens the new one.
 
-**Notifications never appear.** In Settings → General, click Allow notifications. If macOS still blocks them, open System Settings → Notifications and allow Beth. Also check that quiet hours are not on.
+**macOS keeps asking for calendar or Keychain permission after every rebuild.** This only happens when you build Beth yourself. macOS sees each new build as a different app. The README explains how to create a local signing certificate once, so that rebuilds keep your permissions.
+
+**Notifications never appear.** In Settings → Notifications, look at the notice at the top. Click Allow notifications, or Open Notifications settings if macOS blocks Beth, and allow Beth there. Also check that quiet hours are not on.
 
 **A section is missing from the sidebar.** Sections only appear once their service is set up. Add the token in Settings → Accounts, turn on meeting reminders and allow calendar access, or turn on an MCP server.
+
+**macOS asks for your Keychain password and you choose Deny.** Beth then stops asking, and the services that need a token stay disconnected. To be asked again, quit and open Beth, or save a token in Settings.
 
 **Insights says it skipped repositories.** Those repositories need approval before Beth runs git in them. Open the project in Projects and approve it, then use Scan now.
 
@@ -465,13 +529,13 @@ Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` c
 
 **`beth` says Beth is not running.** Open Beth first. If the command is not found, use Install `beth` command… in Settings → General.
 
-**A token I saved is missing after a rebuild.** See the signing note above. You can also look in Keychain Access under `io.github.hcuffy.beth`.
+**A token I saved is missing after a rebuild.** See the note about permissions after a rebuild above. You can also look in Keychain Access under `io.github.hcuffy.beth`.
 
 ## Coming later
 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
 - Voice replies to agents, and voice commands for the timer
-- More tools for the Grok Bot connector
+- More tools for the remote connector
 - A list of Linear issues that are ready for you
-- A signed download or Homebrew install, so you do not have to build from source
+- A signed download or Homebrew install, so macOS does not warn the first time

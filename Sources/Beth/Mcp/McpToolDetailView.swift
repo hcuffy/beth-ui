@@ -74,7 +74,7 @@ struct McpToolDetailView: View {
         HStack(spacing: 8) {
             Button("Run") { prepareRun() }
                 .keyboardShortcut(.return, modifiers: .command)
-                .help(AppShortcut.runMcpTool.tooltip)
+                .tooltip(AppShortcut.runMcpTool.tooltip)
                 .disabled(isRunning)
             if isRunning { ProgressView().controlSize(.small) }
             pinButton
@@ -99,7 +99,7 @@ struct McpToolDetailView: View {
                 )
             }
             .disabled(problem != nil)
-            .help(problem ?? "Pin this tool and its arguments as a widget.")
+            .tooltip(problem ?? "Pin this tool and its arguments as a widget.")
         }
     }
 

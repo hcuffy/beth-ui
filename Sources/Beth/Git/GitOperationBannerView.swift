@@ -15,7 +15,7 @@ struct GitOperationBannerView: View {
                     Spacer()
                     Button("Continue") { Task { await store.run(.continueOperation(operation), in: repository) } }
                         .disabled(!details.unmerged.isEmpty || store.isBusy)
-                        .help(details.unmerged.isEmpty ? "Continue \(operation.commandName)" : "Resolve the conflicts first")
+                        .tooltip(details.unmerged.isEmpty ? "Continue \(operation.commandName)" : "Resolve the conflicts first")
                     Button("Abort", role: .destructive) { Task { await store.run(.abortOperation(operation), in: repository) } }
                         .disabled(store.isBusy)
                 }

@@ -11,6 +11,7 @@ public struct ConfigDirectory: Sendable, Equatable, Hashable, Identifiable {
     public let path: String
     public let label: String
     public let isDefault: Bool
+    public var isReadOnly = false
 
     public var id: String { path }
 

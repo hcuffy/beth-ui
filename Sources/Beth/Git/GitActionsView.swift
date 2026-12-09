@@ -62,16 +62,16 @@ struct GitActionMenuItems: View {
             Button("Pull", systemImage: "arrow.down.circle") {
                 Task { await store.run(.pull, in: repository) }
             }
-            .help("git pull --ff-only")
+            .tooltip("git pull --ff-only")
             Button("Pull (rebase)", systemImage: "arrow.triangle.pull") {
                 Task { await store.run(.pullRebase, in: repository) }
             }
-            .help("git pull --rebase")
+            .tooltip("git pull --rebase")
             Button(hasUpstream ? "Push…" : "Push to origin…", systemImage: "arrow.up.circle") {
                 Task { await store.presentPush(for: repository) }
             }
             .disabled(repository.isDetached)
-            .help(hasUpstream ? "Push to the upstream" : "No upstream: push and set origin as upstream")
+            .tooltip(hasUpstream ? "Push to the upstream" : "No upstream: push and set origin as upstream")
             Button("Stash…", systemImage: "tray.and.arrow.down") {
                 store.presentStash(for: repository)
             }

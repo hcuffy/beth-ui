@@ -28,15 +28,15 @@ struct TerminalOpener {
         terminalStore.openTab(TerminalTabRequest(workingDirectory: directory))
     }
 
-    func openClaude(in directory: String, modelId: String) {
+    func openClaude(in directory: String, modelId: String?) {
         openTab(in: directory) { () throws(TerminalLaunchError) in try TerminalLaunch.claude(modelId: modelId) }
     }
 
-    func openClaude(in directory: String, modelId: String, prompt: String) {
+    func openClaude(in directory: String, modelId: String?, prompt: String) {
         openTab(in: directory) { () throws(TerminalLaunchError) in try TerminalLaunch.claude(modelId: modelId, prompt: prompt) }
     }
 
-    func openClaudeInPlanMode(in directory: String, modelId: String, prompt: String) {
+    func openClaudeInPlanMode(in directory: String, modelId: String?, prompt: String) {
         openTab(in: directory) { () throws(TerminalLaunchError) in try TerminalLaunch.claude(modelId: modelId, prompt: prompt, isPlanMode: true) }
     }
 

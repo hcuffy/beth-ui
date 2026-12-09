@@ -40,7 +40,7 @@ struct AgentDetailView: View {
 
     private var actions: some View {
         HStack {
-            if snapshot.paneId != nil {
+            if coordinator.canJump(snapshot) {
                 Button("Jump to pane") { coordinator.jump(snapshot) }
             }
             Button("Resume in Beth") { coordinator.resume(snapshot, isFork: false) }

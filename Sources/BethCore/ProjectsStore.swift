@@ -12,6 +12,7 @@ public final class ProjectsStore {
     public private(set) var lastScan: Date?
     public private(set) var folderPath: String
     public private(set) var folderMessage: String?
+    public private(set) var scanDepth: Int
     public var searchText = ""
     public var folderInput: String {
         didSet { scheduleFolderApply() }
@@ -20,6 +21,7 @@ public final class ProjectsStore {
     @ObservationIgnored public var folderDebounce = ProjectsStore.defaultFolderDebounce
     @ObservationIgnored public var onFolderApplied: (@MainActor @Sendable (String) -> Void)?
     @ObservationIgnored private let scanner: ProjectScanner
+    @ObservationIgnored private let preferences: ProjectPreferences?
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var watcher: FileSystemWatcher?
     @ObservationIgnored private var tracker = RefreshTracker()
@@ -29,8 +31,12 @@ public final class ProjectsStore {
     @ObservationIgnored private var scanTask: Task<ProjectScanResult, Never>?
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
 
-    public init(scanner: ProjectScanner, folderPath: String, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(
+        scanner: ProjectScanner, folderPath: String, preferences: ProjectPreferences? = nil, now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.scanner = scanner
+        self.preferences = preferences
+        self.scanDepth = preferences?.scanDepth ?? ProjectPreferences.defaultScanDepth
         self.folderPath = folderPath
         self.folderInput = folderPath
         self.now = now
@@ -38,6 +44,14 @@ public final class ProjectsStore {
 
     public var filteredRepositories: [GitRepository] {
         Self.filter(repositories, matching: searchText)
+    }
+
+    public var parentLabels: [String: String] {
+        ProjectNameLabels.parentLabels(for: repositories)
+    }
+
+    public var canScanDeeper: Bool {
+        scanDepth < ProjectPreferences.scanDepthRange.upperBound
     }
 
     public var folderExists: Bool {
@@ -63,8 +77,9 @@ public final class ProjectsStore {
         let generation = folderGeneration
         let token = tracker.nextToken()
         let folder = folderPath
+        let options = ProjectScanOptions(depth: scanDepth)
         isScanning = true
-        let task = Task { [scanner] in await scanner.scan(folderPath: folder) }
+        let task = Task { [scanner] in await scanner.scan(folderPath: folder, options: options) }
         scanTask = task
         let result = await task.value
         guard sequence == scanSequence, generation == folderGeneration else { return }
@@ -73,6 +88,18 @@ public final class ProjectsStore {
         watcher?.update(gitDirectories: result.gitDirectories)
         lastScan = now()
         isScanning = false
+    }
+
+    public func setScanDepth(_ depth: Int) async {
+        let clamped = ProjectPreferences.clamped(depth)
+        guard clamped != scanDepth else { return }
+        scanDepth = clamped
+        preferences?.scanDepth = clamped
+        await refresh()
+    }
+
+    public func scanDeeper() async {
+        await setScanDepth(scanDepth + 1)
     }
 
     public func refreshIfStale() async {

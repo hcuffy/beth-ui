@@ -4,13 +4,12 @@ import Foundation
 
 @MainActor
 final class AgentCoordinator {
-    static let ghosttyBundleIdentifier = "com.mitchellh.ghostty"
-
     let sessionsStore: SessionsStore
     let hooksManager: HooksManager
     private let appModel: AppModel
     private let terminalStore: TerminalSessionStore
     private let settings: AppSettings
+    private let installedApps = WorkspaceInstalledApps()
     var openMainWindow: (() -> Void)?
 
     init(sessionsStore: SessionsStore, hooksManager: HooksManager, appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) {
@@ -30,11 +29,35 @@ final class AgentCoordinator {
             self?.handle(response)
         }
         NotificationService.shared.registerCategories()
+        observeMonitoring()
         sessionsStore.start()
     }
 
+    var preferences: AgentPreferences { settings.preferences.agents }
+
+    var monitoring: SessionMonitoring {
+        preferences.monitoring(isHerdrInstalled: sessionsStore.isHerdrInstalled)
+    }
+
+    var terminalApp: ResolvedApp? {
+        AppResolver.resolve(preferences.terminalChoice, from: KnownApps.terminals, using: installedApps)
+    }
+
+    func canJump(_ snapshot: SessionSnapshot) -> Bool {
+        JumpContext(hasPane: snapshot.paneId != nil, terminal: terminalApp, isHerdrAvailable: sessionsStore.herdr != nil).canJump
+    }
+
+    private func observeMonitoring() {
+        let current = withObservationTracking {
+            monitoring
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeMonitoring() }
+        }
+        sessionsStore.apply(current)
+    }
+
     func activate(_ snapshot: SessionSnapshot) {
-        if snapshot.paneId != nil {
+        if canJump(snapshot) {
             jump(snapshot)
         } else {
             showInBeth(sessionId: snapshot.id)
@@ -49,10 +72,10 @@ final class AgentCoordinator {
     }
 
     func jump(_ snapshot: SessionSnapshot) {
-        guard let paneId = snapshot.paneId, let herdr = sessionsStore.herdr else { return }
+        guard canJump(snapshot), let paneId = snapshot.paneId, let herdr = sessionsStore.herdr, let terminal = terminalApp else { return }
         Task {
             _ = await herdr.focus(paneId: paneId)
-            NSRunningApplication.runningApplications(withBundleIdentifier: Self.ghosttyBundleIdentifier).first?.activate()
+            _ = try? await NSWorkspace.shared.openApplication(at: terminal.url, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 
@@ -79,7 +102,7 @@ final class AgentCoordinator {
     }
 
     private func handle(_ response: AgentNotificationResponse) {
-        if response.wantsJump || response.paneId != nil, let snapshot = sessionsStore.snapshot(id: response.sessionId), snapshot.paneId != nil {
+        if response.wantsJump || response.paneId != nil, let snapshot = sessionsStore.snapshot(id: response.sessionId), canJump(snapshot) {
             jump(snapshot)
         } else {
             showInBeth(sessionId: response.sessionId)

@@ -2,7 +2,6 @@ import AppKit
 import BethCore
 import SwiftUI
 
-@main
 struct BethApp: App {
     @NSApplicationDelegateAdaptor(BethApplicationDelegate.self) private var applicationDelegate
     @State private var appModel: AppModel
@@ -44,6 +43,7 @@ struct BethApp: App {
         let loadedSettings = AppSettings()
         VoiceCoordinator.shared.configure(settings: loadedSettings)
         NotificationService.shared.quietHours = { [loadedSettings] in loadedSettings.quietHours }
+        NotificationService.shared.allowsNotifications = { [loadedSettings] in loadedSettings.alerts.allowsNotifications(from: $0) }
         _mcpWidgets = State(initialValue: McpWidgetsFactory.make(servers: servers, settings: loadedSettings))
         let calendar = CalendarCoordinator(store: CalendarCoordinator.makeStore(settings: loadedSettings))
         _calendarCoordinator = State(initialValue: calendar)
@@ -58,10 +58,11 @@ struct BethApp: App {
         _insightSchedule = State(initialValue: InsightScheduleCoordinator(store: loadedInsightStore))
         _connectorHost = State(initialValue: ConnectorHost(settings: loadedSettings.connector, secretStore: keychain))
         _terminalStore = State(initialValue: loadedTerminalStore)
-        _terminalRegistry = State(initialValue: TerminalViewRegistry(store: loadedTerminalStore))
+        _terminalRegistry = State(initialValue: TerminalViewRegistry(store: loadedTerminalStore, display: loadedSettings.preferences.display))
         let loadedProjectsStore = ProjectsStore(
             scanner: ProjectScanner(runner: ProcessCommandRunner(), approvals: UserDefaultsRepositoryApprovals()),
-            folderPath: loadedSettings.projectsFolderPath
+            folderPath: loadedSettings.projectsFolderPath,
+            preferences: loadedSettings.preferences.projects
         )
         loadedProjectsStore.onFolderApplied = { [weak loadedSettings] path in
             loadedSettings?.projectsFolderPath = path
@@ -201,7 +202,7 @@ struct BethApp: App {
                     pluginsStore.startWatching()
                     await projectsStore.refresh()
                     projectsStore.startWatching()
-                    await discoveryStore.runFirstLaunchScanIfNeeded()
+                    discoveryStore.offerFirstLaunchScanIfNeeded()
                 }
         }
         .menuBarExtraStyle(.window)
@@ -227,6 +228,7 @@ struct BethApp: App {
                 settingsServices: settingsServices
             )
             .environment(gitActions)
+            .environment(settings.preferences.agents)
         }
         .defaultSize(width: 1000, height: 680)
         .commands {

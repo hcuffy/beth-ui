@@ -53,7 +53,7 @@ final class PaletteModel {
     func confirmAsk() {
         guard let pendingAsk else { return }
         let opener = context.opener
-        let modelId = context.settings.modelId(for: .advisor)
+        let modelId = context.settings.modelId(for: .session)
         dismiss { opener.openClaude(in: pendingAsk.directory, modelId: modelId, prompt: pendingAsk.prompt) }
     }
 

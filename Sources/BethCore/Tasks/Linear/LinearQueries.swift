@@ -4,9 +4,9 @@ enum LinearQueries {
         """
 
     static let assignedIssues = """
-        query AssignedIssues($filter: IssueFilter) {
+        query AssignedIssues($filter: IssueFilter, $after: String) {
           viewer {
-            assignedIssues(first: 50, filter: $filter) {
+            assignedIssues(first: 50, after: $after, filter: $filter) {
               nodes {
                 identifier
                 title
@@ -14,9 +14,12 @@ enum LinearQueries {
                 description
                 updatedAt
                 state { name type }
-                labels { nodes { name } }
+                createdAt
+                priorityLabel
+                labels { nodes { name color } }
                 team { key name }
               }
+              pageInfo { hasNextPage endCursor }
             }
           }
         }

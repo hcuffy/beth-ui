@@ -99,8 +99,11 @@ private struct UninstallFailureView: View {
             }
             HStack {
                 Spacer()
-                Button("Quit Beth") { exit(0) }
-                    .keyboardShortcut(.defaultAction)
+                Button("Quit Beth") {
+                    RunMarker().finish()
+                    exit(0)
+                }
+                .keyboardShortcut(.defaultAction)
             }
         }
     }

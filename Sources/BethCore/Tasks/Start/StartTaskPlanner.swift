@@ -11,7 +11,7 @@ public struct StartTaskPlan: Sendable, Equatable {
     public var label: String
     public var linearStateName: String
     public var opensHerdrTab: Bool
-    public var modelId: String
+    public var modelId: String?
     public var prompt: String
     public var timerNote: String
     public var problems: [StartTaskBlocker]
@@ -61,22 +61,23 @@ public enum StartTaskPlanner {
     public static func plan(for item: WorkItem, repository: GitRepository?, context: StartTaskContext) -> StartTaskPlan {
         let suggested = suggestedRepositories(for: item, context: context)
         let chosen = repository ?? suggested.first
-        let branch = BranchNameBuilder.branchName(for: item)
+        let branch = BranchNameBuilder.branchName(for: item, template: context.settings.branchNameTemplate)
         let useWorktree = context.settings.usesWorktree
         let worktreePath = chosen.map { StartTaskWorktreePath.path(repositoryPath: $0.path, branch: branch) }
         let label = context.settings.label.trimmingCharacters(in: .whitespacesAndNewlines)
         return StartTaskPlan(
             item: item, repository: chosen, suggestedRepositories: suggested, branchName: branch, useWorktree: useWorktree,
-            worktreePath: useWorktree ? worktreePath : nil, steps: steps(for: item, label: label), label: label,
+            worktreePath: useWorktree ? worktreePath : nil, steps: steps(for: item, label: label, hasTimer: context.settings.hasTimer), label: label,
             linearStateName: context.settings.linearStateName.trimmingCharacters(in: .whitespacesAndNewlines),
             opensHerdrTab: context.settings.opensHerdrTab,
-            modelId: context.settings.advisorModelId, prompt: TaskPromptBuilder.prompt(for: item),
+            modelId: context.settings.sessionModelId, prompt: TaskPromptBuilder.prompt(for: item),
             timerNote: TimerNote.make(for: item),
             problems: problems(repository: chosen, target: (branch, worktreePath), context: context))
     }
 
-    private static func steps(for item: WorkItem, label: String) -> [StartTaskStepPlan] {
-        var steps = [StartTaskStepPlan(step: .createBranch, isEnabled: true), StartTaskStepPlan(step: .startTimer, isEnabled: true)]
+    private static func steps(for item: WorkItem, label: String, hasTimer: Bool) -> [StartTaskStepPlan] {
+        var steps = [StartTaskStepPlan(step: .createBranch, isEnabled: true)]
+        if hasTimer { steps.append(StartTaskStepPlan(step: .startTimer, isEnabled: true)) }
         if item.source == .linear || !label.isEmpty {
             steps.append(StartTaskStepPlan(step: .markStarted, isEnabled: true))
         }

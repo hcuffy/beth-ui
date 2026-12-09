@@ -27,6 +27,8 @@ public final class StartTaskModel {
     public private(set) var phase: StartTaskPhase = .loadingOrigins
     public private(set) var plan: StartTaskPlan?
     public private(set) var defaultBranch: String?
+    public private(set) var remoteName: String?
+    public private(set) var remoteProblem: GitRemoteError?
 
     @ObservationIgnored public var onLaunch: (@MainActor (StartTaskLaunch) -> Void)?
     @ObservationIgnored private let environment: StartTaskEnvironment
@@ -45,11 +47,21 @@ public final class StartTaskModel {
         return environment.repositories.filter { !suggested.contains($0.path) }.sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 
-    public var canStart: Bool { phase == .editing && (plan?.canRun ?? false) && plan?.steps.contains { $0.isEnabled } == true }
+    public var isBlockedByRemote: Bool {
+        remoteProblem != nil && plan?.isEnabled(.createBranch) == true
+    }
+
+    public var canStart: Bool {
+        phase == .editing && (plan?.canRun ?? false) && plan?.steps.contains { $0.isEnabled } == true && !isBlockedByRemote
+    }
+
+    private var base: StartTaskBase {
+        StartTaskBase(remote: remoteName, branch: defaultBranch)
+    }
 
     public func stepDescription(_ step: StartTaskStep) -> String {
         guard let plan else { return "" }
-        return StartTaskStepDescriber.description(of: step, in: plan, defaultBranch: defaultBranch)
+        return StartTaskStepDescriber.description(of: step, in: plan, base: base)
     }
 
     public func load() async {
@@ -57,7 +69,10 @@ public final class StartTaskModel {
         hasLoaded = true
         var origins: [String: RemoteRepository] = [:]
         for repository in environment.repositories {
-            if let remote = await environment.runner.queries.originRemote(path: repository.path) { origins[repository.path] = remote }
+            let override = environment.settings.gitRemoteOverrides[repository.path]
+            if let remote = await environment.runner.queries.remoteRepository(path: repository.path, override: override) {
+                origins[repository.path] = remote
+            }
         }
         let loaded = StartTaskContext(repositories: environment.repositories, origins: origins, settings: environment.settings)
         context = loaded
@@ -94,16 +109,26 @@ public final class StartTaskModel {
     public func start() async {
         guard canStart, let plan else { return }
         phase = .running
-        let result = await StartTaskRunner(dependencies: environment.runner).run(plan)
+        let result = await StartTaskRunner(dependencies: environment.runner, remoteOverrides: environment.settings.gitRemoteOverrides).run(plan)
         phase = .finished(result)
         if let launch = result.launch { onLaunch?(launch) }
     }
 
     private func refreshDefaultBranch(for repository: GitRepository?) async {
         defaultBranch = nil
+        remoteName = nil
+        remoteProblem = nil
         guard let repository else { return }
-        let found = await environment.runner.queries.defaultRemoteBranch(path: repository.path)
-        guard plan?.repository?.path == repository.path else { return }
-        defaultBranch = found
+        let override = environment.settings.gitRemoteOverrides[repository.path]
+        do {
+            let found = try await environment.runner.queries.resolveBase(path: repository.path, override: override)
+            guard plan?.repository?.path == repository.path else { return }
+            defaultBranch = found.branch
+            remoteName = found.remote
+        } catch {
+            guard plan?.repository?.path == repository.path else { return }
+            remoteProblem = error
+            if case .defaultBranchUnknown(let remote) = error { remoteName = remote }
+        }
     }
 }

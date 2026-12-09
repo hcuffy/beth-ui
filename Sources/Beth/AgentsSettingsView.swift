@@ -9,6 +9,8 @@ struct AgentsSettingsView: View {
 
     var body: some View {
         Form {
+            AgentsMonitoringSection(preferences: settings.preferences.agents, isHerdrInstalled: sessionsStore.isHerdrInstalled)
+            AgentsAppsSection(preferences: settings.preferences.agents)
             Section("Claude Code hooks") {
                 if hooksManager.entries.isEmpty {
                     Text("No Claude config folders found.")

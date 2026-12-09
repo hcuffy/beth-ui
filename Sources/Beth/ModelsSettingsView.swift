@@ -6,6 +6,13 @@ struct ModelsSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Text(
+                    "Beth does not pick a model. Claude Code uses the model from your own Claude Code settings and plan. Choose a model below only to override it."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
             ForEach(ModelRole.allCases) { role in
                 Section {
                     ModelRoleRow(settings: settings, role: role)
@@ -16,9 +23,10 @@ struct ModelsSettingsView: View {
                 Toggle("Enable AI resolve in the conflict resolver", isOn: $bindableSettings.aiResolveEnabled)
             }
             Section {
-                Button("Reset to defaults") {
+                Button("Use the Claude Code default for all") {
                     settings.resetModelIds()
                 }
+                .tooltip("Removes every model override. Beth then starts Claude without a model option.")
             }
         }
         .formStyle(.grouped)
@@ -32,10 +40,13 @@ struct ModelRoleRow: View {
     @State private var draftModelId = ""
 
     private static let customTag = "custom"
+    private static let defaultTag = "default"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(selection: selectionBinding) {
+                Text(ClaudeModel.defaultLabel).tag(Self.defaultTag)
+                Divider()
                 ForEach(ClaudeModel.catalog) { model in
                     Text("\(model.displayName)  ·  \(model.summary)").tag(model.id)
                 }
@@ -45,14 +56,10 @@ struct ModelRoleRow: View {
                 Text(role.roleName).font(.headline)
             }
             .pickerStyle(.menu)
+            .tooltip("Claude Code default starts Claude without a model option.")
             Text(role.purpose)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            if let additionalUse = role.additionalUse {
-                Text(additionalUse)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
             if showsCustomField {
                 TextField("Model ID", text: draftBinding)
                     .textFieldStyle(.roundedBorder)
@@ -72,25 +79,32 @@ struct ModelRoleRow: View {
                 }
             }
         }
-        .onAppear { draftModelId = currentModelId }
+        .onAppear { draftModelId = currentModelId ?? "" }
     }
 
-    private var currentModelId: String {
+    private var currentModelId: String? {
         settings.modelId(for: role)
     }
 
     private var showsCustomField: Bool {
-        isCustom || ClaudeModel.named(currentModelId) == nil
+        guard !isCustom else { return true }
+        guard let currentModelId else { return false }
+        return ClaudeModel.named(currentModelId) == nil
     }
 
     private var selectionBinding: Binding<String> {
         Binding {
-            showsCustomField ? Self.customTag : currentModelId
+            if showsCustomField { return Self.customTag }
+            return currentModelId ?? Self.defaultTag
         } set: { newValue in
-            if newValue == Self.customTag {
+            switch newValue {
+            case Self.customTag:
                 isCustom = true
-                draftModelId = currentModelId
-            } else {
+                draftModelId = currentModelId ?? ""
+            case Self.defaultTag:
+                isCustom = false
+                settings.setModelId(nil, for: role)
+            default:
                 isCustom = false
                 settings.setModelId(newValue, for: role)
             }
