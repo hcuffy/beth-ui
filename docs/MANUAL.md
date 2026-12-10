@@ -330,7 +330,15 @@ What happens when you let go:
 - Otherwise, with "Run commands" (the default), Beth looks for a clear match in the command palette. Say things like "open inbox", "jump to waiting agent" or "refresh tasks". Anything that changes something, such as Start task, still shows its confirm step. If the match is unclear, the palette opens with your words, so you can pick or ask Claude.
 - With "Dictate only", Beth shows the text so you can copy it.
 
-Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Voice commands match the English command titles in the command palette, whatever language you speak. Words in other languages work for typing, and commands open the palette instead.
+More things you can say with "Run commands":
+
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
+- "Start timer" or "Stop timer", when a TMetric timer is linked. Beth asks for a note or a confirm first.
+- In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "starte Timer" or "antworte an <Agent>: weiter".
+
+Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, and commands open the palette instead.
+
+Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 
 Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front.
 
@@ -535,7 +543,6 @@ Beth always keeps: your tokens and other Keychain items, every `.beth-backup-` c
 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
-- Voice replies to agents, and voice commands for the timer
 - More tools for the remote connector
 - A list of Linear issues that are ready for you
 - A signed download or Homebrew install, so macOS does not warn the first time

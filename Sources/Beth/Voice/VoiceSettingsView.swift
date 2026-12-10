@@ -17,7 +17,16 @@ struct VoiceSettingsView: View {
                     ForEach(VoiceReleaseAction.allCases) { action in Text(action.title).tag(action) }
                 }
                 Text(
-                    "Hold the key, speak, and let go. Beth turns your speech into text on this Mac. With Run commands, a clear match from ⌘K runs; anything that changes something asks first, and anything unclear opens ⌘K with your words. If the cursor is in a Beth text field or the terminal when you start, the text is typed there instead; Beth never presses Return for you. Nothing is sent anywhere."
+                    "Hold the key, speak, and let go. Beth turns your speech into text on this Mac. With Run commands, a clear match from ⌘K runs, \"reply to <agent>: …\" asks before it sends, anything else that changes something asks first, and anything unclear opens ⌘K with your words. If the cursor is in a Beth text field or the terminal when you start, the text is typed there instead; Beth never presses Return for you. Nothing is sent anywhere."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            Section("Spoken alerts") {
+                Toggle("Read agent alerts aloud", isOn: $settings.speaksAlerts)
+                    .disabled(!settings.notifyWhenAgentNeedsMe)
+                Text(
+                    "When an agent waits or needs permission, Beth says so, for example \"ABC-123 agent is waiting\". It needs \"Notify when an agent needs me\" to be on and stays silent during quiet hours. Off by default."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -64,7 +73,7 @@ struct VoiceSettingsView: View {
                     Text(language.title).tag(language)
                 }
             }
-            Text("Voice commands match English command titles only, whatever language you speak.")
+            Text("Commands work in English and German. In other languages, anything unclear opens ⌘K with your words.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

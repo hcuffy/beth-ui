@@ -66,6 +66,11 @@ struct PaletteEntryBuilder {
                     VoiceCoordinator.shared.toggleFromButton()
                 })
         }
+        if context.services.hasTMetric {
+            result += TimerPaletteEntries.items().map { item in
+                PaletteEntry(item: item) { context.appModel.timerRequest = TimerPaletteEntries.request(forItemId: item.id) }
+            }
+        }
         result.append(
             action(ActionSpec(id: "settings", title: "Open Settings", shortcut: "⌘,", keywords: ["preferences", "accounts"])) {
                 context.openSettings()

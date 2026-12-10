@@ -31,6 +31,18 @@ final class AppModel {
     var paletteAfterDismiss: (@MainActor () -> Void)?
     var paletteSeed: PaletteSeed?
     var pendingVoiceCommand: String?
+    var pendingAgentReply: PendingAgentReply?
+    var timerRequest: TimerRequest?
+}
+
+struct PendingAgentReply: Identifiable, Equatable {
+    let sessionId: String
+    let paneId: String
+    let agentTitle: String
+    let detail: String
+    let message: String
+
+    var id: String { sessionId }
 }
 
 struct PaletteSeed: Equatable {
