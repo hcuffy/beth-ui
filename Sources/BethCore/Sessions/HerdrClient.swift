@@ -72,6 +72,19 @@ public struct HerdrClient: Sendable {
         let result = try? await runner.run(CommandRequest(executable: executable, arguments: ["agent", "focus", paneId]))
         return result?.exitCode == 0
     }
+
+    public static func isValidPrompt(_ text: String) -> Bool {
+        guard let first = text.first, first != "-", text.count <= VoiceReplyParser.messageLimit else { return false }
+        guard ControlCharacterSanitizer.singleLine(text) == text else { return false }
+        return !text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }
+    }
+
+    @discardableResult
+    public func prompt(paneId: String, text: String) async -> Bool {
+        guard Self.isValidPaneId(paneId), Self.isValidPrompt(text) else { return false }
+        let result = try? await runner.run(CommandRequest(executable: executable, arguments: ["agent", "prompt", paneId, text]))
+        return result?.exitCode == 0
+    }
 }
 
 public struct PollInterval: Sendable, Equatable {

@@ -10,6 +10,7 @@ final class AgentCoordinator {
     private let terminalStore: TerminalSessionStore
     private let settings: AppSettings
     private let installedApps = WorkspaceInstalledApps()
+    private let speaker = SpokenAlertSpeaker()
     var openMainWindow: (() -> Void)?
 
     init(sessionsStore: SessionsStore, hooksManager: HooksManager, appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) {
@@ -92,12 +93,36 @@ final class AgentCoordinator {
         }
     }
 
+    var replyTargets: [VoiceReplyTarget] {
+        sessionsStore.liveSessions.filter { $0.paneId != nil }.map {
+            VoiceReplyTarget(id: $0.id, names: [$0.title, $0.projectName].filter { !$0.isEmpty })
+        }
+    }
+
+    func sendReply(_ reply: PendingAgentReply) async -> String? {
+        if let refusal = AgentReplyPolicy.refusal(for: reply.message) { return refusal }
+        guard let snapshot = sessionsStore.snapshot(id: reply.sessionId), snapshot.paneId == reply.paneId, let herdr = sessionsStore.herdr else {
+            return "The agent is no longer in the same herdr pane. Nothing was sent."
+        }
+        return await herdr.prompt(paneId: reply.paneId, text: reply.message) ? nil : "herdr did not accept the text."
+    }
+
     private func notify(_ events: [AttentionEvent]) {
         guard settings.notifyWhenAgentNeedsMe else { return }
+        speak(events)
         Task {
             for event in events {
                 await NotificationService.shared.postAttention(event)
             }
+        }
+    }
+
+    private func speak(_ events: [AttentionEvent]) {
+        guard SpokenAlert.shouldSpeak(isEnabled: settings.speaksAlerts, quietHours: settings.quietHours, now: Date()),
+            settings.alerts.allowsNotifications(from: .agents), !VoiceCoordinator.shared.session.phase.isBusy
+        else { return }
+        for event in events {
+            speaker.speak(SpokenAlert.phrase(for: event), language: .english)
         }
     }
 

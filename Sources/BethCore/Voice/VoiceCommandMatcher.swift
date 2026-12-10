@@ -13,21 +13,22 @@ public enum VoiceCommandMatcher {
     private static let confirmPrefixes = ["project-claude:"]
     private static let navigationPrefix = "Go to "
 
-    public static func decide(_ transcript: String, items: [PaletteItem]) -> VoiceCommandDecision {
+    public static func decide(_ transcript: String, items: [PaletteItem], language: SpeechLanguage = .english) -> VoiceCommandDecision {
         let cleaned = ControlCharacterSanitizer.singleLine(transcript).trimmingCharacters(in: .whitespacesAndNewlines)
         let sectionNames = items.filter { $0.group == .navigation && $0.title.hasPrefix(navigationPrefix) }
             .map { String($0.title.dropFirst(navigationPrefix.count)) }
-        let query = normalized(cleaned, sectionNames: sectionNames)
+        let query = normalized(cleaned, sectionNames: sectionNames, language: language)
         guard !query.isEmpty, let best = PaletteMatcher.bestMatch(items, query: query) else {
             return .palette(query: cleaned, selectedId: nil)
         }
         return runsDirectly(best) ? .run(best) : .palette(query: query, selectedId: best.id)
     }
 
-    static func normalized(_ transcript: String, sectionNames: [String]) -> String {
+    static func normalized(_ transcript: String, sectionNames: [String], language: SpeechLanguage = .english) -> String {
         let folded = PaletteMatcher.normalized(transcript).lowercased()
         let spaced = String(folded.map { ".,!?;:".contains($0) ? " " : $0 })
         var words = spaced.split(whereSeparator: \.isWhitespace).map(String.init)
+        if language.languageCode == SpeechLanguage.german.languageCode { words = VoiceGermanWords.translate(words) }
         if let greeting = greetings.first(where: { words.starts(with: $0) }) { words.removeFirst(greeting.count) }
         words.removeAll { fillers.contains($0) }
         let sections = Set(sectionNames.map { PaletteMatcher.normalized($0).lowercased() })

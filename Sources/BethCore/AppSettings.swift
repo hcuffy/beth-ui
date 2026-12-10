@@ -15,6 +15,7 @@ public final class AppSettings {
     private static let voiceEnabledKey = "voiceEnabled"
     private static let pushToTalkKeyKey = "pushToTalkKey"
     private static let voiceReleaseActionKey = "voiceReleaseAction"
+    private static let speaksAlertsKey = "speaksAlerts"
     private static let quietHoursEnabledKey = "quietHoursEnabled"
     private static let quietHoursStartKey = "quietHoursStartMinute"
     private static let quietHoursEndKey = "quietHoursEndMinute"
@@ -86,6 +87,10 @@ public final class AppSettings {
 
     public var voiceReleaseAction: VoiceReleaseAction {
         didSet { userDefaults.set(voiceReleaseAction.rawValue, forKey: Self.voiceReleaseActionKey) }
+    }
+
+    public var speaksAlerts: Bool {
+        didSet { userDefaults.set(speaksAlerts, forKey: Self.speaksAlertsKey) }
     }
 
     public var quietHoursEnabled: Bool {
@@ -190,6 +195,7 @@ public final class AppSettings {
         pushToTalkKey = userDefaults.string(forKey: Self.pushToTalkKeyKey).flatMap(PushToTalkKey.init(rawValue:)) ?? .rightOption
         voiceReleaseAction =
             userDefaults.string(forKey: Self.voiceReleaseActionKey).flatMap(VoiceReleaseAction.init(rawValue:)) ?? .runCommands
+        speaksAlerts = userDefaults.bool(forKey: Self.speaksAlertsKey)
         quietHoursEnabled = userDefaults.bool(forKey: Self.quietHoursEnabledKey)
         quietHoursStartMinute = QuietHours.clamped(
             userDefaults.object(forKey: Self.quietHoursStartKey) as? Int ?? QuietHours.defaultStartMinute)

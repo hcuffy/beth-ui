@@ -75,6 +75,7 @@ struct MainWindowView: View {
                 services: StartTaskServices(projectsStore: projectsStore, settings: settings, tmetricStore: tmetricStore, opener: opener)
             ) { appModel.startTaskItem = nil }
         }
+        .modifier(VoiceSheets(appModel: appModel, coordinator: coordinator, tmetricStore: tmetricStore))
         .bethCommandInstallAlerts(commandInstall)
         .onAppear {
             ActivationPolicy.windowOpened()
