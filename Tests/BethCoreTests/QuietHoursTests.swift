@@ -64,4 +64,22 @@ struct QuietHoursTests {
         let reloaded = AppSettings(userDefaults: defaults)
         #expect(reloaded.quietHours == QuietHours(isEnabled: true, startMinute: 21 * 60 + 30, endMinute: 6 * 60))
     }
+
+    @Test func muteSilencesUntilItsEnd() {
+        let hours = QuietHours(isEnabled: false, mutedUntil: date(13))
+        #expect(quiet(hours, at: 12, 59))
+        #expect(!quiet(hours, at: 13))
+        #expect(hours.isMuted(at: date(12)))
+        #expect(!hours.isMuted(at: date(14)))
+    }
+
+    @Test func muteWithoutEndNeverExpires() {
+        let hours = QuietHours(mutedUntil: MuteDuration.untilTurnedOff.end(from: date(12)))
+        #expect(hours.isMuted(at: date(12).addingTimeInterval(86400 * 365)))
+    }
+
+    @Test func timedMuteEndsAfterItsDuration() {
+        #expect(MuteDuration.oneHour.end(from: date(12)) == date(13))
+        #expect(MuteDuration.fourHours.end(from: date(12)) == date(16))
+    }
 }

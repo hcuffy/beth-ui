@@ -55,6 +55,7 @@ struct MenuBarPanel: View {
                     }
                 }
             }
+            NotificationMuteMenu(settings: inboxContext.tasks.settings)
         }
     }
 

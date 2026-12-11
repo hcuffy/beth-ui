@@ -318,6 +318,10 @@ In Settings → Notifications, turn on "Quiet hours (no notifications)" and pick
 
 A remote connector request that needs your approval cannot be shown during quiet hours, so Beth refuses it right away and does nothing.
 
+### Mute now
+
+Click "Mute notifications" at the bottom of the menu bar popup and pick "For 1 hour", "For 4 hours" or "Until I turn it off". Beth then sends no notifications and speaks no alerts, like quiet hours. Items still show up in the Inbox. The button changes to "Unmute" and shows when the mute ends. Click it to turn notifications back on. The mute stays when you restart Beth.
+
 ## Voice
 
 You can talk to Beth. Turn it on in Settings → Voice. It is off by default.
