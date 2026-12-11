@@ -19,6 +19,7 @@ public final class AppSettings {
     private static let quietHoursEnabledKey = "quietHoursEnabled"
     private static let quietHoursStartKey = "quietHoursStartMinute"
     private static let quietHoursEndKey = "quietHoursEndMinute"
+    private static let mutedUntilKey = "notificationsMutedUntil"
     public static let notifyMcpWidgetKey = "notifyOnMcpWidgetChanges"
     public static let slackNotificationPreviewKey = "slackNotificationPreview"
     public static let aiResolveEnabledKey = "aiResolveEnabled"
@@ -105,8 +106,12 @@ public final class AppSettings {
         didSet { userDefaults.set(quietHoursEndMinute, forKey: Self.quietHoursEndKey) }
     }
 
+    public var mutedUntil: Date? {
+        didSet { userDefaults.set(mutedUntil, forKey: Self.mutedUntilKey) }
+    }
+
     public var quietHours: QuietHours {
-        QuietHours(isEnabled: quietHoursEnabled, startMinute: quietHoursStartMinute, endMinute: quietHoursEndMinute)
+        QuietHours(isEnabled: quietHoursEnabled, startMinute: quietHoursStartMinute, endMinute: quietHoursEndMinute, mutedUntil: mutedUntil)
     }
 
     public var notifyOnSlack: Bool {
@@ -200,6 +205,7 @@ public final class AppSettings {
         quietHoursStartMinute = QuietHours.clamped(
             userDefaults.object(forKey: Self.quietHoursStartKey) as? Int ?? QuietHours.defaultStartMinute)
         quietHoursEndMinute = QuietHours.clamped(userDefaults.object(forKey: Self.quietHoursEndKey) as? Int ?? QuietHours.defaultEndMinute)
+        mutedUntil = userDefaults.object(forKey: Self.mutedUntilKey) as? Date
         notifyOnSlack = userDefaults.object(forKey: Self.notifySlackKey) as? Bool ?? true
         notifyOnMcpWidgetChanges = userDefaults.object(forKey: Self.notifyMcpWidgetKey) as? Bool ?? true
         slackNotificationPreview = userDefaults.bool(forKey: Self.slackNotificationPreviewKey)
