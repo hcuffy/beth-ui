@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(swift test)",
+      "Bash(swift build)",
+      "Bash(make lint)",
+      "Bash(make build)",
+      "Bash(make test)",
+      "Bash(make check)",
+      "mcp__claude_ai_Linear__get_issue",
+      "mcp__claude_ai_Linear__list_issues",
+      "mcp__t3-code__read_issue"
+    ]
+  }
+}
