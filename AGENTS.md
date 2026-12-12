@@ -68,3 +68,4 @@ Every change that a person can see in the app also updates [`docs/MANUAL.md`](do
 2. The hooks are enabled and `.leakcheck` holds the personal patterns, with the starter marker removed.
 3. Commits use a GitHub noreply address: `git config user.email <id>+<login>@users.noreply.github.com`.
 4. Run `gitleaks git --redact .` over the full history locally. CI also scans the full history on every push to `main`.
+Team charter and brief format: see TEAM.md and docs/BRIEF.md.
