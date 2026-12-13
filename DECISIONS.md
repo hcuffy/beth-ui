@@ -38,7 +38,7 @@ The icon is an original mark: a bright point sending signal arcs to both sides (
 
 ## B9: SwiftTerm for the built-in terminal
 
-Beth's terminal drawer needs a real terminal emulator (pseudo-terminal, escape sequences, colours, selection) to run a login shell and Claude Code. Writing one is out of scope. SwiftTerm is a maintained Swift terminal emulator whose `LocalProcessTerminalView` wraps an AppKit view and a local process, so it fits `NSViewRepresentable` directly. It is the only added dependency. Pinned to `1.99.2` with `.exact`: the newer 1.99.3 is younger than the 14-day rule in CONTRIBUTING.md, so the newest release older than 14 days is used. Raise the pin once a newer release is at least 14 days old.
+Beth's terminal drawer needs a real terminal emulator (pseudo-terminal, escape sequences, colours, selection) to run a login shell and Claude Code. Writing one is out of scope. SwiftTerm is a maintained Swift terminal emulator whose `LocalProcessTerminalView` wraps an AppKit view and a local process, so it fits `NSViewRepresentable` directly. It is the only added dependency. Pinned to `1.99.4` with `.exact`: the newer 1.99.5 and 1.99.6 are younger than the 14-day rule in CONTRIBUTING.md, so the newest release older than 14 days is used. Raise the pin once a newer release is at least 14 days old.
 
 ## B11: Git safety config and trust approval
 
