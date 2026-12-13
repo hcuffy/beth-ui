@@ -2,6 +2,7 @@
 
 leakcheckAction=commit
 . "$(git rev-parse --show-toplevel)/.githooks/leakcheck.sh"
+leakcheckMessageFile=$1
 leakcheckLoad
 
 message=$(grep -v '^#' "$1")

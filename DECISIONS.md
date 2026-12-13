@@ -151,7 +151,7 @@ Keychain items are written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnl
 An external review on 2026-11-19 found one high, four medium and six low issues. Besides the fixes in B11, B18, B22–B25 and B30, these checks keep the same classes of mistakes from coming back:
 
 - **Leak hooks:**
-  - `.githooks/leakcheck.sh` holds the shared pattern loading, and it fails closed.
+  - `.githooks/leakcheck.sh` holds the shared pattern loading. A `.leakcheck` without usable patterns blocks. A missing `.leakcheck`, or the untouched starter, no longer blocks every commit: the hooks warn and run `gitleaks` on the staged changes and the commit message (commit) or on every pushed range (push, a new branch is `<sha> --not --remotes`). They still fail closed when `gitleaks` is not installed or finds a leak. A real `.leakcheck` behaves as before.
   - `pre-commit` checks staged lines and file names, and `commit-msg` checks the message.
   - `pre-push` checks every pushed commit (changes, file names, messages, author and committer) and blocks pushes to `main` and `master`.
   - `scripts/checkGitHooks.test.sh` tests all of this in a temporary repo.

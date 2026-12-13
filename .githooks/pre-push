@@ -21,6 +21,8 @@ while read -r localRef localHash remoteRef remoteHash; do
   else
     range="$remoteHash..$localHash"
   fi
+  leakcheckPushRange="$leakcheckPushRange
+$range"
   messages=$(git log --format='%an %ae%n%cn %ce%n%B' $range)
   leakcheckScan "a commit message or author in the push" "$messages"
   names=$(git -c core.quotePath=false log --name-only --format= $range | sort -u)

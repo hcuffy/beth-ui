@@ -19,6 +19,17 @@ expectResult() {
   fi
 }
 
+toolsRoot="$workRoot/tools"
+mkdir -p "$toolsRoot"
+for tool in sh git grep tr awk sort dirname cat; do
+  ln -s "$(command -v "$tool")" "$toolsRoot/$tool"
+done
+withoutGitleaks() {
+  PATH="$toolsRoot" "$@"
+}
+if command -v gitleaks >/dev/null 2>&1; then hasGitleaks=1; else hasGitleaks=0; fi
+fakeToken="ghp_$(printf 'aB3dE5fG7hJ9kL1mN3pQ5rS7tV9wX1yZ3aB5')"
+
 git init -q --bare "$workRoot/origin.git"
 git init -q -b main "$workRoot/repo"
 cd "$workRoot/repo" || exit 1
@@ -59,7 +70,24 @@ expectResult "push of a clean branch passes" pass git push -q origin feature
 printf '# leakcheck-starter: delete this line after adding personal patterns\nforbiddenword\n' > .leakcheck
 printf 'x\n' > other.txt
 git add other.txt
-expectResult "starter marker blocks the commit" fail git commit -q -m "Add other"
+expectResult "starter file without gitleaks blocks the commit" fail withoutGitleaks git commit -q -m "Add other"
+if [ "$hasGitleaks" -eq 1 ]; then
+  expectResult "starter file with gitleaks and a clean change passes" pass git commit -q -m "Add other"
+  git reset -q --hard HEAD~1
+  printf 'x\n' > other.txt
+  git add other.txt
+  printf 'forbiddenword\n' > other.txt
+  git add other.txt
+  expectResult "starter file still blocks its own patterns" fail git commit -q -m "Add other"
+  printf '%s\n' "$fakeToken" > other.txt
+  git add other.txt
+  expectResult "starter file with a token in the change blocks the commit" fail git commit -q -m "Add other"
+  printf 'x\n' > other.txt
+  git add other.txt
+  expectResult "starter file with a token in the commit message blocks the commit" fail git commit -q -m "Token $fakeToken"
+else
+  echo "SKIP: starter file cases that need gitleaks"
+fi
 
 git reset -q HEAD
 rm -f other.txt
@@ -89,6 +117,7 @@ expectResult "push of a docs-only change passes" pass git push -q origin feature
 
 git worktree add -q "$workRoot/linked" -b feature-linked main
 cp -R .githooks "$workRoot/linked/.githooks"
+cp -R scripts "$workRoot/linked/scripts"
 cd "$workRoot/linked" || exit 1
 printf 'linked forbiddenword\n' > linked.txt
 git add linked.txt
@@ -105,7 +134,26 @@ rm -f .leakcheck
 mv "$workRoot/repo/.leakcheck" "$workRoot/repo/.leakcheck.saved"
 printf 'linked clean again\n' > linked.txt
 git add linked.txt
-expectResult "missing .leakcheck in the worktree and the main checkout blocks the commit" fail git commit -q -m "Change linked file again"
+expectResult "missing .leakcheck without gitleaks blocks the commit" fail withoutGitleaks git commit -q -m "Change linked file again"
+if [ "$hasGitleaks" -eq 1 ]; then
+  expectResult "missing .leakcheck with gitleaks and a clean change passes" pass git commit -q -m "Change linked file again"
+  git reset -q --hard HEAD~1
+  printf '%s\n' "$fakeToken" > linked.txt
+  git add linked.txt
+  expectResult "missing .leakcheck with a token in the change blocks the commit" fail git commit -q -m "Change linked file again"
+  printf 'linked clean again\n' > linked.txt
+  git add linked.txt
+  expectResult "missing .leakcheck with a token in the commit message blocks the commit" fail git commit -q -m "Token $fakeToken"
+  printf '%s\n' "$fakeToken" > linked.txt
+  git add linked.txt
+  git commit -q --no-verify -m "Fixture commit that skipped the hook"
+  expectResult "missing .leakcheck: push of a new branch with a token is blocked" fail git push -q origin feature-linked
+  git reset -q --hard HEAD~1
+  expectResult "missing .leakcheck: push of a clean new branch passes" pass git push -q origin feature-linked
+  expectResult "missing .leakcheck: push to main is still blocked" fail git push -q origin HEAD:main
+else
+  echo "SKIP: missing .leakcheck cases that need gitleaks"
+fi
 git reset -q linked.txt
 mv "$workRoot/repo/.leakcheck.saved" "$workRoot/repo/.leakcheck"
 printf '\n# only a comment\n' > "$workRoot/repo/.leakcheck"

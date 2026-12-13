@@ -44,7 +44,7 @@ make install
 
 `make install` builds `build/Beth.app`, copies it to `~/Applications` and opens it. Beth appears in the menu bar.
 
-The first two commands are for contributors: they turn on the git hooks that check every commit and push for personal data. The hooks read a local, untracked `.leakcheck` file at the root of the checkout. Linked git worktrees without their own `.leakcheck` use the one in the main checkout. See [CONTRIBUTING.md](CONTRIBUTING.md). To only run the app, `make install` is enough.
+The first two commands are for contributors: they turn on the git hooks that check every commit and push for personal data. The hooks read a local, untracked `.leakcheck` file at the root of the checkout. Linked git worktrees without their own `.leakcheck` use the one in the main checkout. Without a `.leakcheck`, or with the untouched starter, the hooks warn and run [gitleaks](https://github.com/gitleaks/gitleaks) instead (install it with `brew install gitleaks`); they block when it is missing or finds a secret. See [CONTRIBUTING.md](CONTRIBUTING.md). To only run the app, `make install` is enough.
 
 Optional, recommended: run `sh scripts/createDevSigningIdentity.sh` once. It creates a local "Beth Dev" code signing certificate (macOS asks for your password to trust it). Builds then sign with it instead of ad hoc, so macOS keeps calendar and Keychain permissions across rebuilds.
 
