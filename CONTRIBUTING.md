@@ -13,7 +13,7 @@ Short rules for every change to this repo. Setup and commands: [README.md](READM
 ## Commits
 
 - Subjects are imperative and sentence case, with no prefix (no Conventional Commits) and identifiers in backticks, e.g. ``Add `MenuBarPanel` ``.
-- Never use `git commit --no-verify`. The leakcheck pre-commit hook must pass.
+- Never use `git commit --no-verify`. The leakcheck pre-commit hook must pass. Without a local `.leakcheck` (or with the untouched starter) it warns and runs `gitleaks` on the staged changes; install it with `brew install gitleaks`. The hook blocks when `gitleaks` is missing or finds a secret.
 
 ## Dependencies
 

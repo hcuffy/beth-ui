@@ -20,7 +20,7 @@ if (
 # One extended regex (grep -E) per line; blank lines and lines starting with # are skipped.
 # Add your own personal patterns below the generic ones: emails, full name, home path.
 # leakcheck-starter: delete this line after adding personal patterns
-# Until that marker line is deleted, the pre-commit hook blocks every commit.
+# Until that marker line is deleted, the hooks also run gitleaks.
 
 # GitHub tokens
 ghp_[A-Za-z0-9]{36}

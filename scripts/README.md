@@ -6,7 +6,7 @@
 | `makeDmg.sh` | Builds a universal app (skip with `SKIP_BUILD=1`) and packs it with an Applications link into `dist/Beth-<version>.dmg`, then prints the SHA-256. It does not sign or notarize the disk image. |
 | `installApp.sh` | Quits a running Beth, copies the app to `~/Applications` and opens it. |
 | `createDevSigningIdentity.sh` | Creates a self-signed "Beth Dev" code signing certificate in the login keychain and trusts it for code signing, so local builds keep macOS permissions. |
-| `createStarterLeakcheck.sh` | Creates a starter `.leakcheck` (mode 600) when it is missing and the checkout is the git root. It never reads or overwrites an existing one. The marker line keeps every commit blocked until personal patterns are added. |
+| `createStarterLeakcheck.sh` | Creates a starter `.leakcheck` (mode 600) when it is missing and the checkout is the git root. It never reads or overwrites an existing one. Until the marker line is deleted, the hooks also run `gitleaks`. |
 | `checkParameterCount.swift` | Fails on `func` declarations in `Sources` with more than 3 parameters (system delegate requirements such as `urlSession` excepted). Initializers and tests are not checked. |
 | `checkNoComments.swift` | Fails on comments in Swift files (directives excepted) and on files over 250 lines. |
 | `checkScriptComments.sh` | Fails on full-line comments in shell scripts, hooks, workflows and the Makefile. It skips shebangs and heredoc bodies. |
