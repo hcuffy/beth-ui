@@ -3,6 +3,7 @@ import SwiftUI
 
 struct InboxRowView: View {
     let entry: InboxEntry
+    let isSeen: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -27,7 +28,9 @@ struct InboxRowView: View {
             }
         }
         .padding(.vertical, 2)
+        .opacity(isSeen ? 0.55 : 1)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isSeen ? "Seen" : "Unseen")
         .accessibilityHint("Press Return to \(primaryAction.title)")
     }
 

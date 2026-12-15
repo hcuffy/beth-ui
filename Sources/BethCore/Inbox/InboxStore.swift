@@ -51,6 +51,29 @@ public final class InboxStore {
         }
     }
 
+    public func isSeen(_ entry: InboxEntry) -> Bool {
+        memory.seen[entry.id]?.revision == entry.revision
+    }
+
+    public func unseen(_ entries: [InboxEntry]) -> [InboxEntry] {
+        entries.filter { !isSeen($0) }
+    }
+
+    public func markSeen(_ entry: InboxEntry) {
+        markSeen([entry])
+    }
+
+    public func markSeen(_ entries: [InboxEntry]) {
+        let current = now()
+        var updated = memory.seen
+        for entry in entries where updated[entry.id]?.revision != entry.revision {
+            updated[entry.id] = InboxSeenRecord(revision: entry.revision, recordedAt: current)
+        }
+        guard updated != memory.seen else { return }
+        memory.seen = updated
+        persist()
+    }
+
     public func newIssueIds(in items: [WorkItem]) -> Set<String> {
         Set(
             Self.trackedIssues(items).filter { memory.baselinedSources.contains($0.source.rawValue) && memory.knownIssues[$0.id] == nil }

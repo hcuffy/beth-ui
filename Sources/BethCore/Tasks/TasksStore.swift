@@ -40,6 +40,8 @@ public final class TasksStore {
     private var seenIds: [String: Date] = [:]
     @ObservationIgnored private let dependencies: TasksStoreDependencies
     @ObservationIgnored private var itemsBySource: [TaskSource: [WorkItem]] = [:]
+    @ObservationIgnored private var lastFetchedAt: [String: Date] = [:]
+    public static let incompleteRetention: TimeInterval = 60 * 60
     @ObservationIgnored private var loadedSources: Set<TaskSource> = []
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -92,15 +94,25 @@ public final class TasksStore {
     }
 
     public func markRead(_ item: WorkItem) async -> TaskClientError? {
-        guard let client = dependencies.makeClient(item.source) as? any TaskNotificationClient else { return nil }
-        do {
-            try await client.markNotificationsRead(for: item)
-        } catch {
-            return error
+        await markRead([item])
+    }
+
+    public func markRead(_ items: [WorkItem]) async -> TaskClientError? {
+        var firstError: TaskClientError?
+        var didMarkAny = false
+        for item in items {
+            guard let client = dependencies.makeClient(item.source) as? any TaskNotificationClient else { continue }
+            do {
+                try await client.markNotificationsRead(for: item)
+                markSeen(item)
+                didMarkAny = true
+            } catch {
+                firstError = firstError ?? error
+                if error.stopsFurtherRequests { break }
+            }
         }
-        markSeen(item)
-        await refresh()
-        return nil
+        if didMarkAny { await refresh() }
+        return firstError
     }
 
     private func newComments(in loaded: [WorkItem], previous: [WorkItem]) -> [WorkItem] {
@@ -137,8 +149,10 @@ public final class TasksStore {
             case .success(let fetchResult):
                 let previous = itemsBySource[source] ?? []
                 let isIncomplete = fetchResult.isTruncated || fetchResult.partialFailure != nil
-                let fetched = isIncomplete ? Self.keepingMissing(previous, in: fetchResult.items) : fetchResult.items
-                let loaded = firstSeen.stamp(fetched, from: source, at: dependencies.now())
+                let fetchedAt = dependencies.now()
+                let fetched = isIncomplete ? keepingMissing(previous, in: fetchResult.items, at: fetchedAt) : fetchResult.items
+                for item in fetchResult.items { lastFetchedAt[item.id] = fetchedAt }
+                let loaded = firstSeen.stamp(fetched, from: source, at: fetchedAt)
                 let previousIds = Set(previous.map(\.id))
                 if loadedSources.contains(source) {
                     let sourceChanges = Self.changes(from: previous, to: loaded)
@@ -165,15 +179,21 @@ public final class TasksStore {
             }
         }
         items = itemsBySource.values.flatMap { $0 }.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }
+        let currentIds = Set(items.map(\.id))
+        lastFetchedAt = lastFetchedAt.filter { currentIds.contains($0.key) }
         lastRefresh = dependencies.now()
         if !changes.isEmpty { onItemsChanged?(changes) }
         if !fresh.isEmpty { onNewlyAssigned?(fresh.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
         if !commented.isEmpty { onNewComments?(commented.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
     }
 
-    private nonisolated static func keepingMissing(_ previous: [WorkItem], in fetched: [WorkItem]) -> [WorkItem] {
+    private func keepingMissing(_ previous: [WorkItem], in fetched: [WorkItem], at date: Date) -> [WorkItem] {
         let fetchedIds = Set(fetched.map(\.id))
-        return fetched + previous.filter { !fetchedIds.contains($0.id) }
+        let missing = previous.filter { item in
+            guard !fetchedIds.contains(item.id), let lastFetched = lastFetchedAt[item.id] else { return false }
+            return date.timeIntervalSince(lastFetched) <= Self.incompleteRetention
+        }
+        return fetched + missing
     }
 
     private nonisolated static func changes(from previous: [WorkItem], to loaded: [WorkItem]) -> [WorkItemChange] {

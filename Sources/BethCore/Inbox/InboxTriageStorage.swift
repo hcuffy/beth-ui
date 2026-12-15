@@ -7,12 +7,14 @@ struct InboxTriageDocument: Codable, Equatable {
     var records: [String: InboxTriageRecord]
     var knownIssues: [String: Date]?
     var baselinedSources: [String]?
+    var seen: [String: InboxSeenRecord]?
 }
 
 public struct InboxMemory: Equatable, Sendable {
     public var records: [String: InboxTriageRecord]
     public var knownIssues: [String: Date]
     public var baselinedSources: Set<String>
+    public var seen: [String: InboxSeenRecord] = [:]
 
     public static let empty = InboxMemory(records: [:], knownIssues: [:], baselinedSources: [])
 
@@ -24,9 +26,11 @@ public struct InboxMemory: Equatable, Sendable {
 
     public func pruned(now: Date) -> InboxMemory {
         let cutoff = now.addingTimeInterval(-InboxTriageStorage.retention)
-        return InboxMemory(
+        var kept = InboxMemory(
             records: InboxTriageStorage.pruned(records, now: now), knownIssues: knownIssues.filter { $0.value >= cutoff },
             baselinedSources: baselinedSources)
+        kept.seen = seen.filter { $0.value.recordedAt >= cutoff }
+        return kept
     }
 }
 
@@ -53,8 +57,9 @@ public struct InboxTriageStorage: Sendable {
         guard let document = try? decoder.decode(InboxTriageDocument.self, from: data), document.version <= InboxTriageDocument.currentVersion else {
             return .empty
         }
-        let memory = InboxMemory(
+        var memory = InboxMemory(
             records: document.records, knownIssues: document.knownIssues ?? [:], baselinedSources: Set(document.baselinedSources ?? []))
+        memory.seen = document.seen ?? [:]
         return memory.pruned(now: now)
     }
 
@@ -65,7 +70,7 @@ public struct InboxTriageStorage: Sendable {
         let kept = memory.pruned(now: now)
         let document = InboxTriageDocument(
             version: InboxTriageDocument.currentVersion, records: kept.records, knownIssues: kept.knownIssues,
-            baselinedSources: kept.baselinedSources.sorted())
+            baselinedSources: kept.baselinedSources.sorted(), seen: kept.seen)
         let data = try encoder.encode(document)
         let manager = FileManager.default
         if !manager.fileExists(atPath: directory) {

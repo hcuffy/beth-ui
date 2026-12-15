@@ -4,7 +4,7 @@ public struct GitHubClient: CodeHost {
     public let source = TaskSource.github
     public let host: String
     let requester: CodeHostRequester
-    private let graphQlRequester: CodeHostRequester
+    let graphQlRequester: CodeHostRequester
 
     public init(configuration: CodeHostConfiguration) throws(TaskClientError) {
         let base = try CodeHostBase.validated(configuration)
@@ -61,11 +61,6 @@ public struct GitHubClient: CodeHost {
             let page = try GitHubPullRequestQuery.page(from: try await graphQlRequester.perform(call))
             return PageOutcome(items: page.assigned + page.reviews, next: page.next)
         }
-    }
-
-    private func notificationNotes() async -> [TaskNote] {
-        guard let data = try? await requester.get("/notifications?per_page=50") else { return [] }
-        return (try? GitHubNotification.notes(from: data)) ?? []
     }
 
     public func addLabel(_ label: String, to item: WorkItem) async throws(TaskClientError) {

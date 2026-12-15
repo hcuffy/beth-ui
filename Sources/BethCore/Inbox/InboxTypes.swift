@@ -83,3 +83,13 @@ public struct InboxTriageRecord: Equatable, Codable, Sendable {
         self.recordedAt = recordedAt
     }
 }
+
+public struct InboxSeenRecord: Equatable, Codable, Sendable {
+    public var revision: String
+    public var recordedAt: Date
+
+    public init(revision: String, recordedAt: Date) {
+        self.revision = revision
+        self.recordedAt = recordedAt
+    }
+}

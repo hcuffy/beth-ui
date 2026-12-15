@@ -46,9 +46,12 @@ struct NoMergeCallsTests {
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
             let writes = text.components(separatedBy: #"method: "PUT""#).count - 1
-            let others = text.range(of: #"method:\s*"(PATCH|DELETE)""#, options: .regularExpression)
+            let patches = text.components(separatedBy: #"method: "PATCH""#).count - 1
+            let others = text.range(of: #"method:\s*"DELETE""#, options: .regularExpression)
             let allowedWrites = file.lastPathComponent == "GitLabClient.swift" && text.contains("add_labels") ? 1 : 0
+            let allowedPatches = file.lastPathComponent == "GitHubClient+Notifications.swift" && text.contains("/notifications/threads/") ? 1 : 0
             #expect(writes == allowedWrites, "\(file.lastPathComponent)")
+            #expect(patches == allowedPatches, "\(file.lastPathComponent)")
             #expect(others == nil, "\(file.lastPathComponent)")
             #expect(!text.contains("mutation"), "\(file.lastPathComponent)")
         }

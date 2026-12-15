@@ -23,7 +23,23 @@ struct InboxContext {
         return store.visible(InboxBuilder.entries(sources))
     }
 
-    var countedEntries: [InboxEntry] { tasks.settings.alerts.counted(entries) }
+    var countedEntries: [InboxEntry] { tasks.settings.alerts.counted(store.unseen(entries)) }
+
+    var reader: InboxReader { InboxReader(inbox: store, tasks: tasks.store) }
+
+    func isSeen(_ entry: InboxEntry) -> Bool {
+        store.isSeen(entry)
+    }
+
+    func select(_ entry: InboxEntry) {
+        reader.select(entry)
+    }
+
+    func markAllRead() {
+        let unseen = store.unseen(entries)
+        let reader = reader
+        Task { await reader.markAllRead(unseen) }
+    }
 
     var hasTimer: Bool { tmetric.linkedAccount != nil }
 
@@ -36,6 +52,7 @@ struct InboxContext {
     }
 
     func showInSection(_ entry: InboxEntry) {
+        markOpened(entry)
         switch entry.content {
         case .agent(let snapshot): agents.showInBeth(sessionId: snapshot.id)
         case .workItem(let item): tasks.showInBeth(itemId: item.id)
@@ -64,6 +81,7 @@ struct InboxContext {
     }
 
     func open(_ entry: InboxEntry) {
+        markOpened(entry)
         switch entry.content {
         case .agent(let snapshot): agents.activate(snapshot)
         case .workItem(let item):
@@ -77,8 +95,14 @@ struct InboxContext {
         }
     }
 
-    func openInBrowser(_ item: WorkItem) {
+    func openInBrowser(_ item: WorkItem, from entry: InboxEntry) {
+        markOpened(entry)
         tasks.openInBrowser(item)
+    }
+
+    private func markOpened(_ entry: InboxEntry) {
+        let reader = reader
+        Task { await reader.open(entry) }
     }
 
     func copyLink(_ entry: InboxEntry) {
