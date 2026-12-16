@@ -44,6 +44,7 @@ public struct HookStateTable: Sendable, Equatable {
     public mutating func apply(_ event: HookEvent) {
         guard let outcome = Self.outcome(of: event) else { return }
         let existing = states[event.sessionId]
+        if let existing, existing.isClosed, !Self.reopens(event, after: existing) { return }
         let date = max(event.date, existing?.date ?? event.date)
         switch outcome {
         case .closed:
@@ -63,6 +64,10 @@ public struct HookStateTable: Sendable, Equatable {
 
     public subscript(sessionId: String) -> HookSessionState? {
         states[sessionId]
+    }
+
+    private static func reopens(_ event: HookEvent, after closed: HookSessionState) -> Bool {
+        event.name == "SessionStart" && event.date > closed.date
     }
 
     private enum Outcome {

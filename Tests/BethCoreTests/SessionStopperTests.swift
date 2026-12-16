@@ -97,6 +97,31 @@ struct SessionStopperTests {
         #expect(outcome == .stopped(wasForced: false))
         #expect(signaler.sent == ["terminate-100"])
     }
+
+    @Test func failedLookupAfterTheSignalDoesNotCountAsGoneAndStillForcesTheStop() async {
+        let session = StopFixtures.session()
+        let table = FakeProcessTable([StopFixtures.process(resumed: session.id)])
+        let signaler = FakeSignaler(table: table, diesOn: [.kill])
+        let lookup = ScriptedLookup(table: table, failsAfter: 1)
+        let outcome = await SessionStopper(lookup: lookup, signaler: signaler, timing: Self.timing, sleep: { _ in }).stop(
+            session: session, among: [session])
+        #expect(signaler.sent == ["terminate-100", "kill-100"])
+        #expect(outcome == .failed("Beth could not confirm that the session exited."))
+    }
+
+    @Test func failedLookupBeforeTheSignalSendsNothing() async {
+        let session = StopFixtures.session()
+        let table = FakeProcessTable([StopFixtures.process(resumed: session.id)])
+        let signaler = FakeSignaler(table: table, diesOn: [.terminate])
+        let lookup = ScriptedLookup(table: table, failsAfter: 0)
+        let outcome = await SessionStopper(lookup: lookup, signaler: signaler, timing: Self.timing, sleep: { _ in }).stop(
+            session: session, among: [session])
+        #expect(signaler.sent.isEmpty)
+        guard case .failed = outcome else {
+            Issue.record("expected failure")
+            return
+        }
+    }
 }
 
 private struct SwitchingLookup: ProcessLookup {
@@ -105,5 +130,5 @@ private struct SwitchingLookup: ProcessLookup {
 
     func detectProcesses(now: Date) async -> [ClaudeProcess]? { await table.detectProcesses(now: now) }
 
-    func process(pid: Int, now: Date) async -> ClaudeProcess? { replacement }
+    func process(pid: Int, now: Date) async -> ProcessLookupResult { .found(replacement) }
 }

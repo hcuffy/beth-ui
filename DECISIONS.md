@@ -752,7 +752,7 @@ Voice step 3 (HEN-382). Decided without the maintainer; change any of these on r
 - German: `VoiceGermanWords` maps a short list of German command words to the English palette words and drops German articles, and only when the voice language is German. Palette titles stay English. The list is small on purpose; unknown German words fall back to the palette.
 - Spoken alerts: `speaksAlerts` (default off). `SpokenAlert.phrase` builds "<title> agent is waiting" or "needs permission", with the title cut to 40 characters. They are spoken in English with `AVSpeechSynthesizer`, only when "Notify when an agent needs me" is on, the agents alert level allows it, it is not quiet hours and the microphone is not in use. The text is local; nothing leaves the Mac.
 
-## B84: Search looks inside conversations, in memory only
+## B86: Search looks inside conversations, in memory only
 
 Decided without the maintainer; change any of these on review. The Agents search field now also finds words said in a session. This keeps B20: no transcript text goes to disk.
 
@@ -761,9 +761,9 @@ Decided without the maintainer; change any of these on review. The Agents search
 - Not searched: tool input and output, sidechain (sub-agent) lines, meta lines and noise such as local command output. Prompts, slash commands and replies are. A message is cut to 20 000 characters in the index. This keeps memory use in check and keeps pasted logs from drowning the results. Agents other than Claude Code are not read by Beth, so they are not searched.
 - Matching: words are folded (case and diacritics) with `String.folding`. Every word must appear, either in the title, project, branch and config fields, or in some message of the session (not necessarily the same one). The folded text is searched as UTF-8 bytes with `memmem`. The snippet is cut from the original text of the best message (the one that has most of the missing words, earliest first) and is highlighted again with the same folding, so folded and original offsets never need to agree.
 - Typing: `SessionSearchModel` waits 200 ms after the last key, runs the search on the actor (off the main thread) and ignores a result when a newer query started (a generation counter, plus task cancellation). While the content search runs, the list shows the instant title matches. The list shows the first 100 hits and says so.
-- Opening a hit: the detail page reads the transcript file on demand with `TranscriptConversationReader` (the same message rules as the index, so message numbers agree) and scrolls to the match. If the file is gone, it shows the snippet and a note. The command palette is unchanged.
+- Opening a hit: the detail page reads the transcript file on demand with `TranscriptConversationReader` (the same message rules as the index, so message numbers agree) and scrolls to the match (`ConversationFocus` expands the section when a match arrives, and the scroll uses `scrollPosition(id:)` once the messages are loaded, with no timer). If the file is gone, it shows the snippet and a note. The command palette is unchanged.
 
-## B85: Stop a running session
+## B87: Stop a running session
 
 Decided without the maintainer; change any of these on review. The meaning of "stop" is: end the Claude process, keep the transcript, keep Resume in Beth working. It is not "press Esc".
 
@@ -772,5 +772,6 @@ Decided without the maintainer; change any of these on review. The meaning of "s
 - Safety before every signal: the pid is looked up again with `ps -p` (through `CommandRunner`). It must still be a `claude` command and its start time (from `etime`) must be within 3 seconds of the one planned. Otherwise nothing is signalled. A pid that vanished counts as stopped. Only the single pid is signalled, never a process group.
 - Graceful, then forced: `SIGTERM`, then a check every 250 ms for 3 s, then a fresh identity check and `SIGKILL`, then 1 s more. Still alive after that is reported as a failure. A refused signal (`EPERM`) is reported with its own message.
 - Testing: signals go through `ProcessSignaling` (`SystemProcessSignaler` calls `kill(2)`; tests inject a fake) and lookup through `ProcessLookup`. The wait is injectable, so tests never sleep or kill a real process. `kill(2)` starts no process, so the "processes start only through `CommandRunner`" rule is unchanged.
-- Confirmation: `SessionStopFlow` holds the pending request. Nothing is signalled until the confirm button of the dialog is used. After a stop, the session is marked closed in the hook table at once, so it shows as not running without waiting for the 120 s hook window; the next process refresh confirms it.
+- A failed lookup is not "gone": `ProcessLookup` answers found, absent or failed. Only absent (or a different process) counts as stopped. If lookups fail after `SIGTERM`, Beth still sends `SIGKILL` as long as the last good lookup showed the same process, and then reports that it could not confirm the exit instead of reporting success. Without a good lookup before the first signal, nothing is sent.
+- Confirmation: `SessionStopFlow` holds the pending request. Nothing is signalled until the confirm button of the dialog is used. After a stop, the session is marked closed in the hook table at once, so it shows as not running without waiting for the 120 s hook window; the next process refresh confirms it. A closed hook state stays closed: events that are older, equal or not `SessionStart` are ignored, so a replayed or late `Stop` or `PostToolUse` cannot bring a stopped session back, even with a herdr pane still open.
 

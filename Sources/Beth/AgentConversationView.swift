@@ -4,7 +4,7 @@ import SwiftUI
 struct AgentConversationView: View {
     let snapshot: SessionSnapshot
     let opening: SessionSearchOpening?
-    let scroller: ScrollViewProxy
+    @Binding var scrollPosition: Int?
 
     private enum LoadState {
         case loading
@@ -12,23 +12,23 @@ struct AgentConversationView: View {
         case unavailable
     }
 
-    @State private var loadState = LoadState.loading
-    @State private var isExpanded: Bool
-
-    init(snapshot: SessionSnapshot, opening: SessionSearchOpening?, scroller: ScrollViewProxy) {
-        self.snapshot = snapshot
-        self.opening = opening
-        self.scroller = scroller
-        _isExpanded = State(initialValue: opening != nil)
+    private struct LoadKey: Hashable {
+        let sessionId: String
+        let isExpanded: Bool
+        let target: Int?
     }
 
+    @State private var loadState = LoadState.loading
+    @State private var focus = ConversationFocus()
+
     var body: some View {
-        DisclosureGroup("Conversation", isExpanded: $isExpanded) {
+        DisclosureGroup("Conversation", isExpanded: $focus.isExpanded) {
             content
                 .padding(.top, 8)
         }
         .font(.subheadline.weight(.semibold))
-        .task(id: "\(snapshot.id)-\(isExpanded)-\(opening?.messageIndex ?? -1)") { await load() }
+        .onChange(of: opening, initial: true) { focus.open(messageIndex: opening?.messageIndex) }
+        .task(id: LoadKey(sessionId: snapshot.id, isExpanded: focus.isExpanded, target: focus.pendingTarget)) { await load() }
     }
 
     @ViewBuilder
@@ -48,9 +48,10 @@ struct AgentConversationView: View {
         case .loaded(let messages):
             LazyVStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
-                    messageView(message, isMatch: opening?.messageIndex == index).id(index)
+                    messageView(message, isMatch: opening?.messageIndex == index)
                 }
             }
+            .scrollTargetLayout()
         }
     }
 
@@ -74,14 +75,16 @@ struct AgentConversationView: View {
     }
 
     private func load() async {
-        guard isExpanded else { return }
+        guard focus.isExpanded else { return }
         if !isLoaded {
             let path = snapshot.session.path
             let messages = await Task.detached(priority: .userInitiated) { TranscriptConversationReader.read(path: path) }.value
             loadState = messages.map { .loaded($0) } ?? .unavailable
         }
-        guard let opening, case .loaded(let messages) = loadState, messages.indices.contains(opening.messageIndex) else { return }
-        try? await Task.sleep(for: .milliseconds(80))
-        scroller.scrollTo(opening.messageIndex, anchor: .center)
+        guard case .loaded(let messages) = loadState, let target = focus.target(messageCount: messages.count) else { return }
+        scrollPosition = nil
+        await Task.yield()
+        scrollPosition = target
+        focus.didScroll()
     }
 }

@@ -26,17 +26,28 @@ public struct SystemProcessSignaler: ProcessSignaling {
     }
 }
 
-public protocol ProcessLookup: Sendable {
-    func detectProcesses(now: Date) async -> [ClaudeProcess]?
-    func process(pid: Int, now: Date) async -> ClaudeProcess?
+public enum ProcessLookupResult: Sendable, Equatable {
+    case found(ClaudeProcess)
+    case absent
+    case failed
 }
 
-extension OpenSessionDetector: ProcessLookup {
-    public func process(pid: Int, now: Date) async -> ClaudeProcess? {
-        guard pid > 1,
-            let listing = try? await runner.run(CommandRequest(executable: "/bin/ps", arguments: ["-o", "pid=,etime=,command=", "-p", String(pid)])),
-            listing.exitCode == 0
-        else { return nil }
-        return ProcessListParser.parseProcesses(listing.standardOutput, now: now).first { $0.pid == pid }
+public protocol ProcessLookup: Sendable {
+    func detectProcesses(now: Date) async -> [ClaudeProcess]?
+    func process(pid: Int, now: Date) async -> ProcessLookupResult
+}
+
+extension OpenSessionDetector {
+    public func process(pid: Int, now: Date) async -> ProcessLookupResult {
+        guard pid > 1 else { return .absent }
+        let request = CommandRequest(executable: "/bin/ps", arguments: ["-o", "pid=,etime=,command=", "-p", String(pid)])
+        guard let listing = try? await runner.run(request) else { return .failed }
+        if listing.exitCode == 0 {
+            return ProcessListParser.parseProcesses(listing.standardOutput, now: now).first { $0.pid == pid }.map { .found($0) } ?? .absent
+        }
+        let isEmpty = listing.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return listing.exitCode == 1 && isEmpty ? .absent : .failed
     }
 }
+
+extension OpenSessionDetector: ProcessLookup {}

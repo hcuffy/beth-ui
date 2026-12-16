@@ -47,36 +47,62 @@ public struct SessionStopper: Sendable {
         }
     }
 
+    private enum Presence {
+        case same
+        case gone
+        case unknown
+    }
+
+    private struct Observation {
+        var lastConfirmed = Presence.same
+        var lastWasUnknown = false
+    }
+
     private func end(_ process: ClaudeProcess) async -> SessionStopOutcome {
-        guard await isStillSame(process) else { return .failed("The process changed before Beth could stop it. Nothing was stopped.") }
+        guard await presence(of: process) == .same else {
+            return .failed("Beth could not confirm which process this is. Nothing was stopped.")
+        }
         switch signaler.send(.terminate, to: process.pid) {
         case .noSuchProcess: return .stopped(wasForced: false)
         case .denied: return .failed("macOS did not allow Beth to stop this process.")
         case .delivered: break
         }
-        if await waitUntilGone(process, for: timing.gracePeriod) { return .stopped(wasForced: false) }
-        guard await isStillSame(process) else { return .stopped(wasForced: false) }
+        var observation = Observation()
+        if await waitUntilGone(process, for: timing.gracePeriod, observation: &observation) { return .stopped(wasForced: false) }
+        let recheck = await presence(of: process)
+        if recheck == .gone { return .stopped(wasForced: false) }
+        guard observation.lastConfirmed == .same else { return .failed("Beth could not check the process any more. It was not forced to stop.") }
         switch signaler.send(.kill, to: process.pid) {
         case .noSuchProcess: return .stopped(wasForced: false)
         case .denied: return .failed("macOS did not allow Beth to stop this process.")
         case .delivered: break
         }
-        return await waitUntilGone(process, for: timing.forcePeriod) ? .stopped(wasForced: true) : .failed("The session did not exit.")
+        if await waitUntilGone(process, for: timing.forcePeriod, observation: &observation) { return .stopped(wasForced: true) }
+        return .failed(observation.lastWasUnknown ? "Beth could not confirm that the session exited." : "The session did not exit.")
     }
 
-    private func waitUntilGone(_ process: ClaudeProcess, for period: Duration) async -> Bool {
+    private func waitUntilGone(_ process: ClaudeProcess, for period: Duration, observation: inout Observation) async -> Bool {
         var waited = Duration.zero
         while waited < period {
             await sleep(timing.pollInterval)
             waited += timing.pollInterval
-            if !(await isStillSame(process)) { return true }
+            let current = await presence(of: process)
+            if current == .gone { return true }
+            observation.lastWasUnknown = current == .unknown
+            if current != .unknown { observation.lastConfirmed = current }
         }
         return false
     }
 
-    private func isStillSame(_ expected: ClaudeProcess) async -> Bool {
-        guard let current = await lookup.process(pid: expected.pid, now: now()) else { return false }
-        return ProcessListParser.isClaudeCommand(current.arguments)
-            && abs(current.startedAt.timeIntervalSince(expected.startedAt)) <= Self.startTolerance
+    private func presence(of expected: ClaudeProcess) async -> Presence {
+        switch await lookup.process(pid: expected.pid, now: now()) {
+        case .failed: return .unknown
+        case .absent: return .gone
+        case .found(let current):
+            let isSame =
+                ProcessListParser.isClaudeCommand(current.arguments)
+                && abs(current.startedAt.timeIntervalSince(expected.startedAt)) <= Self.startTolerance
+            return isSame ? .same : .gone
+        }
     }
 }

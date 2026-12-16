@@ -5,17 +5,17 @@ struct AgentDetailView: View {
     let snapshot: SessionSnapshot
     let coordinator: AgentCoordinator
     var opening: SessionSearchOpening?
+    @State private var scrollPosition: Int?
 
     var body: some View {
-        ScrollViewReader { scroller in
-            ScrollView {
-                content(scroller: scroller)
-            }
+        ScrollView {
+            content
         }
+        .scrollPosition(id: $scrollPosition, anchor: .center)
         .navigationTitle(snapshot.title)
     }
 
-    private func content(scroller: ScrollViewProxy) -> some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
             actions
@@ -30,7 +30,7 @@ struct AgentDetailView: View {
                         .textSelection(.enabled)
                 }
             }
-            AgentConversationView(snapshot: snapshot, opening: opening, scroller: scroller)
+            AgentConversationView(snapshot: snapshot, opening: opening, scrollPosition: $scrollPosition)
                 .id(snapshot.id)
         }
         .padding(20)

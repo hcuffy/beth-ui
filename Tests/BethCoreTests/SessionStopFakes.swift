@@ -28,8 +28,8 @@ final class FakeProcessTable: ProcessLookup {
         processes
     }
 
-    func process(pid: Int, now: Date) async -> ClaudeProcess? {
-        processes.first { $0.pid == pid }
+    func process(pid: Int, now: Date) async -> ProcessLookupResult {
+        processes.first { $0.pid == pid }.map { .found($0) } ?? .absent
     }
 }
 
@@ -67,5 +67,26 @@ enum StopFixtures {
 
     static func session(id: String = SessionFixtures.firstId, cwd: String = "/work/alpha", modified: TimeInterval = 2_000_100) -> IndexedSession {
         SessionFixtures.session(id: id, cwd: cwd, modified: Date(timeIntervalSince1970: modified))
+    }
+}
+
+final class ScriptedLookup: ProcessLookup {
+    let table: FakeProcessTable
+    let failsAfter: Int
+    private let calls = Mutex<Int>(0)
+
+    init(table: FakeProcessTable, failsAfter: Int) {
+        self.table = table
+        self.failsAfter = failsAfter
+    }
+
+    func detectProcesses(now: Date) async -> [ClaudeProcess]? { await table.detectProcesses(now: now) }
+
+    func process(pid: Int, now: Date) async -> ProcessLookupResult {
+        let call = calls.withLock { count -> Int in
+            count += 1
+            return count
+        }
+        return call > failsAfter ? .failed : await table.process(pid: pid, now: now)
     }
 }
