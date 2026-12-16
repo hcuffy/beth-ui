@@ -22,6 +22,7 @@ extension GitHubClient: TaskNotificationClient {
             do {
                 _ = try await requester.perform(CodeHostRequest(method: "PATCH", target: "/notifications/threads/\(threadId)", body: nil))
             } catch {
+                if error.stopsFurtherRequests { throw error }
                 firstError = firstError ?? error
             }
         }

@@ -118,7 +118,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let selected = entries(tasks, inbox)[0]
-        InboxReader(inbox: inbox, tasks: tasks, slack: slack).select(selected)
+        InboxReader(inbox: inbox, tasks: tasks, slack: slack).select(id: selected.id, in: [selected])
         #expect(inbox.isSeen(selected))
         #expect(client.attemptedIdentifiers.isEmpty)
     }
@@ -191,5 +191,29 @@ struct InboxReaderTests {
         #expect(inbox.isSeen(opened))
         #expect(slackStore.unreadMentions.isEmpty)
         #expect(slackStore.readMarkNotice?.contains("channels:write") == true)
+    }
+
+    @Test func newActivityOnTheSelectedEntryStaysUnseenUntilTheSelectionChanges() async {
+        let inbox = InboxStore(now: { now })
+        let tasks = makeTasks(NotificationClient(items: []))
+        let reader = InboxReader(inbox: inbox, tasks: tasks, slack: slack)
+        let first = InboxFixtures.entry(id: "task:a", revision: "r1")
+        reader.select(id: first.id, in: [first])
+        #expect(inbox.isSeen(first))
+        let changed = InboxFixtures.entry(id: "task:a", revision: "r2")
+        #expect(inbox.unseen([changed]).count == 1)
+        let other = InboxFixtures.entry(id: "task:b", revision: "r1")
+        reader.select(id: other.id, in: [changed, other])
+        #expect(inbox.unseen([changed]).count == 1)
+        #expect(inbox.isSeen(other))
+    }
+
+    @Test func selectingNothingOrAnUnknownEntryMarksNothing() async {
+        let inbox = InboxStore(now: { now })
+        let reader = InboxReader(inbox: inbox, tasks: makeTasks(NotificationClient(items: [])), slack: slack)
+        let entry = InboxFixtures.entry()
+        reader.select(id: nil, in: [entry])
+        reader.select(id: "task:missing", in: [entry])
+        #expect(inbox.unseen([entry]).count == 1)
     }
 }

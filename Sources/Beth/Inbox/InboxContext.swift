@@ -31,8 +31,8 @@ struct InboxContext {
         store.isSeen(entry)
     }
 
-    func select(_ entry: InboxEntry) {
-        reader.select(entry)
+    func select(id: String?) {
+        reader.select(id: id, in: entries)
     }
 
     func markAllRead() {

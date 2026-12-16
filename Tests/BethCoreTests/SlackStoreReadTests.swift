@@ -33,6 +33,12 @@ final class MarkingSlackClient: SlackReadMarking, Sendable {
     }
 }
 
+private struct PlainSlackClient: SlackReading {
+    let snapshot: SlackSnapshot
+
+    func snapshot() async throws(SlackError) -> SlackSnapshot { snapshot }
+}
+
 @MainActor
 struct SlackStoreReadTests {
     private let account = SlackAccount(userId: "U000ME", teamId: "T000", teamName: "Example Team", url: "https://example.slack.com/")
@@ -132,6 +138,47 @@ struct SlackStoreReadTests {
         let failure = await store.markRead(store.latestItems)
         #expect(failure == limited)
         #expect(client.recordedMarks.count == 1)
+    }
+
+    private func unreadAfterFailure(_ error: SlackError) async -> Int {
+        let client = MarkingSlackClient(snapshot: snapshot([], [mention("C000", timestamp: "1700000500.000200")]), failures: ["C": error])
+        let store = store(client)
+        await store.refresh()
+        _ = await store.markRead(store.latestItems)
+        return store.unreadMentions.count
+    }
+
+    @Test func aMentionStaysUnreadWhenSlackRefusesTemporarily() async {
+        #expect(await unreadAfterFailure(.rateLimited(retryAfterSeconds: 5)) == 1)
+        #expect(await unreadAfterFailure(.transport(message: "offline")) == 1)
+        #expect(await unreadAfterFailure(.unauthorized) == 1)
+        #expect(await unreadAfterFailure(.http(status: 500)) == 1)
+        #expect(await unreadAfterFailure(.remote(code: "channel_not_found")) == 1)
+    }
+
+    @Test func aMentionIsSeenWhenTheScopeIsMissing() async {
+        #expect(await unreadAfterFailure(.missingScope(needed: "channels:write")) == 0)
+    }
+
+    @Test func mentionsAfterABatchStopStayUnread() async {
+        let limited = SlackError.rateLimited(retryAfterSeconds: 3)
+        let client = MarkingSlackClient(
+            snapshot: snapshot([], [mention("C000", timestamp: "1700000500.000200"), mention("C001", timestamp: "1700000600.000200")]),
+            failures: ["C": limited])
+        let store = store(client)
+        await store.refresh()
+        _ = await store.markRead(store.latestItems)
+        #expect(store.unreadMentions.count == 2)
+        #expect(client.recordedMarks.count == 1)
+    }
+
+    @Test func withoutAMarkingClientAMentionIsSeenLocally() async {
+        let plain = PlainSlackClient(snapshot: snapshot([], [mention("C000", timestamp: "1700000500.000200")]))
+        let now = clock
+        let store = SlackStore(dependencies: SlackStoreDependencies(makeClient: { plain }, now: { now }))
+        await store.refresh()
+        _ = await store.markRead(store.latestItems)
+        #expect(store.unreadMentions.isEmpty)
     }
 
     @Test func aMentionReadInSlackLeavesTheNextSnapshot() async {

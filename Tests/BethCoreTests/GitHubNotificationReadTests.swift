@@ -106,11 +106,29 @@ struct GitHubNotificationReadTests {
         #expect(router.recorded.isEmpty)
     }
 
-    @Test func markReadReportsAFailureAndStillTriesTheOtherThreads() async throws {
+    @Test func markReadStopsAtTheFirstRefusal() async throws {
         let router = RecordingTaskTransport { request in
             request.url?.lastPathComponent == "41" ? jsonResponse("", status: 403) : jsonResponse("", status: 205)
         }
         await #expect(throws: TaskClientError.forbidden) {
+            try await makeClient(router).markNotificationsRead(for: notificationItem(ids: ["github-thread:41", "github-thread:42"]))
+        }
+        #expect(router.recorded.count == 1)
+    }
+
+    @Test func markReadStopsWhenRateLimited() async throws {
+        let router = RecordingTaskTransport { _ in jsonResponse("", status: 429) }
+        await #expect(throws: TaskClientError.rateLimited) {
+            try await makeClient(router).markNotificationsRead(for: notificationItem(ids: ["github-thread:41", "github-thread:42"]))
+        }
+        #expect(router.recorded.count == 1)
+    }
+
+    @Test func markReadReportsAThreadFailureAndStillTriesTheOtherThreads() async throws {
+        let router = RecordingTaskTransport { request in
+            request.url?.lastPathComponent == "41" ? jsonResponse("", status: 404) : jsonResponse("", status: 205)
+        }
+        await #expect(throws: TaskClientError.http(status: 404)) {
             try await makeClient(router).markNotificationsRead(for: notificationItem(ids: ["github-thread:41", "github-thread:42"]))
         }
         #expect(router.recorded.count == 2)

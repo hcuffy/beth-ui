@@ -35,9 +35,7 @@ struct InboxListView: View {
             context.widgets.viewerDisappeared(.inbox)
         }
         .onChange(of: context.tasks.store.lastRefresh, initial: true) { context.observeIssues() }
-        .onChange(of: selectedRevisionKey, initial: true) {
-            if let entry = context.entry(id: appModel.selectedInboxId) { context.select(entry) }
-        }
+        .onChange(of: appModel.selectedInboxId) { _, id in context.select(id: id) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -53,10 +51,6 @@ struct InboxListView: View {
             Button("Start timer") { context.startTimer(for: item) }
             Button("Cancel", role: .cancel) {}
         }
-    }
-
-    private var selectedRevisionKey: String? {
-        context.entry(id: appModel.selectedInboxId).map { "\($0.id)#\($0.revision)" }
     }
 
     private var filterField: some View {

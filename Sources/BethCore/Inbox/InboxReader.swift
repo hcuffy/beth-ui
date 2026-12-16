@@ -12,7 +12,8 @@ public struct InboxReader {
         self.slack = slack
     }
 
-    public func select(_ entry: InboxEntry) {
+    public func select(id: String?, in entries: [InboxEntry]) {
+        guard let entry = entries.first(where: { $0.id == id }) else { return }
         inbox.markSeen(entry)
     }
 
