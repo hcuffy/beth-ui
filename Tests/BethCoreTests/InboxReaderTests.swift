@@ -5,13 +5,14 @@ import Testing
 @testable import BethCore
 
 private final class NotificationClient: TaskNotificationClient, Sendable {
-    let source = TaskSource.github
+    let source: TaskSource
     private let items: Mutex<[WorkItem]>
     private let failure: Mutex<TaskClientError?>
     private let attempts = Mutex<[String]>([])
     private let fetches = Mutex(0)
 
-    init(items: [WorkItem], failure: TaskClientError? = nil) {
+    init(source: TaskSource = .github, items: [WorkItem], failure: TaskClientError? = nil) {
+        self.source = source
         self.items = Mutex(items)
         self.failure = Mutex(failure)
     }
@@ -36,6 +37,7 @@ private final class NotificationClient: TaskNotificationClient, Sendable {
 @MainActor
 struct InboxReaderTests {
     private let now = InboxFixtures.base
+    private let slack = SlackStore(dependencies: SlackStoreDependencies(makeClient: { nil }))
 
     private func notification(_ number: Int) -> WorkItem {
         var item = InboxFixtures.workItem(kind: .notification, number: number)
@@ -44,11 +46,20 @@ struct InboxReaderTests {
     }
 
     private func makeTasks(_ client: NotificationClient) -> TasksStore {
-        TasksStore(dependencies: TasksStoreDependencies(makeClient: { $0 == .github ? client : nil }, now: { now }))
+        TasksStore(dependencies: TasksStoreDependencies(makeClient: { $0 == client.source ? client : nil }, now: { now }))
     }
 
     private func entries(_ tasks: TasksStore, _ inbox: InboxStore) -> [InboxEntry] {
-        inbox.visible(InboxBuilder.entries(InboxSources(agents: [], workItems: tasks.items, slackItems: [])))
+        let unread = Set(tasks.items.filter(tasks.needsAttention).map(\.id))
+        return inbox.visible(InboxBuilder.entries(InboxSources(agents: [], workItems: tasks.items, slackItems: [], unreadAttentionIds: unread)))
+    }
+
+    private func linearIssue(_ number: Int) -> WorkItem {
+        var item = InboxFixtures.workItem(source: .linear, kind: .issue, number: number)
+        var attention = WorkItemAttention(reasons: [.newComment], latestDate: now, notificationIds: ["n\(number)"])
+        attention.commentNotificationIds = ["n\(number)"]
+        item.attention = attention
+        return item
     }
 
     @Test func openingANotificationMarksItSeenAndReadOnGitHub() async {
@@ -57,7 +68,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let opened = entries(tasks, inbox)[0]
-        await InboxReader(inbox: inbox, tasks: tasks).open(opened)
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).open(opened)
         #expect(client.attemptedIdentifiers.count == 1)
         #expect(inbox.isSeen(opened))
         #expect(entries(tasks, inbox).count == 1)
@@ -70,7 +81,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let opened = entries(tasks, inbox)[0]
-        await InboxReader(inbox: inbox, tasks: tasks).open(opened)
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).open(opened)
         #expect(client.attemptedIdentifiers.count == 1)
         #expect(inbox.isSeen(opened))
         #expect(entries(tasks, inbox).count == 2)
@@ -82,7 +93,7 @@ struct InboxReaderTests {
         let tasks = makeTasks(client)
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
-        await InboxReader(inbox: inbox, tasks: tasks).open(entries(tasks, inbox)[0])
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).open(entries(tasks, inbox)[0])
         var newer = notification(1)
         newer.updatedAt = now.addingTimeInterval(600)
         let changed = InboxBuilder.entries(InboxSources(agents: [], workItems: [newer], slackItems: []))
@@ -96,7 +107,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let opened = entries(tasks, inbox)[0]
-        await InboxReader(inbox: inbox, tasks: tasks).open(opened)
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).open(opened)
         #expect(client.attemptedIdentifiers.isEmpty)
         #expect(inbox.isSeen(opened))
     }
@@ -107,7 +118,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let selected = entries(tasks, inbox)[0]
-        InboxReader(inbox: inbox, tasks: tasks).select(selected)
+        InboxReader(inbox: inbox, tasks: tasks, slack: slack).select(selected)
         #expect(inbox.isSeen(selected))
         #expect(client.attemptedIdentifiers.isEmpty)
     }
@@ -118,7 +129,7 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let before = client.fetchCount
-        await InboxReader(inbox: inbox, tasks: tasks).markAllRead(entries(tasks, inbox))
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).markAllRead(entries(tasks, inbox))
         #expect(client.attemptedIdentifiers.count == 4)
         #expect(client.fetchCount == before + 1)
         #expect(inbox.unseen(entries(tasks, inbox)).isEmpty)
@@ -130,8 +141,55 @@ struct InboxReaderTests {
         let inbox = InboxStore(now: { now })
         await tasks.refresh()
         let all = entries(tasks, inbox)
-        await InboxReader(inbox: inbox, tasks: tasks).markAllRead(all)
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).markAllRead(all)
         #expect(client.attemptedIdentifiers.count == 1)
         #expect(inbox.unseen(all).isEmpty)
+    }
+
+    @Test func openingALinearIssueWithUnreadNotificationsMarksItReadInLinear() async {
+        let client = NotificationClient(source: .linear, items: [linearIssue(1), linearIssue(2)])
+        let tasks = makeTasks(client)
+        let inbox = InboxStore(now: { now })
+        await tasks.refresh()
+        let opened = entries(tasks, inbox)[0]
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slack).open(opened)
+        #expect(client.attemptedIdentifiers.count == 1)
+        #expect(inbox.unseen(entries(tasks, inbox)).count == 1)
+    }
+
+    @Test func openingASlackEntryMarksTheConversationReadInSlack() async throws {
+        let account = SlackAccount(userId: "U000ME", teamId: "T000", teamName: "Example Team", url: "https://example.slack.com/")
+        let link = try #require(SlackLinkPolicy.channelLink(teamId: "T000", channelId: "D000A"))
+        var conversation = SlackUnreadConversation(channelId: "D000A", kind: .directMessage, title: "Ann Example", link: link)
+        conversation.unreadCount = 2
+        conversation.timestamp = "1700000400.000100"
+        let slackClient = MarkingSlackClient(snapshot: SlackSnapshot(account: account, conversations: [conversation], mentions: []))
+        let slackStore = SlackStore(dependencies: SlackStoreDependencies(makeClient: { slackClient }, now: { now }))
+        await slackStore.refresh()
+        let inbox = InboxStore(now: { now })
+        let tasks = makeTasks(NotificationClient(items: []))
+        let sources = InboxSources(agents: [], workItems: [], slackItems: slackStore.latestItems)
+        let opened = try #require(InboxBuilder.entries(sources).first)
+        await InboxReader(inbox: inbox, tasks: tasks, slack: slackStore).open(opened)
+        #expect(slackClient.recordedMarks == ["D000A@1700000400.000100"])
+        #expect(inbox.isSeen(opened))
+    }
+
+    @Test func aSlackRefusalStillMarksTheEntrySeenHere() async throws {
+        let account = SlackAccount(userId: "U000ME", teamId: "T000", teamName: "Example Team", url: "https://example.slack.com/")
+        let link = try #require(SlackLinkPolicy.channelLink(teamId: "T000", channelId: "C000"))
+        let mention = SlackMention(channelId: "C000", timestamp: "1700000500.000200", link: link)
+        let denied = SlackError.missingScope(needed: "channels:write")
+        let slackClient = MarkingSlackClient(
+            snapshot: SlackSnapshot(account: account, conversations: [], mentions: [mention]), failures: ["C": denied])
+        let slackStore = SlackStore(
+            dependencies: SlackStoreDependencies(makeClient: { slackClient }, now: { Date(timeIntervalSince1970: 1_700_001_000) }))
+        await slackStore.refresh()
+        let inbox = InboxStore(now: { now })
+        let opened = try #require(InboxBuilder.entries(InboxSources(agents: [], workItems: [], slackItems: slackStore.latestItems)).first)
+        await InboxReader(inbox: inbox, tasks: makeTasks(NotificationClient(items: [])), slack: slackStore).open(opened)
+        #expect(inbox.isSeen(opened))
+        #expect(slackStore.unreadMentions.isEmpty)
+        #expect(slackStore.readMarkNotice?.contains("channels:write") == true)
     }
 }

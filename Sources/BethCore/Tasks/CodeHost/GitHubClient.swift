@@ -36,11 +36,12 @@ public struct GitHubClient: CodeHost {
         let pullRequests = try await fetchPullRequests()
         result.isTruncated = result.isTruncated || pullRequests.isTruncated
         result.partialFailure = result.partialFailure ?? pullRequests.failure
-        let notes = await notificationNotes()
+        let fetchedNotes = await notificationNotes()
+        result.notificationsFailed = fetchedNotes.didFail
         let pullRequestItems =
             pullRequests.items.filter { $0.kind == .changeRequest } + pullRequests.items.filter { $0.kind == .reviewRequest }
         let items = issues.items.filter { $0.pullRequest == nil }.compactMap { $0.workItem(kind: .issue) } + pullRequestItems
-        result.items = TaskNoteMerger.merge(notes, into: CodeHostJson.deduplicated(items))
+        result.items = TaskNoteMerger.merge(fetchedNotes.notes, into: CodeHostJson.deduplicated(items))
         return result
     }
 

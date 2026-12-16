@@ -4,10 +4,12 @@ import Foundation
 public struct InboxReader {
     private let inbox: InboxStore
     private let tasks: TasksStore
+    private let slack: SlackStore
 
-    public init(inbox: InboxStore, tasks: TasksStore) {
+    public init(inbox: InboxStore, tasks: TasksStore, slack: SlackStore) {
         self.inbox = inbox
         self.tasks = tasks
+        self.slack = slack
     }
 
     public func select(_ entry: InboxEntry) {
@@ -24,11 +26,19 @@ public struct InboxReader {
 
     private func markRead(_ entries: [InboxEntry]) async {
         inbox.markSeen(entries)
-        let notifications = entries.compactMap { entry -> WorkItem? in
-            guard case .workItem(let item) = entry.content, item.kind == .notification else { return nil }
+        let workItems = entries.compactMap { entry -> WorkItem? in
+            guard case .workItem(let item) = entry.content, item.kind == .notification || hasSourceReadState(item) else { return nil }
             return item
         }
-        guard !notifications.isEmpty else { return }
-        _ = await tasks.markRead(notifications)
+        let slackItems = entries.compactMap { entry -> SlackItem? in
+            guard case .slack(let item) = entry.content else { return nil }
+            return item
+        }
+        if !workItems.isEmpty { _ = await tasks.markRead(workItems) }
+        if !slackItems.isEmpty { _ = await slack.markRead(slackItems) }
+    }
+
+    private func hasSourceReadState(_ item: WorkItem) -> Bool {
+        item.attention?.notificationIds.isEmpty == false
     }
 }

@@ -1,14 +1,19 @@
 import Foundation
 
+struct GitHubNotificationNotes {
+    var notes: [TaskNote]
+    var didFail: Bool
+}
+
 extension GitHubClient: TaskNotificationClient {
     static let threadPrefix = "github-thread:"
 
-    func notificationNotes() async -> [TaskNote] {
+    func notificationNotes() async -> GitHubNotificationNotes {
         guard let data = try? await requester.get("/notifications?per_page=50"),
             let notifications = try? CodeHostJson.decode([GitHubNotification].self, from: data)
-        else { return [] }
+        else { return GitHubNotificationNotes(notes: [], didFail: true) }
         let closed = await closedNotificationIds(in: notifications)
-        return notifications.filter { !closed.contains($0.id) }.compactMap { $0.note() }
+        return GitHubNotificationNotes(notes: notifications.filter { !closed.contains($0.id) }.compactMap { $0.note() }, didFail: false)
     }
 
     public func markNotificationsRead(for item: WorkItem) async throws(TaskClientError) {

@@ -25,7 +25,7 @@ struct InboxContext {
 
     var countedEntries: [InboxEntry] { tasks.settings.alerts.counted(store.unseen(entries)) }
 
-    var reader: InboxReader { InboxReader(inbox: store, tasks: tasks.store) }
+    var reader: InboxReader { InboxReader(inbox: store, tasks: tasks.store, slack: slack.store) }
 
     func isSeen(_ entry: InboxEntry) -> Bool {
         store.isSeen(entry)

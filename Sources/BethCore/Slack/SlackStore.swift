@@ -22,16 +22,18 @@ public final class SlackStore {
     public private(set) var conversations: [SlackUnreadConversation] = []
     public private(set) var mentions: [SlackMention] = []
     public private(set) var problems: [String] = []
+    public internal(set) var readMarkNotice: String?
     public private(set) var state = SlackState.notConfigured
     public private(set) var lastRefresh: Date?
     public private(set) var isRefreshing = false
 
     @ObservationIgnored public var onNewMessages: (([SlackNewMessage]) -> Void)?
-    @ObservationIgnored private let dependencies: SlackStoreDependencies
+    @ObservationIgnored let dependencies: SlackStoreDependencies
     @ObservationIgnored private let seenStorage: SlackSeenStorage?
     private var seen: [String: SlackSeenEntry]
     @ObservationIgnored private var loadedSnapshot: SlackSnapshot?
     @ObservationIgnored private var viewerCount = 0
+    @ObservationIgnored private var pollsInBackground = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     public init(dependencies: SlackStoreDependencies, seenStorage: SlackSeenStorage? = nil) {
@@ -108,18 +110,36 @@ public final class SlackStore {
     public func viewerAppeared() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
+        startPolling()
+    }
+
+    public func viewerDisappeared() {
+        viewerCount = max(0, viewerCount - 1)
+        guard viewerCount == 0, !pollsInBackground else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    public func startBackgroundPolling() {
+        guard !pollsInBackground else { return }
+        pollsInBackground = true
+        startPolling()
+    }
+
+    public func stopBackgroundPolling() {
+        pollsInBackground = false
+        guard viewerCount == 0 else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
         pollTask = Task { [weak self, interval = dependencies.pollInterval] in
             while !Task.isCancelled {
                 await self?.refresh()
                 try? await Task.sleep(for: interval)
             }
         }
-    }
-
-    public func viewerDisappeared() {
-        viewerCount = max(0, viewerCount - 1)
-        guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
     }
 }

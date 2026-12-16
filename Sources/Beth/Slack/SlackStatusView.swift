@@ -11,6 +11,12 @@ struct SlackStatusView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             stateRow
+            if let notice = store.readMarkNotice {
+                Text(verbatim: ControlCharacterSanitizer.singleLine(notice))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
             ForEach(store.problems, id: \.self) { problem in
                 Label {
                     Text(verbatim: ControlCharacterSanitizer.singleLine(problem)).lineLimit(2)

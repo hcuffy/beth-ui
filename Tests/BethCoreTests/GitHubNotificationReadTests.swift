@@ -8,7 +8,7 @@ struct GitHubNotificationReadTests {
         request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 
-    private func makeClient(_ transport: RecordingTaskTransport) throws -> GitHubClient {
+    fileprivate func makeClient(_ transport: RecordingTaskTransport) throws -> GitHubClient {
         try GitHubClient(configuration: CodeHostConfiguration(baseUrl: "https://github.com", token: "test-token", transport: transport))
     }
 
@@ -114,5 +114,29 @@ struct GitHubNotificationReadTests {
             try await makeClient(router).markNotificationsRead(for: notificationItem(ids: ["github-thread:41", "github-thread:42"]))
         }
         #expect(router.recorded.count == 2)
+    }
+}
+
+extension GitHubNotificationReadTests {
+    @Test func aFailedNotificationsCallIsFlaggedAndAWorkingOneIsNot() async throws {
+        let working = transport(notifications: [notification(id: "1", number: 10)], states: nil)
+        #expect(try await makeClient(working).fetchAssigned().notificationsFailed == false)
+        let denied = RecordingTaskTransport { request in
+            let path = request.url?.absoluteString ?? ""
+            if path.contains("/notifications") { return jsonResponse(#"{"message":"Forbidden"}"#, status: 403) }
+            if path.hasSuffix("/graphql") { return jsonResponse(#"{"data":{"assigned":{"nodes":[]},"reviews":{"nodes":[]}}}"#) }
+            return jsonResponse("[]")
+        }
+        #expect(try await makeClient(denied).fetchAssigned().notificationsFailed == true)
+    }
+
+    @Test func aMalformedNotificationsAnswerIsFlagged() async throws {
+        let broken = RecordingTaskTransport { request in
+            let path = request.url?.absoluteString ?? ""
+            if path.contains("/notifications") { return jsonResponse("not json") }
+            if path.hasSuffix("/graphql") { return jsonResponse(#"{"data":{"assigned":{"nodes":[]},"reviews":{"nodes":[]}}}"#) }
+            return jsonResponse("[]")
+        }
+        #expect(try await makeClient(broken).fetchAssigned().notificationsFailed == true)
     }
 }

@@ -172,9 +172,9 @@ The right-click menu has the same actions, plus Snooze until tomorrow, Open in b
 
 Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the row turns grey but stays in the list. Press E to remove it. If something new happens on the item, it turns normal again and counts again. "Mark all as read" in the toolbar marks every item as seen.
 
-Opening a GitHub notification (↵ or "Mark all as read") also marks that thread as read on GitHub. If GitHub does not allow it, for example with a token that has no notification access, the item is still marked seen on your Mac and Beth shows no error. Nothing else is changed in GitHub, GitLab, Linear or Slack. GitHub notifications about an issue or pull request that is closed or merged are not shown.
+Reading works both ways. Opening an item in Beth (↵, "Open in browser", "Show in section" or "Mark all as read") marks it read in the service: a GitHub notification thread, the unread notifications of a Linear issue, or a Slack conversation (see [Slack](#slack)). If the service does not allow it, for example with a token that has no notification access, the item is still marked seen on your Mac and Beth shows no error. Nothing else is changed in GitHub, GitLab, Linear or Slack. Reading an item in GitHub, Linear or Slack removes it from the Inbox at the next check. GitHub notifications about an issue or pull request that is closed or merged are not shown. GitLab has no read state, so items there leave only when they are closed or resolved.
 
-When an item is closed, merged or resolved in its service, it leaves the Inbox at the next refresh. If a refresh could not load everything, Beth keeps an item it did not get back for at most one hour, then removes it.
+When an item is closed, merged or resolved in its service, it leaves the Inbox at the next refresh. If a refresh could not load everything, or GitHub or Linear could not load notifications, Beth keeps what it did not get back for at most one hour, then removes it. Beth checks tasks every 5 minutes and Slack every 2 minutes in the background, also when no window is open, so the number stays current and notifications can arrive.
 
 Pinned MCP widgets show at the top of the Inbox, under Pinned.
 
@@ -314,7 +314,9 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. This is read-only: Beth does not send messages.
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Beth never sends messages.
+
+When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
 

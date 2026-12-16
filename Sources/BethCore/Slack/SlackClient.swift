@@ -1,6 +1,6 @@
 import Foundation
 
-public final class SlackClient: SlackReading {
+public final class SlackClient: SlackReading, SlackReadMarking {
     public static let baseUrl = "https://slack.com/api/"
     static let pageLimit = 3
     static let infoLimit = 30
@@ -47,8 +47,20 @@ public final class SlackClient: SlackReading {
         return request
     }
 
+    func makePostRequest(_ method: String, form: [String: String]) throws -> URLRequest {
+        var request = try makeRequest(method, query: [:])
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let pairs = form.keys.sorted().map { "\($0)=\(CodeHostPath.queryValue(form[$0] ?? ""))" }
+        request.httpBody = Data(pairs.joined(separator: "&").utf8)
+        return request
+    }
+
     func call<Payload: Decodable & Sendable>(_ method: String, query: [String: String] = [:]) async throws -> Payload {
-        let request = try makeRequest(method, query: query)
+        try await perform(try makeRequest(method, query: query))
+    }
+
+    func perform<Payload: Decodable & Sendable>(_ request: URLRequest) async throws -> Payload {
         let response = try await semaphore.withPermit { [transport] in try await transport.send(request) }
         return try Self.decode(response)
     }
