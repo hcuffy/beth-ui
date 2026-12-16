@@ -4,28 +4,37 @@ import SwiftUI
 struct AgentDetailView: View {
     let snapshot: SessionSnapshot
     let coordinator: AgentCoordinator
+    var opening: SessionSearchOpening?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                actions
-                Divider()
-                fields
-                if !snapshot.lastAssistantText.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Last message from Claude")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(snapshot.lastAssistantText)
-                            .textSelection(.enabled)
-                    }
-                }
+        ScrollViewReader { scroller in
+            ScrollView {
+                content(scroller: scroller)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(snapshot.title)
+    }
+
+    private func content(scroller: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            actions
+            Divider()
+            fields
+            if !snapshot.lastAssistantText.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Last message from Claude")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(snapshot.lastAssistantText)
+                        .textSelection(.enabled)
+                }
+            }
+            AgentConversationView(snapshot: snapshot, opening: opening, scroller: scroller)
+                .id(snapshot.id)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var header: some View {
@@ -39,12 +48,15 @@ struct AgentDetailView: View {
     }
 
     private var actions: some View {
-        HStack {
+        HStack(alignment: .top) {
             if coordinator.canJump(snapshot) {
                 Button("Jump to pane") { coordinator.jump(snapshot) }
             }
             Button("Resume in Beth") { coordinator.resume(snapshot, isFork: false) }
             Button("Fork in Beth") { coordinator.resume(snapshot, isFork: true) }
+            if snapshot.isLive {
+                AgentStopButton(snapshot: snapshot, flow: coordinator.stopFlow)
+            }
         }
     }
 

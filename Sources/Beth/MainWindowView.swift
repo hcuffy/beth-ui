@@ -77,6 +77,7 @@ struct MainWindowView: View {
         }
         .modifier(VoiceSheets(appModel: appModel, coordinator: coordinator, tmetricStore: tmetricStore))
         .bethCommandInstallAlerts(commandInstall)
+        .modifier(AgentStopDialogs(flow: coordinator.stopFlow))
         .onAppear {
             ActivationPolicy.windowOpened()
             tmetricStore.viewerAppeared()
@@ -153,7 +154,7 @@ struct MainWindowView: View {
                 PluginsListView(services: pluginsServices, appModel: appModel)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 520)
             } else if appModel.selection == .agents {
-                AgentsListView(sessionsStore: coordinator.sessionsStore, appModel: appModel)
+                AgentsListView(coordinator: coordinator, appModel: appModel)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 520)
             } else if appModel.selection == .calendar {
                 CalendarListView(store: calendarCoordinator.store, settings: settings, appModel: appModel, coordinator: calendarCoordinator)
@@ -194,7 +195,7 @@ struct MainWindowView: View {
             ProjectDetailView(
                 repository: repository, opener: opener, modelId: settings.modelId(for: .session), approval: approvalActions(for: repository))
         } else if appModel.selection == .agents, let snapshot = coordinator.sessionsStore.snapshot(id: appModel.selectedSessionId ?? "") {
-            AgentDetailView(snapshot: snapshot, coordinator: coordinator)
+            AgentDetailView(snapshot: snapshot, coordinator: coordinator, opening: appModel.searchOpening(for: snapshot.id))
         } else if appModel.selection == .calendar, let event = calendarCoordinator.store.event(id: appModel.selectedMeetingId ?? "") {
             CalendarDetailView(event: event, formatter: calendarCoordinator.store.formatter, coordinator: calendarCoordinator)
         } else if appModel.selection == .tasks, let item = tasksCoordinator.store.items.first(where: { $0.id == appModel.selectedTaskId }) {

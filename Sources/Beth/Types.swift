@@ -15,6 +15,7 @@ final class AppModel {
     var settingsTab: SettingsTab = .general
     var selectedProjectId: String?
     var selectedSessionId: String?
+    var searchOpening: SessionSearchOpening?
     var selectedMeetingId: String?
     var selectedTaskId: String?
     var tasksScope: TaskScope = .all
@@ -33,6 +34,13 @@ final class AppModel {
     var pendingVoiceCommand: String?
     var pendingAgentReply: PendingAgentReply?
     var timerRequest: TimerRequest?
+}
+
+struct SessionSearchOpening: Equatable {
+    let sessionId: String
+    let messageIndex: Int
+    let words: [String]
+    let snippet: SearchSnippet?
 }
 
 struct PendingAgentReply: Identifiable, Equatable {
@@ -60,4 +68,10 @@ struct McpSheetTarget: Identifiable, Equatable {
     let toolName: String?
 
     var id: String { "\(serverId.uuidString)/\(toolName ?? "")" }
+}
+
+extension AppModel {
+    func searchOpening(for sessionId: String) -> SessionSearchOpening? {
+        searchOpening?.sessionId == sessionId ? searchOpening : nil
+    }
 }

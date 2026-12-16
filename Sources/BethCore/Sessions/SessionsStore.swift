@@ -33,12 +33,13 @@ public final class SessionsStore {
     public var searchText = ""
 
     @ObservationIgnored public var onAttention: (@MainActor ([AttentionEvent]) -> Void)?
-    @ObservationIgnored private let sources: SessionSources
-    @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private var sessions: [IndexedSession] = []
-    @ObservationIgnored private var hooks = HookStateTable()
+    @ObservationIgnored let sources: SessionSources
+    @ObservationIgnored let now: @Sendable () -> Date
+    @ObservationIgnored let stopper: SessionStopper
+    @ObservationIgnored var sessions: [IndexedSession] = []
+    @ObservationIgnored var hooks = HookStateTable()
     @ObservationIgnored private var herdrAgents: [HerdrAgent] = []
-    @ObservationIgnored private var processes: [ClaudeProcess]?
+    @ObservationIgnored var processes: [ClaudeProcess]?
     @ObservationIgnored private var requestedConfigPaths = Set<String>()
     @ObservationIgnored private var detector = AttentionTransitionDetector()
     @ObservationIgnored private var watcher: PathChangeWatcher?
@@ -49,9 +50,10 @@ public final class SessionsStore {
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var monitoring = SessionMonitoring.all
 
-    public init(sources: SessionSources, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(sources: SessionSources, now: @escaping @Sendable () -> Date = { Date() }, stopper: SessionStopper? = nil) {
         self.sources = sources
         self.now = now
+        self.stopper = stopper ?? SessionStopper(lookup: sources.processDetector)
     }
 
     public var attentionCount: Int { liveSessions.filter { $0.status.needsAttention }.count }
@@ -198,7 +200,7 @@ public final class SessionsStore {
         }
     }
 
-    private func recompute() {
+    func recompute() {
         let current = now()
         let openIds = processes.map { OpenSessionMatcher.openIds(processes: $0, sessions: sessions) }
         let merged = SessionStatusMerger.merge(

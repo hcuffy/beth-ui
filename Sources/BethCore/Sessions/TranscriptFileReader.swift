@@ -14,31 +14,13 @@ public struct TranscriptFileInfo: Sendable, Equatable {
 }
 
 public enum TranscriptFileReader {
-    static let chunkSize = 1 << 20
-
     public static func advance(_ file: TranscriptFileInfo, from previous: TranscriptCursor?) -> TranscriptCursor? {
         var cursor = TranscriptCursor(inode: file.inode, offset: 0, parser: TranscriptParser())
         if let previous, previous.inode == file.inode, file.size >= previous.offset {
             cursor = previous
         }
-        guard let handle = FileHandle(forReadingAtPath: file.path) else { return nil }
-        defer { try? handle.close() }
-        do {
-            try handle.seek(toOffset: cursor.offset)
-        } catch {
+        guard let consumed = TranscriptLineScanner.scan(path: file.path, from: cursor.offset, onLine: { cursor.parser.consume(line: $0) }) else {
             return nil
-        }
-        var carry = Data()
-        var consumed = cursor.offset
-        while let chunk = try? handle.read(upToCount: chunkSize), !chunk.isEmpty {
-            carry.append(chunk)
-            var start = carry.startIndex
-            while let newline = carry[start...].firstIndex(of: 0x0A) {
-                cursor.parser.consume(line: Data(carry[start..<newline]))
-                consumed += UInt64(newline - start + 1)
-                start = newline + 1
-            }
-            carry = Data(carry[start...])
         }
         cursor.offset = consumed
         return cursor

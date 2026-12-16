@@ -57,6 +57,10 @@ public struct HookStateTable: Sendable, Equatable {
         events.forEach { apply($0) }
     }
 
+    public mutating func markClosed(sessionId: String, at date: Date) {
+        states[sessionId] = HookSessionState(status: nil, isClosed: true, date: max(date, states[sessionId]?.date ?? date))
+    }
+
     public subscript(sessionId: String) -> HookSessionState? {
         states[sessionId]
     }
