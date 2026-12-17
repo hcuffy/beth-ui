@@ -30,7 +30,7 @@ public enum Integration: String, CaseIterable, Identifiable, Sendable {
         case .gitlab: "Personal access token with the read_api scope. Adding a label under Start task needs the api scope."
         case .linear: "Personal API key from your Linear account settings."
         case .slack:
-            "User token (xoxp-) with the user scopes im:read, mpim:read, channels:read, groups:read, search:read and users:read. Message previews also need im:history and mpim:history; without them Beth shows only \"New message\"."
+            "User token (xoxp-) with the user scopes im:read, mpim:read, channels:read, groups:read, search:read and users:read. Message previews also need im:history and mpim:history; without them Beth shows only \"New message\". To also mark items read in Slack when you open them, add im:write, mpim:write, channels:write and groups:write."
         case .tmetric: "Connects through a local MCP time-tracking server. Beth currently works with the TMetric MCP server."
         }
     }

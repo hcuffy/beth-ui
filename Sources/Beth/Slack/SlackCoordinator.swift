@@ -22,6 +22,7 @@ final class SlackCoordinator {
         NotificationService.shared.delegate.setSlackResponseHandler { [weak self] response in
             self?.openFromNotification(link: response.link)
         }
+        store.startBackgroundPolling()
     }
 
     func showInBeth(itemId: String?) {

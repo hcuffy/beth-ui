@@ -32,6 +32,7 @@ final class TasksCoordinator {
         NotificationService.shared.delegate.setTaskResponseHandler { [weak self] response in
             self?.handle(response)
         }
+        store.startBackgroundPolling()
     }
 
     private func handle(_ response: TaskNotificationResponse) {

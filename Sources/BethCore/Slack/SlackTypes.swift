@@ -130,6 +130,10 @@ public protocol SlackReading: Sendable {
     func snapshot() async throws(SlackError) -> SlackSnapshot
 }
 
+public protocol SlackReadMarking: SlackReading {
+    func markRead(channelId: String, timestamp: String) async throws(SlackError)
+}
+
 public enum SlackState: Equatable, Sendable {
     case notConfigured
     case loading

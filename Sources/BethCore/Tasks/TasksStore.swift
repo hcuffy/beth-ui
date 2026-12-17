@@ -40,8 +40,11 @@ public final class TasksStore {
     private var seenIds: [String: Date] = [:]
     @ObservationIgnored private let dependencies: TasksStoreDependencies
     @ObservationIgnored private var itemsBySource: [TaskSource: [WorkItem]] = [:]
+    @ObservationIgnored private var reconcilers: [TaskSource: TaskReconciler] = [:]
+    public static let incompleteRetention = TaskReconciler.retention
     @ObservationIgnored private var loadedSources: Set<TaskSource> = []
     @ObservationIgnored private var viewerCount = 0
+    @ObservationIgnored private var pollsInBackground = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     public init(dependencies: TasksStoreDependencies, seenStorage: TaskSeenStorage? = nil, firstSeenStorage: TaskFirstSeenStorage? = nil) {
@@ -92,15 +95,25 @@ public final class TasksStore {
     }
 
     public func markRead(_ item: WorkItem) async -> TaskClientError? {
-        guard let client = dependencies.makeClient(item.source) as? any TaskNotificationClient else { return nil }
-        do {
-            try await client.markNotificationsRead(for: item)
-        } catch {
-            return error
+        await markRead([item])
+    }
+
+    public func markRead(_ items: [WorkItem]) async -> TaskClientError? {
+        var firstError: TaskClientError?
+        var didMarkAny = false
+        for item in items {
+            guard let client = dependencies.makeClient(item.source) as? any TaskNotificationClient else { continue }
+            do {
+                try await client.markNotificationsRead(for: item)
+                markSeen(item)
+                didMarkAny = true
+            } catch {
+                firstError = firstError ?? error
+                if error.stopsFurtherRequests { break }
+            }
         }
-        markSeen(item)
-        await refresh()
-        return nil
+        if didMarkAny { await refresh() }
+        return firstError
     }
 
     private func newComments(in loaded: [WorkItem], previous: [WorkItem]) -> [WorkItem] {
@@ -137,8 +150,9 @@ public final class TasksStore {
             case .success(let fetchResult):
                 let previous = itemsBySource[source] ?? []
                 let isIncomplete = fetchResult.isTruncated || fetchResult.partialFailure != nil
-                let fetched = isIncomplete ? Self.keepingMissing(previous, in: fetchResult.items) : fetchResult.items
-                let loaded = firstSeen.stamp(fetched, from: source, at: dependencies.now())
+                let fetchedAt = dependencies.now()
+                let fetched = reconcilers[source, default: TaskReconciler()].reconcile(fetchResult, previous: previous, at: fetchedAt)
+                let loaded = firstSeen.stamp(fetched, from: source, at: fetchedAt)
                 let previousIds = Set(previous.map(\.id))
                 if loadedSources.contains(source) {
                     let sourceChanges = Self.changes(from: previous, to: loaded)
@@ -165,15 +179,12 @@ public final class TasksStore {
             }
         }
         items = itemsBySource.values.flatMap { $0 }.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }
+        let currentIds = Set(items.map(\.id))
+        for source in reconcilers.keys { reconcilers[source]?.prune(keeping: currentIds) }
         lastRefresh = dependencies.now()
         if !changes.isEmpty { onItemsChanged?(changes) }
         if !fresh.isEmpty { onNewlyAssigned?(fresh.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
         if !commented.isEmpty { onNewComments?(commented.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
-    }
-
-    private nonisolated static func keepingMissing(_ previous: [WorkItem], in fetched: [WorkItem]) -> [WorkItem] {
-        let fetchedIds = Set(fetched.map(\.id))
-        return fetched + previous.filter { !fetchedIds.contains($0.id) }
     }
 
     private nonisolated static func changes(from previous: [WorkItem], to loaded: [WorkItem]) -> [WorkItemChange] {
@@ -184,19 +195,37 @@ public final class TasksStore {
     public func viewerAppeared() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
+        startPolling()
+    }
+
+    public func viewerDisappeared() {
+        viewerCount = max(0, viewerCount - 1)
+        guard viewerCount == 0, !pollsInBackground else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    public func startBackgroundPolling() {
+        guard !pollsInBackground else { return }
+        pollsInBackground = true
+        startPolling()
+    }
+
+    public func stopBackgroundPolling() {
+        pollsInBackground = false
+        guard viewerCount == 0 else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
         pollTask = Task { [weak self, interval = dependencies.pollInterval] in
             while !Task.isCancelled {
                 await self?.refresh()
                 try? await Task.sleep(for: interval)
             }
         }
-    }
-
-    public func viewerDisappeared() {
-        viewerCount = max(0, viewerCount - 1)
-        guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
     }
 
     private nonisolated static func load(_ clients: [TaskSource: any TaskClient]) async -> [TaskSource: Result<TaskFetchResult, TaskClientError>] {

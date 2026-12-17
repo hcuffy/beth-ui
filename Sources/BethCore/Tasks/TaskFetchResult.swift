@@ -4,6 +4,7 @@ public struct TaskFetchResult: Equatable, Sendable {
     public var items: [WorkItem]
     public var isTruncated: Bool
     public var partialFailure: TaskClientError?
+    public var notificationsFailed = false
 
     public init(items: [WorkItem], isTruncated: Bool = false, partialFailure: TaskClientError? = nil) {
         self.items = items

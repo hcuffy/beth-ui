@@ -114,6 +114,13 @@ public enum TaskClientError: Error, Equatable, Sendable {
     case decoding(message: String)
     case remote(message: String)
 
+    public var stopsFurtherRequests: Bool {
+        switch self {
+        case .missingToken, .unauthorized, .forbidden, .rateLimited: true
+        default: false
+        }
+    }
+
     public var message: String {
         switch self {
         case .missingToken: "No token saved."
