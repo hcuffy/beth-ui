@@ -20,6 +20,9 @@ struct MenuBarPanel: View {
             ForEach(visibleBlocks, id: \.self) { block in
                 blockView(block)
             }
+            if services.hasSlack || inboxContext.focus.store.isActive {
+                FocusMenuBarToggle(coordinator: inboxContext.focus)
+            }
             Divider()
             footer
         }

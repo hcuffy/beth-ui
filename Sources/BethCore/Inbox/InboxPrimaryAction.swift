@@ -17,7 +17,7 @@ public enum InboxPrimaryAction: Equatable, Sendable {
         switch entry.content {
         case .agent: self = .jump
         case .workItem(let item): self = item.kind == .issue && entry.reason != .newComment ? .start : .open
-        case .slack, .localTask: self = .open
+        case .slack, .localTask, .focusPending: self = .open
         }
     }
 }

@@ -13,6 +13,7 @@ struct SettingsServices {
     let connectorHost: ConnectorHost
     let hotkeyHost: GlobalHotkeyHost
     let insightStore: InsightStore
+    let focusCoordinator: FocusCoordinator
 }
 
 struct SettingsTabListView: View {
@@ -45,7 +46,7 @@ struct SettingsDetailView: View {
         case .workspace:
             WorkspaceSettingsView(settings: services.settings, projectsStore: services.projectsStore)
         case .notifications:
-            NotificationsSettingsView(settings: services.settings)
+            NotificationsSettingsView(settings: services.settings, focusCoordinator: services.focusCoordinator)
         case .accounts:
             AccountsSettingsView(
                 settings: services.settings, secretStore: services.secretStore, customAccountsStore: services.customAccountsStore,

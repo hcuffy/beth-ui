@@ -1,0 +1,175 @@
+import Foundation
+import Observation
+
+public struct FocusStoreDependencies: Sendable {
+    public var makeClient: @MainActor @Sendable () -> (any SlackDirectMessaging)?
+    public var storage: FocusPendingStorage?
+    public var now: @Sendable () -> Date = { Date() }
+    public var timeZone = TimeZone.current
+    public var activeInterval = Duration.seconds(60)
+    public var idleInterval = Duration.seconds(120)
+
+    public init(makeClient: @escaping @MainActor @Sendable () -> (any SlackDirectMessaging)?, storage: FocusPendingStorage? = nil) {
+        self.makeClient = makeClient
+        self.storage = storage
+    }
+}
+
+struct FocusPollContext: Sendable {
+    var account: SlackAccount
+    var ownerName: String?
+}
+
+struct FocusSendAttempt {
+    var text: String
+    var incomingTs: String
+    var incomingUserId: String
+}
+
+@MainActor
+@Observable
+public final class FocusStore {
+    public internal(set) var pendingEntries: [FocusPendingEntry]
+    public internal(set) var isReminderActive = false
+    public internal(set) var timerState = FocusTimerState.stopped
+    public internal(set) var timerProblem: String?
+    public internal(set) var slackProblem: FocusSlackProblem?
+
+    @ObservationIgnored public var onReminder: (@MainActor (FocusReminder) -> Void)?
+    @ObservationIgnored public var onBackgroundWorkChanged: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored public var requestTimerRefresh: (@MainActor () async -> Void)?
+    @ObservationIgnored let settings: AppSettings
+    @ObservationIgnored let dependencies: FocusStoreDependencies
+    @ObservationIgnored var focusStartedAt: Date?
+    @ObservationIgnored var teamId: String?
+    @ObservationIgnored var previousTimerState: FocusTimerState?
+    @ObservationIgnored var context: FocusPollContext?
+    @ObservationIgnored var pollProblem: FocusSlackProblem?
+    @ObservationIgnored var sendsAreBlocked = false
+    @ObservationIgnored var sendsInFlight = Set<String>()
+    @ObservationIgnored var channelBackoff: [String: Date] = [:]
+    @ObservationIgnored var rateLimitedUntil: Date?
+    @ObservationIgnored var attempts: [String: FocusSendAttempt] = [:]
+    @ObservationIgnored var isPolling = false
+    @ObservationIgnored var hasStarted = false
+    @ObservationIgnored var needsBackgroundWork = false
+    @ObservationIgnored var pollTask: Task<Void, Never>?
+
+    public init(settings: AppSettings, dependencies: FocusStoreDependencies) {
+        self.settings = settings
+        self.dependencies = dependencies
+        let saved = dependencies.storage?.load() ?? FocusPendingState()
+        pendingEntries = saved.entries
+        focusStartedAt = saved.focusStartedAt
+        teamId = saved.teamId
+    }
+
+    public var isEnabled: Bool { settings.focusAutoReplyEnabled }
+    public var isActive: Bool { isEnabled || !pendingEntries.isEmpty }
+    public var showsReminder: Bool { isReminderActive && !pendingEntries.isEmpty }
+
+    public var status: FocusStatus {
+        guard isEnabled else { return .off }
+        if let slackProblem { return .problem(slackProblem) }
+        return .watching(timerState, timerProblem: timerProblem)
+    }
+
+    public func link(for entry: FocusPendingEntry) -> URL? {
+        teamId.flatMap { SlackLinkPolicy.channelLink(teamId: $0, channelId: entry.channelId) }
+    }
+
+    public func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        if isEnabled, focusStartedAt == nil {
+            focusStartedAt = dependencies.now()
+            persist()
+        }
+        reconcile()
+    }
+
+    public func setEnabled(_ enabled: Bool) {
+        guard enabled != isEnabled else { return }
+        settings.focusAutoReplyEnabled = enabled
+        resetProblems()
+        if enabled {
+            focusStartedAt = dependencies.now()
+            previousTimerState = nil
+            Task { await requestTimerRefresh?() }
+        } else {
+            focusStartedAt = nil
+            attempts.removeAll()
+        }
+        persist()
+        reconcile()
+    }
+
+    public func retry() {
+        resetProblems()
+        Task { await poll() }
+    }
+
+    public func deferReminder() {
+        isReminderActive = false
+    }
+
+    public func receive(_ reading: TMetricTimerReading) async {
+        guard isActive else {
+            previousTimerState = nil
+            timerState = .stopped
+            timerProblem = nil
+            return
+        }
+        switch reading {
+        case .unavailable(let message): timerProblem = ControlCharacterSanitizer.singleLine(message)
+        case .running(let timer): await apply(FocusTimerState(timer: timer))
+        case .stopped: await apply(.stopped)
+        }
+    }
+
+    private func apply(_ state: FocusTimerState) async {
+        timerProblem = nil
+        timerState = state
+        let event = FocusSwitchDetector.detect(previous: previousTimerState, current: state)
+        previousTimerState = state
+        if event != nil { await handleSwitch() }
+    }
+
+    private func resetProblems() {
+        slackProblem = nil
+        pollProblem = nil
+        sendsAreBlocked = false
+        rateLimitedUntil = nil
+        channelBackoff.removeAll()
+        context = nil
+    }
+
+    func persist() {
+        try? dependencies.storage?.save(FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries))
+    }
+
+    func reconcile() {
+        guard hasStarted else { return }
+        let needsWork = isActive
+        if needsWork, pollTask == nil {
+            pollTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    await self?.poll()
+                    guard let interval = self?.currentInterval else { return }
+                    try? await Task.sleep(for: interval)
+                }
+            }
+        }
+        if !needsWork {
+            pollTask?.cancel()
+            pollTask = nil
+        }
+        guard needsWork != needsBackgroundWork else { return }
+        needsBackgroundWork = needsWork
+        onBackgroundWorkChanged?(needsWork)
+    }
+
+    private var currentInterval: Duration {
+        isEnabled ? dependencies.activeInterval : dependencies.idleInterval
+    }
+}

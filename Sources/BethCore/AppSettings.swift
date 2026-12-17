@@ -12,6 +12,7 @@ public final class AppSettings {
     public static let notifyAgentKey = "notifyWhenAgentNeedsMe"
     public static let notifyTaskKey = "notifyWhenTaskAssigned"
     public static let notifySlackKey = "notifyOnSlack"
+    public static let focusAutoReplyKey = "focusAutoReplyEnabled"
     private static let voiceEnabledKey = "voiceEnabled"
     private static let pushToTalkKeyKey = "pushToTalkKey"
     private static let voiceReleaseActionKey = "voiceReleaseAction"
@@ -118,6 +119,10 @@ public final class AppSettings {
         didSet { userDefaults.set(notifyOnSlack, forKey: Self.notifySlackKey) }
     }
 
+    public var focusAutoReplyEnabled: Bool {
+        didSet { userDefaults.set(focusAutoReplyEnabled, forKey: Self.focusAutoReplyKey) }
+    }
+
     public var notifyOnMcpWidgetChanges: Bool {
         didSet { userDefaults.set(notifyOnMcpWidgetChanges, forKey: Self.notifyMcpWidgetKey) }
     }
@@ -207,6 +212,7 @@ public final class AppSettings {
         quietHoursEndMinute = QuietHours.clamped(userDefaults.object(forKey: Self.quietHoursEndKey) as? Int ?? QuietHours.defaultEndMinute)
         mutedUntil = userDefaults.object(forKey: Self.mutedUntilKey) as? Date
         notifyOnSlack = userDefaults.object(forKey: Self.notifySlackKey) as? Bool ?? true
+        focusAutoReplyEnabled = userDefaults.bool(forKey: Self.focusAutoReplyKey)
         notifyOnMcpWidgetChanges = userDefaults.object(forKey: Self.notifyMcpWidgetKey) as? Bool ?? true
         slackNotificationPreview = userDefaults.bool(forKey: Self.slackNotificationPreviewKey)
         aiResolveEnabled = userDefaults.object(forKey: Self.aiResolveEnabledKey) as? Bool ?? false

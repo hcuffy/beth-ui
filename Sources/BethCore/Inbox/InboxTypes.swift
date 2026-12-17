@@ -12,6 +12,7 @@ public enum InboxReason: String, CaseIterable, Sendable {
     case localTask
     case slackMessage
     case slackMention
+    case focusPending
 
     public var rank: Int {
         switch self {
@@ -20,7 +21,7 @@ public enum InboxReason: String, CaseIterable, Sendable {
         case .pipelineFailed: 2
         case .reviewRequested: 3
         case .assignedChangeRequest, .newAssignment, .newComment, .notification, .localTask: 4
-        case .slackMessage, .slackMention: 5
+        case .slackMessage, .slackMention, .focusPending: 5
         }
     }
 }
@@ -30,6 +31,7 @@ public enum InboxContent: Equatable, Sendable {
     case workItem(WorkItem)
     case slack(SlackItem)
     case localTask(LocalTask)
+    case focusPending(FocusPendingEntry)
 }
 
 public struct InboxEntry: Identifiable, Equatable, Sendable {
@@ -55,10 +57,11 @@ public struct InboxSources: Sendable {
     public var newIssueIds: Set<String>
     public var localTasks: [LocalTask]
     public var unreadAttentionIds: Set<String>
+    public var focusPending: [FocusPendingEntry]
 
     public init(
         agents: [SessionSnapshot], workItems: [WorkItem], slackItems: [SlackItem], newIssueIds: Set<String> = [], localTasks: [LocalTask] = [],
-        unreadAttentionIds: Set<String> = []
+        unreadAttentionIds: Set<String> = [], focusPending: [FocusPendingEntry] = []
     ) {
         self.agents = agents
         self.workItems = workItems
@@ -66,6 +69,7 @@ public struct InboxSources: Sendable {
         self.newIssueIds = newIssueIds
         self.localTasks = localTasks
         self.unreadAttentionIds = unreadAttentionIds
+        self.focusPending = focusPending
     }
 }
 

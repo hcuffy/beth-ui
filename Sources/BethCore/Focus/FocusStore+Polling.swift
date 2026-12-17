@@ -1,0 +1,93 @@
+import Foundation
+
+extension FocusStore {
+    public func poll() async {
+        guard isActive, !isPolling else { return }
+        isPolling = true
+        pollProblem = nil
+        await runPoll()
+        if !sendsAreBlocked { slackProblem = isEnabled ? pollProblem : nil }
+        isPolling = false
+    }
+
+    private func runPoll() async {
+        guard let client = dependencies.makeClient() else {
+            context = nil
+            raise(.notConnected)
+            return
+        }
+        do {
+            let resolved = try await resolveContext(client)
+            await removeAnswered(using: client, ownUserId: resolved.account.userId)
+            guard isEnabled, !sendsAreBlocked else { return }
+            try await replyToNewMessages(using: client, context: resolved)
+        } catch {
+            record(error)
+        }
+    }
+
+    func resolveContext(_ client: any SlackDirectMessaging) async throws(SlackError) -> FocusPollContext {
+        if let context { return context }
+        let account = try await client.account()
+        let resolved = FocusPollContext(account: account, ownerName: await client.firstName(ofUserId: account.userId))
+        context = resolved
+        if teamId != account.teamId {
+            teamId = account.teamId
+            persist()
+        }
+        return resolved
+    }
+
+    @discardableResult
+    func removeAnswered(using client: any SlackDirectMessaging, ownUserId: String) async -> Int {
+        var answered = Set<String>()
+        for entry in pendingEntries {
+            guard let messages = try? await client.messages(in: entry.channelId, since: entry.incomingMessageTs) else { continue }
+            if FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: ownUserId) { answered.insert(entry.channelId) }
+        }
+        guard !answered.isEmpty else { return 0 }
+        pendingEntries.removeAll { answered.contains($0.channelId) }
+        if pendingEntries.isEmpty { isReminderActive = false }
+        persist()
+        reconcile()
+        return answered.count
+    }
+
+    func handleSwitch() async {
+        isReminderActive = false
+        if let client = dependencies.makeClient(), let resolved = try? await resolveContext(client) {
+            await removeAnswered(using: client, ownUserId: resolved.account.userId)
+        }
+        guard !pendingEntries.isEmpty else { return }
+        let current = dependencies.now()
+        for index in pendingEntries.indices { pendingEntries[index].lastNudgedAt = current }
+        persist()
+        isReminderActive = true
+        let names = pendingEntries.map(\.senderDisplayName)
+        guard let phrase = FocusReminderPhrase.text(names: names) else { return }
+        onReminder?(FocusReminder(names: names, phrase: phrase))
+    }
+
+    func raise(_ problem: FocusSlackProblem) {
+        pollProblem = problem
+    }
+
+    func blockSends(_ problem: FocusSlackProblem) {
+        sendsAreBlocked = true
+        slackProblem = problem
+        pollProblem = problem
+    }
+
+    func record(_ error: SlackError) {
+        switch error {
+        case .missingToken: raise(.notConnected)
+        case .unauthorized:
+            context = nil
+            blockSends(.message(error.message))
+        case .rateLimited(let seconds):
+            rateLimitedUntil = dependencies.now().addingTimeInterval(TimeInterval(min(seconds ?? 60, 3600)))
+            raise(.message(error.message))
+        default: raise(.message(error.message))
+        }
+    }
+}

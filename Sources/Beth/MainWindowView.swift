@@ -27,7 +27,9 @@ struct MainWindowView: View {
     var body: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                MainWindowBanners(commandInstall: commandInstall, discoveryStore: discoveryStore, tmetricStore: tmetricStore)
+                MainWindowBanners(
+                    commandInstall: commandInstall, discoveryStore: discoveryStore, tmetricStore: tmetricStore,
+                    focusCoordinator: inboxContext.focus, appModel: appModel)
                 splitView
                 if opener.terminalStore.isDrawerVisible {
                     TerminalDrawerView(opener: opener, registry: registry, maximumHeight: max(proxy.size.height - 220, 140))

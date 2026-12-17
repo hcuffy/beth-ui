@@ -1,0 +1,45 @@
+import Foundation
+
+struct FocusPendingDocument: Codable, Equatable {
+    static let currentVersion = 1
+
+    var version: Int
+    var focusStartedAt: Date?
+    var teamId: String?
+    var entries: [FocusPendingEntry]
+}
+
+public struct FocusPendingStorage: Sendable {
+    private let directory: String
+    private let filePath: String
+
+    public init(paths: BethSupportPaths = BethSupportPaths()) {
+        directory = paths.directory
+        filePath = paths.focusPending
+    }
+
+    public func load() -> FocusPendingState {
+        guard let data = FileManager.default.contents(atPath: filePath) else { return FocusPendingState() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let document = try? decoder.decode(FocusPendingDocument.self, from: data), document.version <= FocusPendingDocument.currentVersion
+        else { return FocusPendingState() }
+        return FocusPendingState(focusStartedAt: document.focusStartedAt, teamId: document.teamId, entries: document.entries)
+    }
+
+    public func save(_ state: FocusPendingState) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let document = FocusPendingDocument(
+            version: FocusPendingDocument.currentVersion, focusStartedAt: state.focusStartedAt, teamId: state.teamId,
+            entries: state.entries)
+        let data = try encoder.encode(document)
+        let manager = FileManager.default
+        if !manager.fileExists(atPath: directory) {
+            try manager.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        try data.write(to: URL(fileURLWithPath: filePath), options: .atomic)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: filePath)
+    }
+}

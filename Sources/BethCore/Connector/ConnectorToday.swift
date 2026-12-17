@@ -66,7 +66,7 @@ public struct ConnectorTodayInput: Sendable {
         switch entry.content {
         case .agent(let snapshot): snapshot.title
         case .workItem(let item): "\(item.identifier) \(item.title)"
-        case .slack: nil
+        case .slack, .focusPending: nil
         case .localTask(let task): task.title
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct NotificationsSettingsView: View {
     @Bindable var settings: AppSettings
+    let focusCoordinator: FocusCoordinator
     @State private var notificationMessage = ""
 
     var body: some View {
@@ -32,6 +33,7 @@ struct NotificationsSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            FocusSettingsSection(coordinator: focusCoordinator)
             SectionAlertsSettingsView(alerts: settings.alerts)
         }
         .formStyle(.grouped)

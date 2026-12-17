@@ -4,7 +4,7 @@ public enum InboxBuilder {
     public static func entries(_ sources: InboxSources) -> [InboxEntry] {
         let all =
             sources.agents.compactMap(agentEntry) + sources.workItems.compactMap { workItemEntry($0, sources: sources) }
-            + sources.slackItems.map(slackEntry) + sources.localTasks.map(localTaskEntry)
+            + sources.slackItems.map(slackEntry) + sources.localTasks.map(localTaskEntry) + sources.focusPending.map(focusPendingEntry)
         let sorted = all.sorted { left, right in
             if left.reason.rank != right.reason.rank { return left.reason.rank < right.reason.rank }
             if left.date != right.date { return left.date > right.date }
@@ -65,6 +65,11 @@ public enum InboxBuilder {
 
     private static func localTaskEntry(_ task: LocalTask) -> InboxEntry {
         InboxEntry(id: "local:\(task.id)", reason: .localTask, date: task.createdAt, revision: "created", content: .localTask(task))
+    }
+
+    private static func focusPendingEntry(_ entry: FocusPendingEntry) -> InboxEntry {
+        InboxEntry(
+            id: entry.id, reason: .focusPending, date: entry.incomingDate, revision: entry.incomingMessageTs, content: .focusPending(entry))
     }
 
     private static func slackEntry(_ item: SlackItem) -> InboxEntry {

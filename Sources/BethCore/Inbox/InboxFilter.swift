@@ -26,6 +26,8 @@ public enum InboxFilter {
             return [group, item.senderName, item.place, item.text].joined(separator: "\n")
         case .localTask(let task):
             return [group, task.origin.title, task.title, task.note ?? ""].joined(separator: "\n")
+        case .focusPending(let pending):
+            return [group, pending.senderDisplayName].joined(separator: "\n")
         }
     }
 }

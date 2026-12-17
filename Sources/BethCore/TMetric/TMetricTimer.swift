@@ -32,6 +32,7 @@ public enum TMetricError: Error, Equatable, Sendable {
 }
 
 public enum TMetricTimerParser {
+    public static let placeholderTaskName = "No task"
     private static let noTimerPhrases = ["no active timer", "no timer", "no running timer", "not running", "no time entry"]
 
     public static func parse(_ text: String) throws(TMetricError) -> TMetricTimer? {
@@ -60,7 +61,7 @@ public enum TMetricTimerParser {
         let projectName = name(in: entry["project"]) ?? nonEmpty(entry["projectName"] as? String)
         let start = (entry["startTime"] as? String).flatMap(parseDate)
         guard taskName != nil || projectName != nil || start != nil else { throw .unreadableOutput }
-        return TMetricTimer(taskName: taskName ?? "No task", projectName: projectName, startTime: start)
+        return TMetricTimer(taskName: taskName ?? placeholderTaskName, projectName: projectName, startTime: start)
     }
 
     private static func fromPlainText(_ text: String) throws(TMetricError) -> TMetricTimer? {

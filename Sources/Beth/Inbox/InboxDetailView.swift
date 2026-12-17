@@ -10,6 +10,7 @@ struct InboxDetailView: View {
         case .agent(let snapshot): AgentDetailView(snapshot: snapshot, coordinator: context.agents)
         case .workItem(let item): TaskDetailView(item: item, coordinator: context.tasks).id(item.id)
         case .slack(let item): SlackDetailView(item: item, coordinator: context.slack, marksSeenOnAppear: false)
+        case .focusPending(let pending): FocusPendingDetailView(entry: pending, coordinator: context.focus)
         case .localTask(let task): LocalTaskDetailView(task: task) { context.markDone(entry) }
         }
     }

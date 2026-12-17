@@ -12,6 +12,7 @@ struct InboxRowView: View {
             case .workItem(let item): InboxWorkItemRow(item: item)
             case .slack(let item): InboxSlackRow(item: item)
             case .localTask(let task): InboxLocalTaskRow(task: task)
+            case .focusPending(let pending): InboxFocusPendingRow(entry: pending)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 3) {
@@ -123,6 +124,23 @@ private struct InboxLocalTaskRow: View {
                 .lineLimit(2)
             Text("From \(task.origin.title)")
                 .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct InboxFocusPendingRow: View {
+    let entry: FocusPendingEntry
+
+    var body: some View {
+        SlackAvatarView(name: entry.senderDisplayName)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: ControlCharacterSanitizer.singleLine(entry.senderDisplayName))
+                .font(.headline)
+                .lineLimit(1)
+            Text("Waiting for your reply")
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }

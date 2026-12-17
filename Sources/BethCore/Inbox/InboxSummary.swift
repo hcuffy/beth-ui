@@ -10,6 +10,7 @@ public enum InboxGroup: String, CaseIterable, Identifiable, Sendable {
     case notifications
     case localTasks
     case slack
+    case focusReplies
 
     public var id: String { rawValue }
 
@@ -24,6 +25,7 @@ public enum InboxGroup: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "Notifications"
         case .localTasks: "Tasks"
         case .slack: "Slack"
+        case .focusReplies: "Waiting for your reply"
         }
     }
 
@@ -38,6 +40,7 @@ public enum InboxGroup: String, CaseIterable, Identifiable, Sendable {
         case .notification: self = .notifications
         case .localTask: self = .localTasks
         case .slackMessage, .slackMention: self = .slack
+        case .focusPending: self = .focusReplies
         }
     }
 
@@ -53,6 +56,7 @@ public enum InboxGroup: String, CaseIterable, Identifiable, Sendable {
         case .notifications: return "\(count) notification\(plural)"
         case .localTasks: return "\(count) task\(plural)"
         case .slack: return "\(count) Slack message\(plural)"
+        case .focusReplies: return "\(count) waiting for your reply"
         }
     }
 }
