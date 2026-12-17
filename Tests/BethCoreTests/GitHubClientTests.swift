@@ -35,6 +35,7 @@ struct GitHubClientTests {
                 "https://api.github.com/issues?filter=assigned&state=open&per_page=50",
                 "https://api.github.com/graphql",
                 "https://api.github.com/notifications?per_page=50",
+                "https://api.github.com/graphql",
             ])
         let graphQl = try #require(router.recorded.first { $0.url?.path == "/graphql" })
         #expect(graphQl.httpMethod == "POST")

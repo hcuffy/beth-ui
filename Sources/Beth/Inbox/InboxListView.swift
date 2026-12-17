@@ -35,6 +35,18 @@ struct InboxListView: View {
             context.widgets.viewerDisappeared(.inbox)
         }
         .onChange(of: context.tasks.store.lastRefresh, initial: true) { context.observeIssues() }
+        .onChange(of: appModel.selectedInboxId) { _, id in context.select(id: id) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    context.markAllRead()
+                } label: {
+                    Label("Mark all as read", systemImage: "checkmark.circle")
+                }
+                .disabled(context.countedEntries.isEmpty)
+                .tooltip("Mark every Inbox item as read")
+            }
+        }
         .confirmationDialog(timerTitle, isPresented: isConfirmingTimer, presenting: timerCandidate) { item in
             Button("Start timer") { context.startTimer(for: item) }
             Button("Cancel", role: .cancel) {}
@@ -76,7 +88,7 @@ struct InboxListView: View {
             ForEach(InboxSummary.sections(entries)) { section in
                 Section(section.group.title) {
                     ForEach(section.entries) { entry in
-                        InboxRowView(entry: entry)
+                        InboxRowView(entry: entry, isSeen: context.isSeen(entry))
                             .tag(entry.id)
                             .contextMenu { menu(for: entry, in: entries) }
                     }
@@ -94,7 +106,7 @@ struct InboxListView: View {
         Button("Show in section (⌘↵)") { context.showInSection(entry) }
         if let item = context.workItem(of: entry) {
             if InboxPrimaryAction(entry) == .start {
-                Button("Open in browser") { context.openInBrowser(item) }
+                Button("Open in browser") { context.openInBrowser(item, from: entry) }
             } else {
                 Button("Start task (S)") { context.tasks.beginStart(item) }
             }

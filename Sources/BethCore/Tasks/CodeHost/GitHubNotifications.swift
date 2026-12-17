@@ -71,10 +71,17 @@ struct GitHubNotification: Decodable {
         }
     }
 
+    var subjectReference: GitHubSubjectReference? {
+        guard subject.type == "PullRequest" || subject.type == "Issue", let number = lastSegment.flatMap({ Int($0) }) else { return nil }
+        let parts = repository.fullName.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
+        return GitHubSubjectReference(owner: String(parts[0]), name: String(parts[1]), number: number)
+    }
+
     func note() -> TaskNote? {
         guard let location = webLocation else { return nil }
         return TaskNote(
-            id: "github-thread:\(id)", projectPath: repository.fullName, identifier: location.identifier, reason: attentionReason,
+            id: "\(GitHubClient.threadPrefix)\(id)", projectPath: repository.fullName, identifier: location.identifier, reason: attentionReason,
             date: CodeHostJson.date(updatedAt), actorName: nil, standalone: isCoveredByAssignedItems ? nil : workItem())
     }
 

@@ -118,8 +118,11 @@ extension SlackClient {
             guard Self.isScopeProblem(error) else { throw error }
             return ([], [error.message])
         }
+        let matches = (wire.messages?.matches ?? []).filter { $0.user != account.userId }
+        let cursors = await readCursors(forChannels: matches.map(\.channel.id))
         var result: [SlackMention] = []
-        for match in wire.messages?.matches ?? [] where match.user != account.userId {
+        for match in matches {
+            if let lastRead = cursors[match.channel.id], SlackTimestamp.value(lastRead) >= SlackTimestamp.value(match.ts) { continue }
             guard
                 let link = SlackLinkPolicy.permalink(match.permalink ?? "")
                     ?? SlackLinkPolicy.channelLink(teamId: account.teamId, channelId: match.channel.id)

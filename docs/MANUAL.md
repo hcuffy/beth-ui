@@ -39,14 +39,14 @@ To remove Beth, use Settings → General → Uninstall…, or quit it and delete
 Click the Beth icon in the menu bar to open a compact panel. Agents always come first. Below them, the panel shows only what you have connected:
 
 - How many Claude Code sessions are working or waiting, and the ones waiting for you
-- A line with how many Inbox items need you
+- A line with how many unseen Inbox items need you
 - Tasks that need attention, and pull requests waiting for your merge
 - Your next meeting, with a Join button when Beth finds a meeting link, and today's remaining meetings
 - Your TMetric timer, with Start and Stop
 - Unread Slack messages
 - Pinned MCP widgets
 
-A number next to the menu bar icon shows how many Inbox items need you. It is hidden when there are none, and shows "99+" above 99.
+A number next to the menu bar icon shows how many Inbox items you have not seen yet. It goes down when you open an item or mark it done. It is hidden when there are none, and shows "99+" above 99.
 
 From the panel you can Open Beth, open the command palette, open a new terminal, open Settings, or quit. These are text buttons in rows of three at the bottom of the panel. A Voice button joins them when voice input is on. The last row fills the full width. Click a waiting session to jump to it.
 
@@ -168,7 +168,13 @@ Keys in the list:
 - S opens Start task, T starts or stops the TMetric timer
 - / jumps to the filter, Esc clears it
 
-The right-click menu has the same actions, plus Snooze until tomorrow, Open in browser and Copy link. Done and snooze are saved only on your Mac. Nothing is changed in GitHub, GitLab, Linear or Slack. A done item comes back if something new happens on it, such as a new comment.
+The right-click menu has the same actions, plus Snooze until tomorrow, Open in browser and Copy link. Done and snooze are saved only on your Mac. A done item comes back if something new happens on it, such as a new comment.
+
+Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the row turns grey but stays in the list. Press E to remove it. If something new happens on the item, it turns normal again and counts again. "Mark all as read" in the toolbar marks every item as seen.
+
+Reading works both ways. Opening an item in Beth (↵, "Open in browser", "Show in section" or "Mark all as read") marks it read in the service: a GitHub notification thread, the unread notifications of a Linear issue, or a Slack conversation (see [Slack](#slack)). If the service does not allow it, for example with a token that has no notification access, the item is still marked seen on your Mac and Beth shows no error. Nothing else is changed in GitHub, GitLab, Linear or Slack. Reading an item in GitHub, Linear or Slack removes it from the Inbox at the next check. GitHub notifications about an issue or pull request that is closed or merged are not shown. GitLab has no read state, so items there leave only when they are closed or resolved.
+
+When an item is closed, merged or resolved in its service, it leaves the Inbox at the next refresh. If a refresh could not load everything, or GitHub or Linear could not load notifications, Beth keeps what it did not get back for at most one hour, then removes it. Beth checks tasks every 5 minutes and Slack every 2 minutes in the background, also when no window is open, so the number stays current and notifications can arrive.
 
 Pinned MCP widgets show at the top of the Inbox, under Pinned.
 
@@ -308,7 +314,9 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. This is read-only: Beth does not send messages.
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Beth never sends messages.
+
+When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
 
@@ -477,7 +485,7 @@ If you saved a model before, Beth keeps it. A saved Opus (launched sessions) or 
 
 Tokens and other secrets live in the macOS Keychain, the password store on your Mac. In Keychain Access, look for the service name `io.github.hcuffy.beth`. Account names for the built-in services look like `integration.github`. Custom server secrets and MCP logins are stored there too.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done and snooze marks, pinned widgets, remote connector tasks, the remote connector call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
 
 To remove a token, use the Remove button in Settings → Accounts, or delete the item in Keychain Access.
 

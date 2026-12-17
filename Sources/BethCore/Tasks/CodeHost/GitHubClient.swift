@@ -4,7 +4,7 @@ public struct GitHubClient: CodeHost {
     public let source = TaskSource.github
     public let host: String
     let requester: CodeHostRequester
-    private let graphQlRequester: CodeHostRequester
+    let graphQlRequester: CodeHostRequester
 
     public init(configuration: CodeHostConfiguration) throws(TaskClientError) {
         let base = try CodeHostBase.validated(configuration)
@@ -36,11 +36,12 @@ public struct GitHubClient: CodeHost {
         let pullRequests = try await fetchPullRequests()
         result.isTruncated = result.isTruncated || pullRequests.isTruncated
         result.partialFailure = result.partialFailure ?? pullRequests.failure
-        let notes = await notificationNotes()
+        let fetchedNotes = await notificationNotes()
+        result.notificationsFailed = fetchedNotes.didFail
         let pullRequestItems =
             pullRequests.items.filter { $0.kind == .changeRequest } + pullRequests.items.filter { $0.kind == .reviewRequest }
         let items = issues.items.filter { $0.pullRequest == nil }.compactMap { $0.workItem(kind: .issue) } + pullRequestItems
-        result.items = TaskNoteMerger.merge(notes, into: CodeHostJson.deduplicated(items))
+        result.items = TaskNoteMerger.merge(fetchedNotes.notes, into: CodeHostJson.deduplicated(items))
         return result
     }
 
@@ -61,11 +62,6 @@ public struct GitHubClient: CodeHost {
             let page = try GitHubPullRequestQuery.page(from: try await graphQlRequester.perform(call))
             return PageOutcome(items: page.assigned + page.reviews, next: page.next)
         }
-    }
-
-    private func notificationNotes() async -> [TaskNote] {
-        guard let data = try? await requester.get("/notifications?per_page=50") else { return [] }
-        return (try? GitHubNotification.notes(from: data)) ?? []
     }
 
     public func addLabel(_ label: String, to item: WorkItem) async throws(TaskClientError) {

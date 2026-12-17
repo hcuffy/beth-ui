@@ -40,9 +40,12 @@ public struct LinearClient: TaskNotificationClient {
             return PageOutcome(items: items, next: connection.nextCursor.map { Optional($0) })
         }
         var items = CodeHostJson.deduplicated(paged.items)
-        let attention = (try? await unreadAttention()) ?? [:]
+        let unread = try? await unreadAttention()
+        let attention = unread ?? [:]
         for index in items.indices { items[index].attention = attention[items[index].identifier] }
-        return TaskFetchResult(items: items, isTruncated: paged.isTruncated, partialFailure: paged.failure)
+        var result = TaskFetchResult(items: items, isTruncated: paged.isTruncated, partialFailure: paged.failure)
+        result.notificationsFailed = unread == nil
+        return result
     }
 
     public func moveToStarted(identifier: String, stateName: String = "") async throws(TaskClientError) {
