@@ -124,13 +124,16 @@ Each session has a status:
 - Idle: nothing is happening.
 - Not running: the session is in the history, but it is not open right now.
 
-The menu bar icon gets more urgent when a session needs you. The Agents list shows a badge for those. Open a session to see its folder, branch, config folder, and the last message from Claude.
+The menu bar icon gets more urgent when a session needs you. The Agents list shows a badge for those. Open a session to see its folder, branch, config folder, and the last message from Claude. Open "Conversation" on the same page to read what you and Claude said.
+
+Search finds a session by what was said in it, not only by its title. Type words in the Agents search field. Beth looks in the title, folder, branch and config folder, and in your prompts and Claude's replies from the last 30 days. Every word must appear. Case and accents do not matter, so `muller` finds "Müller". Each result shows a short piece of the text with your words highlighted, and says if it matched the title or the conversation. Open a result to see the conversation scrolled to that message. Beth does not search tool output, such as file contents or command results. The first search after you start Beth takes a moment while it reads the conversations. Beth keeps this in memory only and writes none of it to disk. The list shows the first 100 matches and tells you when there are more.
 
 From a session you can:
 
 - Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed.
 - Resume in Beth, which reopens the session in Beth's own terminal.
 - Fork in Beth, which starts a copy of the session so you can try a different path.
+- Stop session, which shows only while the session is running. It also sits in the right-click menu of a running session in the list. Beth asks first and names the session and its folder. Cancel does nothing. If you confirm, Beth asks Claude to exit. If Claude is still running after a few seconds, Beth ends it. The conversation stays and you can resume it later. In Beth's own terminal the tab stays open as a normal shell. Stop is greyed out, with a reason, when Beth cannot tell which process belongs to the session, for example when two Claude sessions run in the same folder. Beth stops the Claude process only. It does not close the terminal window or herdr pane.
 
 Beth can also notify you when an agent needs you. This is on by default. You can turn it off in Settings → Agents.
 

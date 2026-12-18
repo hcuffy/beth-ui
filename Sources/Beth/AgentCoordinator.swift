@@ -6,6 +6,8 @@ import Foundation
 final class AgentCoordinator {
     let sessionsStore: SessionsStore
     let hooksManager: HooksManager
+    let searchModel = SessionSearchModel(searcher: SessionContentIndex())
+    let stopFlow: SessionStopFlow
     private let appModel: AppModel
     private let terminalStore: TerminalSessionStore
     private let settings: AppSettings
@@ -15,6 +17,7 @@ final class AgentCoordinator {
 
     init(sessionsStore: SessionsStore, hooksManager: HooksManager, appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) {
         self.sessionsStore = sessionsStore
+        self.stopFlow = SessionStopFlow(store: sessionsStore)
         self.hooksManager = hooksManager
         self.appModel = appModel
         self.settings = settings
