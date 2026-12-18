@@ -14,12 +14,12 @@ public struct FocusReplyContext: Sendable {
 
 public enum FocusReplyTemplate {
     public static let taskNameLimit = 80
-    private static let closing = " My name is Beth, by the way. I will notify them before they switch to their next task."
+    private static let closing = " I will notify him. My name is Beth, by the way."
 
     public static func text(for context: FocusReplyContext) -> String {
         let owner = context.ownerName.map(ControlCharacterSanitizer.singleLine).flatMap { $0.isEmpty ? nil : escaped($0) }
-        let subject = owner.map { "\($0)'s" } ?? "they're"
-        return "Hey, \(subject) currently focused right now\(activity(context)).\(closing)"
+        let subject = owner.map { "\($0)'s" } ?? "he's"
+        return "Hey, \(subject) currently focused right now.\(activity(context))\(closing)"
     }
 
     static func escaped(_ text: String) -> String {
@@ -40,6 +40,6 @@ public enum FocusReplyTemplate {
         let name = String(ControlCharacterSanitizer.singleLine(rawName).prefix(taskNameLimit)).trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return "" }
         let since = startTime.map { " since \(timeText($0, in: context.timeZone))" } ?? ""
-        return ", working on \(escaped(name))\(since)"
+        return " Working on \(escaped(name))\(since),"
     }
 }

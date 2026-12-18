@@ -324,13 +324,13 @@ When you read a message in Slack, it leaves Beth at the next check. When you ope
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will tell you before you switch tasks. It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will notify you. The note reads: "Hey, Henry's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way." (with your own name). It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
 This needs the optional Slack user token scope `chat:write`. Without it Beth sends nothing and says so in the panel and in Settings. After you add the scope, press "Check again".
 
 Each answered person shows in the Inbox under "Waiting for your reply" and stays there until you reply to them in Slack. Opening the message in Slack does not remove it. Beth keeps only names and timestamps on your Mac, never message text.
 
-When you switch your TMetric task, start a timer, or stop it, Beth checks who you have still not answered. If anyone waits, it says their names out loud and shows a banner. Spoken reminders use "Read agent alerts aloud" in Settings → Voice and respect quiet hours. Press "I'll get to it later" to stay quiet until your next switch; the Inbox items stay.
+When you switch your TMetric task, start a timer, or stop it, Beth checks who you have still not answered. If anyone waits, it says their names out loud and shows a banner. Spoken reminders work even when "Read agent alerts aloud" is off, and stay silent during quiet hours. Press "I'll get to it later" to stay quiet until your next switch; the Inbox items stay.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
 

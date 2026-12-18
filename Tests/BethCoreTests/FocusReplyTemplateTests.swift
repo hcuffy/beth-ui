@@ -15,26 +15,26 @@ struct FocusReplyTemplateTests {
         let reply = text(.running(taskName: "Write report", startTime: start))
         #expect(
             reply
-                == "Hey, Henry's currently focused right now, working on Write report since 09:05. My name is Beth, by the way. I will notify them before they switch to their next task."
+                == "Hey, Henry's currently focused right now. Working on Write report since 09:05, I will notify him. My name is Beth, by the way."
         )
     }
 
     @Test func runningTimerWithoutStartTimeLeavesOutTheTime() {
         let reply = text(.running(taskName: "Write report", startTime: nil))
-        #expect(reply.contains("working on Write report."))
+        #expect(reply.contains("Working on Write report, I will notify him."))
         #expect(!reply.contains("since"))
     }
 
     @Test func noTimerGivesTheGenericReply() {
         #expect(
             text(.stopped)
-                == "Hey, Henry's currently focused right now. My name is Beth, by the way. I will notify them before they switch to their next task."
+                == "Hey, Henry's currently focused right now. I will notify him. My name is Beth, by the way."
         )
     }
 
-    @Test func missingOwnerNameUsesNeutralWording() {
-        #expect(text(.stopped, owner: nil).hasPrefix("Hey, they're currently focused right now."))
-        #expect(text(.stopped, owner: "  ").hasPrefix("Hey, they're currently focused right now."))
+    @Test func missingOwnerNameUsesHe() {
+        #expect(text(.stopped, owner: nil).hasPrefix("Hey, he's currently focused right now."))
+        #expect(text(.stopped, owner: "  ").hasPrefix("Hey, he's currently focused right now."))
     }
 
     @Test func taskNameIsSanitizedEscapedAndCapped() {
@@ -44,13 +44,13 @@ struct FocusReplyTemplateTests {
         #expect(!reply.contains("<!channel>"))
         #expect(!reply.contains("\n"))
         #expect(!reply.contains("\u{0007}"))
-        let name = reply.components(separatedBy: "working on ")[1].components(separatedBy: ". My name")[0]
+        let name = reply.components(separatedBy: "Working on ")[1].components(separatedBy: ", I will notify him")[0]
         #expect(name.unicodeScalars.filter { $0 == "x" }.count < 200)
     }
 
     @Test func taskNameStopsAtEightyCharacters() {
         let reply = text(.running(taskName: String(repeating: "a", count: 120), startTime: nil))
-        #expect(reply.contains("working on " + String(repeating: "a", count: 80) + "."))
+        #expect(reply.contains("Working on " + String(repeating: "a", count: 80) + ", I will"))
     }
 
     @Test func emptyTaskNameFallsBackToTheGenericReply() {

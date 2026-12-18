@@ -32,4 +32,13 @@ struct SpokenAlertTests {
         #expect(SpokenAlert.shouldSpeak(isEnabled: true, quietHours: QuietHours(), now: now))
         #expect(!SpokenAlert.shouldSpeak(isEnabled: true, quietHours: always, now: Calendar.current.startOfDay(for: now).addingTimeInterval(60)))
     }
+
+    @Test func focusRemindersSpeakWithTheAlertToggleOffButNotInQuietHours() {
+        let now = Date()
+        let always = QuietHours(isEnabled: true, startMinute: 0, endMinute: QuietHours.minutesPerDay - 1)
+        let quietMoment = Calendar.current.startOfDay(for: now).addingTimeInterval(60)
+        #expect(!SpokenAlert.shouldSpeak(isEnabled: false, quietHours: QuietHours(), now: now))
+        #expect(SpokenAlert.shouldSpeakFocusReminder(quietHours: QuietHours(), now: now))
+        #expect(!SpokenAlert.shouldSpeakFocusReminder(quietHours: always, now: quietMoment))
+    }
 }

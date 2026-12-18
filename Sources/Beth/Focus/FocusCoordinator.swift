@@ -56,7 +56,7 @@ final class FocusCoordinator {
     }
 
     private func speak(_ reminder: FocusReminder) {
-        guard SpokenAlert.shouldSpeak(isEnabled: settings.speaksAlerts, quietHours: settings.quietHours, now: Date()),
+        guard SpokenAlert.shouldSpeakFocusReminder(quietHours: settings.quietHours, now: Date()),
             !VoiceCoordinator.shared.session.phase.isBusy
         else { return }
         speaker.speak(reminder.phrase, language: .english)
