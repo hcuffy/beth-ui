@@ -41,6 +41,14 @@ struct SlackMessageWire: Decodable, Equatable, Sendable {
     var user: String?
     var username: String?
     var text: String?
+    var botId: String?
+    var subtype: String?
+    var appId: String?
+}
+
+struct SlackPostMessageWire: Decodable, Equatable, Sendable {
+    var ts: String?
+    var channel: String?
 }
 
 struct SlackHistoryWire: Decodable, Equatable, Sendable {

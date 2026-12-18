@@ -16,6 +16,16 @@ struct AppSettingsPersistenceTests {
         UserDefaults().removePersistentDomain(forName: "io.github.hcuffy.beth.tests.\(name)")
     }
 
+    @Test func focusAutoReplyIsOffByDefaultAndPersists() throws {
+        let name = "focus-auto-reply"
+        defer { removeUserDefaults(name: name) }
+        let userDefaults = try makeUserDefaults(name: name)
+        let settings = AppSettings(userDefaults: userDefaults)
+        #expect(!settings.focusAutoReplyEnabled)
+        settings.focusAutoReplyEnabled = true
+        #expect(AppSettings(userDefaults: userDefaults).focusAutoReplyEnabled)
+    }
+
     @Test func defaults() throws {
         let name = "defaults"
         defer { removeUserDefaults(name: name) }
@@ -26,6 +36,7 @@ struct AppSettingsPersistenceTests {
         #expect(settings.githubBaseUrl == "https://github.com")
         #expect(settings.showDockIcon == false)
         #expect(settings.notifyWhenAgentNeedsMe)
+        #expect(settings.focusAutoReplyEnabled == false)
         #expect(settings.voiceReleaseAction == .runCommands)
         for role in ModelRole.allCases {
             #expect(settings.modelId(for: role) == nil)

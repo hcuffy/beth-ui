@@ -44,6 +44,7 @@ Click the Beth icon in the menu bar to open a compact panel. Agents always come 
 - Your next meeting, with a Join button when Beth finds a meeting link, and today's remaining meetings
 - Your TMetric timer, with Start and Stop
 - Unread Slack messages
+- The Focus auto-reply switch, with its status (when Slack is set up)
 - Pinned MCP widgets
 
 A number next to the menu bar icon shows how many Inbox items you have not seen yet. It goes down when you open an item or mark it done. It is hidden when there are none, and shows "99+" above 99.
@@ -317,9 +318,19 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Beth never sends messages.
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Beth sends a message only for Focus auto-reply (see below).
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
+
+### Focus auto-reply
+
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will notify you. The note reads: "Hey, Henry's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way." (with your own name). It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
+
+This needs the optional Slack user token scope `chat:write`. Without it Beth sends nothing and says so in the panel and in Settings. After you add the scope, press "Check again".
+
+Each answered person shows in the Inbox under "Waiting for your reply" and stays there until you reply to them in Slack. Opening the message in Slack does not remove it. Beth keeps only names and timestamps on your Mac, never message text.
+
+When you switch your TMetric task, start a timer, or stop it, Beth checks who you have still not answered. If anyone waits, it says their names out loud and shows a banner. Spoken reminders work even when "Read agent alerts aloud" is off, and stay silent during quiet hours. Press "I'll get to it later" to stay quiet until your next switch; the Inbox items stay.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
 
@@ -488,7 +499,7 @@ If you saved a model before, Beth keeps it. A saved Opus (launched sessions) or 
 
 Tokens and other secrets live in the macOS Keychain, the password store on your Mac. In Keychain Access, look for the service name `io.github.hcuffy.beth`. Account names for the built-in services look like `integration.github`. Custom server secrets and MCP logins are stored there too.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log and your insights (`insights.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) are saved under `~/Library/Application Support/Beth/`.
 
 To remove a token, use the Remove button in Settings → Accounts, or delete the item in Keychain Access.
 

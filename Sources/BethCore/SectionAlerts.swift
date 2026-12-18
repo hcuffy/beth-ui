@@ -36,7 +36,7 @@ public enum AlertArea: String, CaseIterable, Sendable {
         switch content {
         case .agent: self = .agents
         case .workItem: self = .tasks
-        case .slack: self = .slack
+        case .slack, .focusPending: self = .slack
         case .localTask: self = .inbox
         }
     }

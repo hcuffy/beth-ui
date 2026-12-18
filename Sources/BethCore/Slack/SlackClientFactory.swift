@@ -11,11 +11,23 @@ public struct SlackClientFactory {
     }
 
     public func client() -> (any SlackReading)? {
-        guard let token = (try? secrets.readToken(for: .slack)) ?? nil, !token.isEmpty else { return nil }
-        return SlackClient(token: token, transport: transport)
+        slackClient()
+    }
+
+    public func directMessaging() -> (any SlackDirectMessaging)? {
+        slackClient()
     }
 
     public var dependencies: SlackStoreDependencies {
         SlackStoreDependencies(makeClient: { self.client() })
+    }
+
+    public var focusDependencies: FocusStoreDependencies {
+        FocusStoreDependencies(makeClient: { self.directMessaging() }, storage: FocusPendingStorage())
+    }
+
+    private func slackClient() -> SlackClient? {
+        guard let token = (try? secrets.readToken(for: .slack)) ?? nil, !token.isEmpty else { return nil }
+        return SlackClient(token: token, transport: transport)
     }
 }

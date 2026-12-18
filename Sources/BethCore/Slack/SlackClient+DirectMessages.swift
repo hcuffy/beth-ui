@@ -1,0 +1,81 @@
+import Foundation
+
+private struct SlackPostBody: Encodable {
+    var channel: String
+    var text: String
+    var unfurlLinks = false
+    var unfurlMedia = false
+
+    enum CodingKeys: String, CodingKey {
+        case channel
+        case text
+        case unfurlLinks = "unfurl_links"
+        case unfurlMedia = "unfurl_media"
+    }
+}
+
+extension SlackClient: SlackDirectMessaging {
+    static let directHistoryLimit = 200
+
+    public func account() async throws(SlackError) -> SlackAccount {
+        do {
+            let auth: SlackAuthWire = try await call("auth.test")
+            return SlackAccount(userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "")
+        } catch {
+            throw Self.slackError(error)
+        }
+    }
+
+    public func firstName(ofUserId userId: String) async -> String? {
+        guard let info: SlackUserInfoWire = try? await call("users.info", query: ["user": userId]) else { return nil }
+        let candidates = [info.user.profile?.realName, info.user.realName, info.user.profile?.displayName]
+        for candidate in candidates {
+            let word = candidate.map(ControlCharacterSanitizer.singleLine)?.split(separator: " ").first.map(String.init) ?? ""
+            if !word.isEmpty { return String(word.prefix(40)) }
+        }
+        return nil
+    }
+
+    public func displayName(ofUserId userId: String) async -> String {
+        (try? await displayName(forUserId: userId)) ?? "Unknown"
+    }
+
+    public func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
+        do {
+            let listed = try await listConversations(types: "im")
+            let direct = listed.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
+            return SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit).map {
+                SlackDirectChannel(id: $0.id, userId: $0.user, updated: SlackUnreadSelector.seconds(fromUpdated: $0.updated))
+            }
+        } catch {
+            throw Self.slackError(error)
+        }
+    }
+
+    public func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
+        do {
+            let history: SlackHistoryWire = try await call(
+                "conversations.history", query: ["channel": channelId, "oldest": timestamp, "limit": String(Self.directHistoryLimit)])
+            return (history.messages ?? []).map {
+                SlackDirectMessage(
+                    ts: $0.ts, userId: $0.user, botId: $0.botId, appId: $0.appId, subtype: $0.subtype, text: $0.text ?? "")
+            }
+        } catch {
+            throw Self.slackError(error)
+        }
+    }
+
+    public func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String {
+        do {
+            var request = try makeRequest("chat.postMessage", query: [:])
+            request.httpMethod = "POST"
+            request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(SlackPostBody(channel: message.channelId, text: message.text))
+            let posted: SlackPostMessageWire = try await perform(request)
+            guard let timestamp = posted.ts, !timestamp.isEmpty else { throw SlackError.decoding(message: "missing message timestamp") }
+            return timestamp
+        } catch {
+            throw Self.slackError(error)
+        }
+    }
+}

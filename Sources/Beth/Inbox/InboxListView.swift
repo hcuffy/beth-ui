@@ -115,11 +115,15 @@ struct InboxListView: View {
             }
         }
         Divider()
-        Button("Done (E)") { triage(entry, in: entries) { context.markDone(entry) } }
-        Button("Snooze 1 hour (H)") { triage(entry, in: entries) { context.store.snooze(entry, until: InboxSnooze.oneHour(from: Date())) } }
-        Button("Snooze until tomorrow") {
-            triage(entry, in: entries) {
-                context.store.snooze(entry, until: InboxSnooze.tomorrowMorning(from: Date(), calendar: .current))
+        if entry.reason == .focusPending {
+            Button("I'll get to it later") { context.focus.store.deferReminder() }
+        } else {
+            Button("Done (E)") { triage(entry, in: entries) { context.markDone(entry) } }
+            Button("Snooze 1 hour (H)") { triage(entry, in: entries) { context.store.snooze(entry, until: InboxSnooze.oneHour(from: Date())) } }
+            Button("Snooze until tomorrow") {
+                triage(entry, in: entries) {
+                    context.store.snooze(entry, until: InboxSnooze.tomorrowMorning(from: Date(), calendar: .current))
+                }
             }
         }
         if context.canCopyLink(entry) {
@@ -163,6 +167,7 @@ struct InboxListView: View {
     }
 
     private func perform(_ key: String, on entry: InboxEntry, in entries: [InboxEntry]) -> KeyPress.Result {
+        guard entry.reason != .focusPending || key == "t" || key == "s" else { return .ignored }
         switch key {
         case "e":
             triage(entry, in: entries) { context.markDone(entry) }

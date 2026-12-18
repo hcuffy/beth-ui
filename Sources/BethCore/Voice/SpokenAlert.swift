@@ -10,6 +10,10 @@ public enum SpokenAlert {
     }
 
     public static func shouldSpeak(isEnabled: Bool, quietHours: QuietHours, now: Date) -> Bool {
-        isEnabled && !quietHours.isQuiet(at: now)
+        isEnabled && shouldSpeakFocusReminder(quietHours: quietHours, now: now)
+    }
+
+    public static func shouldSpeakFocusReminder(quietHours: QuietHours, now: Date) -> Bool {
+        !quietHours.isQuiet(at: now)
     }
 }

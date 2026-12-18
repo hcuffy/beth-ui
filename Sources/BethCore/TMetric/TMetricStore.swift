@@ -34,12 +34,14 @@ public final class TMetricStore {
     public private(set) var testResult: CustomTestResult?
     public private(set) var isTesting = false
 
+    @ObservationIgnored public var onTimerReading: (@MainActor (TMetricTimerReading) -> Void)?
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let accounts: CustomAccountsStore
     @ObservationIgnored private let dependencies: TMetricStoreDependencies
     @ObservationIgnored private var client: (any McpToolClient)?
     @ObservationIgnored private var clientSpec: McpLaunchSpec?
     @ObservationIgnored private var viewerCount = 0
+    @ObservationIgnored private var pollsInBackground = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     public init(settings: AppSettings, accounts: CustomAccountsStore, dependencies: TMetricStoreDependencies) {
@@ -76,17 +78,22 @@ public final class TMetricStore {
     }
 
     public func refreshTimer() async {
-        guard let service = prepareService() else { return }
+        guard let service = prepareService() else {
+            onTimerReading?(.unavailable(Self.stateText(state)))
+            return
+        }
         if case .connected = state {} else { state = .connecting }
         do {
             let summary = try await service.connect()
             timer = try await service.activeTimer()
             hasLoadedTimer = true
             state = .connected(toolCount: summary.toolCount)
+            onTimerReading?(timer.map(TMetricTimerReading.running) ?? .stopped)
         } catch {
             timer = nil
             hasLoadedTimer = false
             state = .failed(message: Self.message(for: error))
+            onTimerReading?(.unavailable(Self.stateText(state)))
         }
     }
 
@@ -136,19 +143,38 @@ public final class TMetricStore {
     public func viewerAppeared() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
+        startPolling()
+    }
+
+    public func viewerDisappeared() {
+        viewerCount = max(0, viewerCount - 1)
+        guard viewerCount == 0, !pollsInBackground else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    public func startBackgroundPolling() {
+        guard !pollsInBackground else { return }
+        pollsInBackground = true
+        guard pollTask == nil else { return }
+        startPolling()
+    }
+
+    public func stopBackgroundPolling() {
+        pollsInBackground = false
+        guard viewerCount == 0 else { return }
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
         pollTask = Task { [weak self, interval = dependencies.pollInterval] in
             while !Task.isCancelled {
                 await self?.refreshTimer()
                 try? await Task.sleep(for: interval)
             }
         }
-    }
-
-    public func viewerDisappeared() {
-        viewerCount = max(0, viewerCount - 1)
-        guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
     }
 
     private func prepareService() -> TMetricService? {
@@ -200,19 +226,6 @@ public final class TMetricStore {
             return
         }
         state = linkedAccount == nil ? .serverMissing : .idle
-    }
-
-    private static func result(for timer: TMetricTimer?) -> CustomTestResult {
-        guard let timer else { return CustomTestResult(isSuccess: true, summary: "No timer running.") }
-        let project = timer.projectName.map { " (\($0))" } ?? ""
-        let elapsed = timer.elapsedText().map { ", running \($0)" } ?? ""
-        return CustomTestResult(isSuccess: true, summary: "Timer running: \(timer.taskName)\(project)\(elapsed)")
-    }
-
-    private static func message(for error: any Error) -> String {
-        if let known = error as? McpTestError { return known.message }
-        if let known = error as? TMetricError { return known.message }
-        return error.localizedDescription
     }
 }
 

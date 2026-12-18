@@ -9,6 +9,7 @@ struct InboxContext {
     let agents: AgentCoordinator
     let tasks: TasksCoordinator
     let slack: SlackCoordinator
+    let focus: FocusCoordinator
     let tmetric: TMetricStore
     let widgets: McpWidgetsStore
     let localTasks: LocalTasksStore
@@ -19,7 +20,8 @@ struct InboxContext {
             agents: agents.sessionsStore.attentionSessions, workItems: items, slackItems: slack.store.latestItems,
             newIssueIds: store.newIssueIds(in: items),
             localTasks: localTasks.tasks,
-            unreadAttentionIds: Set(items.filter(tasks.store.needsAttention).map(\.id)))
+            unreadAttentionIds: Set(items.filter(tasks.store.needsAttention).map(\.id)),
+            focusPending: focus.store.pendingEntries)
         return store.visible(InboxBuilder.entries(sources))
     }
 
@@ -57,6 +59,7 @@ struct InboxContext {
         case .agent(let snapshot): agents.showInBeth(sessionId: snapshot.id)
         case .workItem(let item): tasks.showInBeth(itemId: item.id)
         case .slack(let item): slack.showInBeth(itemId: item.id)
+        case .focusPending(let pending): focus.showInBeth(pending)
         case .localTask: appModel.selectedInboxId = entry.id
         }
     }
@@ -91,6 +94,7 @@ struct InboxContext {
                 tasks.openInBrowser(item)
             }
         case .slack(let item): slack.openInSlack(item)
+        case .focusPending(let pending): focus.openInSlack(pending)
         case .localTask: appModel.selectedInboxId = entry.id
         }
     }
@@ -107,7 +111,7 @@ struct InboxContext {
 
     func copyLink(_ entry: InboxEntry) {
         switch entry.content {
-        case .agent, .localTask: break
+        case .agent, .localTask, .focusPending: break
         case .workItem(let item): tasks.copyLink(item)
         case .slack(let item): slack.copyLink(item)
         }
@@ -115,7 +119,7 @@ struct InboxContext {
 
     func canCopyLink(_ entry: InboxEntry) -> Bool {
         switch entry.content {
-        case .agent, .localTask: false
+        case .agent, .localTask, .focusPending: false
         case .workItem, .slack: true
         }
     }

@@ -18,11 +18,11 @@ extension SlackClient {
             problems: problems)
     }
 
-    func listConversations() async throws -> [SlackChannelWire] {
+    func listConversations(types: String = "im,mpim") async throws -> [SlackChannelWire] {
         var channels: [SlackChannelWire] = []
         var cursor: String?
         for _ in 0..<Self.pageLimit {
-            var query = ["types": "im,mpim", "exclude_archived": "true", "limit": "200"]
+            var query = ["types": types, "exclude_archived": "true", "limit": "200"]
             if let cursor { query["cursor"] = cursor }
             let page: SlackChannelListWire = try await call("users.conversations", query: query)
             channels += page.channels ?? []

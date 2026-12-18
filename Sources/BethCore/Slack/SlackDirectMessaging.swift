@@ -1,0 +1,56 @@
+import Foundation
+
+public struct SlackDirectChannel: Equatable, Sendable {
+    public var id: String
+    public var userId: String?
+    public var updated: Double
+
+    public init(id: String, userId: String?, updated: Double = 0) {
+        self.id = id
+        self.userId = userId
+        self.updated = updated
+    }
+}
+
+public struct SlackDirectMessage: Equatable, Sendable {
+    public var ts: String
+    public var userId: String?
+    public var botId: String?
+    public var appId: String?
+    public var subtype: String?
+    public var text: String
+
+    public init(
+        ts: String, userId: String?, botId: String? = nil, appId: String? = nil, subtype: String? = nil, text: String = ""
+    ) {
+        self.ts = ts
+        self.userId = userId
+        self.botId = botId
+        self.appId = appId
+        self.subtype = subtype
+        self.text = text
+    }
+
+    public var isFromPerson: Bool {
+        userId != nil && botId == nil && appId == nil && subtype == nil
+    }
+}
+
+public struct SlackOutgoingMessage: Equatable, Sendable {
+    public var channelId: String
+    public var text: String
+
+    public init(channelId: String, text: String) {
+        self.channelId = channelId
+        self.text = text
+    }
+}
+
+public protocol SlackDirectMessaging: Sendable {
+    func account() async throws(SlackError) -> SlackAccount
+    func firstName(ofUserId userId: String) async -> String?
+    func displayName(ofUserId userId: String) async -> String
+    func directChannels() async throws(SlackError) -> [SlackDirectChannel]
+    func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage]
+    func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String
+}

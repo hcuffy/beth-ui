@@ -40,4 +40,23 @@ extension BethApp {
         oauth.attachLogin(to: store)
         return store
     }
+
+    static func makeGitActions(projectsStore: ProjectsStore, settings: AppSettings) -> GitActionsStore {
+        GitActionsStore(
+            service: GitActionService(pushPolicy: { await MainActor.run { GitPushPolicy(protectedBranches: settings.protectedBranches) } }),
+            queries: GitRepositoryQueries(runner: ProcessCommandRunner(timeout: 30)),
+            onChanged: { path in await projectsStore.refreshRepository(at: path) }
+        )
+    }
+
+    static func makeConnectionProbes(accounts: CustomAccountsStore, calendarStore: CalendarStore) -> ConnectionProbes {
+        ConnectionProbes(
+            mcpServerIds: {
+                accounts.mcpServers.filter { account in
+                    if case .mcp(let config) = account.kind { config.isEnabled } else { false }
+                }
+                .map(\.id)
+            },
+            calendarAccessGranted: { calendarStore.accessState == .granted })
+    }
 }

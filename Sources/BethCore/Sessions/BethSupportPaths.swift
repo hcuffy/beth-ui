@@ -21,6 +21,7 @@ public struct BethSupportPaths: Sendable, Equatable {
     public var mcpWidgets: String { directory + "/mcp-widgets.json" }
     public var insights: String { directory + "/insights.json" }
     public var slackSeen: String { directory + "/slack-seen.json" }
+    public var focusPending: String { directory + "/focus-pending.json" }
     public var helperSocket: String { directory + "/beth.sock" }
     public var rotatedEvents: String { directory + "/events.1.tsv" }
     public var taskFirstSeen: String { directory + "/task-first-seen.json" }

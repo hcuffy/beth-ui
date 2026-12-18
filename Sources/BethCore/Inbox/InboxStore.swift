@@ -52,7 +52,8 @@ public final class InboxStore {
     }
 
     public func isSeen(_ entry: InboxEntry) -> Bool {
-        memory.seen[entry.id]?.revision == entry.revision
+        guard entry.reason != .focusPending else { return false }
+        return memory.seen[entry.id]?.revision == entry.revision
     }
 
     public func unseen(_ entries: [InboxEntry]) -> [InboxEntry] {
@@ -66,7 +67,7 @@ public final class InboxStore {
     public func markSeen(_ entries: [InboxEntry]) {
         let current = now()
         var updated = memory.seen
-        for entry in entries where updated[entry.id]?.revision != entry.revision {
+        for entry in entries where entry.reason != .focusPending && updated[entry.id]?.revision != entry.revision {
             updated[entry.id] = InboxSeenRecord(revision: entry.revision, recordedAt: current)
         }
         guard updated != memory.seen else { return }
@@ -97,6 +98,7 @@ public final class InboxStore {
     }
 
     public func markDone(_ entry: InboxEntry) {
+        guard entry.reason != .focusPending else { return }
         if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
             memory.knownIssues[item.id] = now()
             persist()
@@ -106,6 +108,7 @@ public final class InboxStore {
     }
 
     public func snooze(_ entry: InboxEntry, until date: Date) {
+        guard entry.reason != .focusPending else { return }
         record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
     }
 

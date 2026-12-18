@@ -18,6 +18,15 @@ struct UninstallFileRemoverTests {
         #expect(home.exists(folder + "/nested/settings.json.beth-backup-20260101-000000"))
     }
 
+    @Test func removesTheFocusPendingFileWithTheFolder() {
+        let home = UninstallHome()
+        let folder = home.home + "/Library/Application Support/Beth"
+        home.write("{}", to: BethSupportPaths(directory: folder).focusPending)
+        let outcome = UninstallFileRemover(homeDirectory: home.home).remove(folder)
+        #expect(outcome.failures.isEmpty)
+        #expect(!home.exists(BethSupportPaths(directory: folder).focusPending))
+    }
+
     @Test func removesEmptiedFolderCompletely() {
         let home = UninstallHome()
         let folder = home.home + "/Library/Caches/" + UninstallHome.bundleIdentifier

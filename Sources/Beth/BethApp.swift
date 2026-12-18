@@ -16,6 +16,7 @@ struct BethApp: App {
     @State private var tmetricStore: TMetricStore
     @State private var tasksCoordinator: TasksCoordinator
     @State private var slackCoordinator: SlackCoordinator
+    @State private var focusCoordinator: FocusCoordinator
     @State private var discoveryStore: McpDiscoveryStore
     @State private var mcpStore: McpServersStore
     @State private var mcpWidgets: McpWidgetsStore
@@ -50,7 +51,8 @@ struct BethApp: App {
         let probes = Self.makeConnectionProbes(accounts: accountsStore, calendarStore: calendar.store)
         _connectionStatus = State(
             initialValue: ConnectionStatus(sources: ConnectionSources(secretStore: keychain, settings: loadedSettings, probes: probes)))
-        _tmetricStore = State(initialValue: Self.makeTMetricStore(settings: loadedSettings, accounts: accountsStore, secretStore: keychain))
+        let loadedTMetricStore = Self.makeTMetricStore(settings: loadedSettings, accounts: accountsStore, secretStore: keychain)
+        _tmetricStore = State(initialValue: loadedTMetricStore)
         let loadedTerminalStore = TerminalSessionStore()
         _settings = State(initialValue: loadedSettings)
         let loadedInsightStore = InsightStore(settings: loadedSettings.insights, storage: InsightStorage(), scanner: InsightScanner())
@@ -79,29 +81,12 @@ struct BethApp: App {
         _tasksCoordinator = State(
             initialValue: TasksCoordinator(
                 factory: TaskClientFactory(secrets: keychain, settings: loadedSettings), appModel: model, settings: loadedSettings))
-        _slackCoordinator = State(
-            initialValue: SlackCoordinator(factory: SlackClientFactory(secrets: keychain), appModel: model, settings: loadedSettings))
+        let slackFactory = SlackClientFactory(secrets: keychain)
+        _slackCoordinator = State(initialValue: SlackCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings))
+        _focusCoordinator = State(
+            initialValue: FocusCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings, tmetricStore: loadedTMetricStore))
         _coordinator = State(
             initialValue: Self.makeCoordinator(appModel: model, settings: loadedSettings, terminalStore: loadedTerminalStore))
-    }
-
-    private static func makeGitActions(projectsStore: ProjectsStore, settings: AppSettings) -> GitActionsStore {
-        GitActionsStore(
-            service: GitActionService(pushPolicy: { await MainActor.run { GitPushPolicy(protectedBranches: settings.protectedBranches) } }),
-            queries: GitRepositoryQueries(runner: ProcessCommandRunner(timeout: 30)),
-            onChanged: { path in await projectsStore.refreshRepository(at: path) }
-        )
-    }
-
-    private static func makeConnectionProbes(accounts: CustomAccountsStore, calendarStore: CalendarStore) -> ConnectionProbes {
-        ConnectionProbes(
-            mcpServerIds: {
-                accounts.mcpServers.filter { account in
-                    if case .mcp(let config) = account.kind { config.isEnabled } else { false }
-                }
-                .map(\.id)
-            },
-            calendarAccessGranted: { calendarStore.accessState == .granted })
     }
 
     private var settingsServices: SettingsServices {
@@ -109,12 +94,15 @@ struct BethApp: App {
             settings: settings, projectsStore: projectsStore, secretStore: settingsSecretStore,
             customAccountsStore: customAccountsStore, tmetricStore: tmetricStore, discoveryStore: discoveryStore,
             coordinator: coordinator, calendarCoordinator: calendarCoordinator, connectorHost: connectorHost, hotkeyHost: hotkeyHost,
-            insightStore: insightStore)
+            insightStore: insightStore, focusCoordinator: focusCoordinator)
     }
 
     private var settingsSecretStore: NotifyingSecretStore {
-        NotifyingSecretStore(base: secretStore) { [connectionStatus] in
-            Task { @MainActor in connectionStatus.refreshTokens() }
+        NotifyingSecretStore(base: secretStore) { [connectionStatus, focusCoordinator] in
+            Task { @MainActor in
+                connectionStatus.refreshTokens()
+                focusCoordinator.tokenChanged()
+            }
         }
     }
 
@@ -140,8 +128,8 @@ struct BethApp: App {
 
     private var inboxContext: InboxContext {
         InboxContext(
-            appModel: appModel, store: inboxStore, agents: coordinator, tasks: tasksCoordinator, slack: slackCoordinator, tmetric: tmetricStore,
-            widgets: mcpWidgets, localTasks: localTasksStore)
+            appModel: appModel, store: inboxStore, agents: coordinator, tasks: tasksCoordinator, slack: slackCoordinator,
+            focus: focusCoordinator, tmetric: tmetricStore, widgets: mcpWidgets, localTasks: localTasksStore)
     }
 
     private var helperDependencies: HelperAppDependencies {
@@ -184,6 +172,7 @@ struct BethApp: App {
                     hotkeyHost.start { openWindow(id: "main") }
                     tasksCoordinator.openMainWindow = { openWindow(id: "main") }
                     slackCoordinator.openMainWindow = { openWindow(id: "main") }
+                    focusCoordinator.openMainWindow = { openWindow(id: "main") }
                     mcpWidgets.start()
                     insightStore.load()
                     insightSchedule.start()
@@ -197,6 +186,7 @@ struct BethApp: App {
                     coordinator.start()
                     tasksCoordinator.start()
                     slackCoordinator.start()
+                    focusCoordinator.start()
                     calendarCoordinator.start()
                     await pluginsStore.refresh()
                     pluginsStore.startWatching()
