@@ -1,7 +1,7 @@
 import Foundation
 
 public struct OpenSessionDetector: Sendable {
-    private let runner: any CommandRunner
+    let runner: any CommandRunner
     private let defaultConfigPath: String
 
     public init(runner: any CommandRunner, defaultConfigPath: String) {

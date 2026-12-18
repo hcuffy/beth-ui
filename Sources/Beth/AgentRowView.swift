@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AgentRowView: View {
     let snapshot: SessionSnapshot
+    var hit: SessionSearchHit?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -16,9 +17,19 @@ struct AgentRowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let snippet = hit?.snippet {
+                    Text(HighlightedText.attributed(snippet.text, ranges: snippet.highlights))
+                        .font(.caption)
+                        .lineLimit(2)
+                }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
+                if hit != nil {
+                    Text(hit?.location == .title ? "Title" : "Conversation")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Text(snapshot.configLabel)
                     .font(.caption2)
                     .padding(.horizontal, 6)
