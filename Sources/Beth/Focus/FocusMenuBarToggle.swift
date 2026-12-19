@@ -16,11 +16,7 @@ struct FocusMenuBarToggle: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
-            if store.status == .problem(.needsSendScope) {
-                Button("Check again") { store.retry() }
-                    .controlSize(.small)
-                    .tooltip("Tries again after you add the Slack scope.")
-            }
+            FocusProblemRetryButton(store: store)
         }
     }
 

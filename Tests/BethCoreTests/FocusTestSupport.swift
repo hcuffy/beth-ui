@@ -37,24 +37,43 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         var postError: SlackError?
         var names: [String: String] = ["U000A": "Ann Example", "U000B": "Bo Example"]
         var historyCalls = 0
+        var directChannelCalls = 0
+        var sinceRequests: [String: [String]] = [:]
+        var readError: SlackError?
+        var scopes: Set<String>?
         var counter = 0
+
+        mutating func bump(_ channelId: String, to ts: String) {
+            guard let index = channels.firstIndex(where: { $0.id == channelId }) else { return }
+            channels[index].updated = max(channels[index].updated, SlackTimestamp.value(ts))
+        }
     }
 
     private let storage = Mutex(State())
 
     var posts: [SlackOutgoingMessage] { storage.withLock { $0.posts } }
     var historyCalls: Int { storage.withLock { $0.historyCalls } }
+    var directChannelCalls: Int { storage.withLock { $0.directChannelCalls } }
+
+    func sinceRequests(for channelId: String) -> [String] {
+        storage.withLock { $0.sinceRequests[channelId] ?? [] }
+    }
 
     func configure(_ change: (inout State) -> Void) {
         storage.withLock { change(&$0) }
     }
 
     func add(_ message: SlackDirectMessage, to channelId: String) {
-        storage.withLock { $0.histories[channelId, default: []].append(message) }
+        storage.withLock { state in
+            state.histories[channelId, default: []].append(message)
+            state.bump(channelId, to: message.ts)
+        }
     }
 
     func account() async throws(SlackError) -> SlackAccount {
-        SlackAccount(userId: FocusFixtures.ownUserId, teamId: "T000", teamName: "Example Team", url: "https://example.slack.com/")
+        SlackAccount(
+            userId: FocusFixtures.ownUserId, teamId: "T000", teamName: "Example Team", url: "https://example.slack.com/",
+            grantedScopes: storage.withLock { $0.scopes })
     }
 
     func firstName(ofUserId userId: String) async -> String? { "Henry" }
@@ -64,12 +83,18 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
     }
 
     func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
-        storage.withLock { $0.channels }
+        try storage.withLock { state throws(SlackError) in
+            state.directChannelCalls += 1
+            if let error = state.readError { throw error }
+            return state.channels
+        }
     }
 
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
-        storage.withLock { state in
+        try storage.withLock { state throws(SlackError) in
             state.historyCalls += 1
+            state.sinceRequests[channelId, default: []].append(timestamp)
+            if let error = state.readError { throw error }
             let floor = SlackTimestamp.value(timestamp)
             return (state.histories[channelId] ?? []).filter { SlackTimestamp.value($0.ts) > floor }
         }
@@ -83,6 +108,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
             let ts = "1800000060.\(String(format: "%06d", state.counter))"
             state.histories[message.channelId, default: []].append(
                 SlackDirectMessage(ts: ts, userId: FocusFixtures.ownUserId, text: message.text))
+            state.bump(message.channelId, to: ts)
             return ts
         }
     }

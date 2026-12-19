@@ -45,6 +45,14 @@ struct InboxContext {
 
     var hasTimer: Bool { tmetric.linkedAccount != nil }
 
+    var status: InboxStatus { InboxStatus.make(taskStates: tasks.store.sourceStates, slackState: slack.store.state) }
+
+    func openAccountsSettings() {
+        appModel.settingsTab = .accounts
+        appModel.selection = .settings
+        ActivationPolicy.bringToFront()
+    }
+
     func observeIssues() {
         let loaded = Set(
             tasks.store.sourceStates.compactMap { source, state -> TaskSource? in
@@ -125,10 +133,10 @@ struct InboxContext {
     }
 
     func markDone(_ entry: InboxEntry) {
-        if case .localTask(let task) = entry.content {
-            localTasks.complete(id: task.id)
-        } else {
-            store.markDone(entry)
+        switch entry.content {
+        case .localTask(let task): localTasks.complete(id: task.id)
+        case .focusPending(let pending): focus.store.dismiss(pending)
+        case .agent, .workItem, .slack: store.markDone(entry)
         }
     }
 

@@ -53,4 +53,24 @@ struct TerminalSessionStoreTests {
         #expect(environment.contains("SHELL=/bin/zsh"))
         #expect(environment.contains("HOME=/home"))
     }
+
+    @Test func adjacentTabSelectionWrapsAround() {
+        let store = makeStore()
+        let first = store.openTab(TerminalTabRequest(workingDirectory: "/work/one"))
+        let second = store.openTab(TerminalTabRequest(workingDirectory: "/work/two"))
+        let third = store.openTab(TerminalTabRequest(workingDirectory: "/work/three"))
+        store.selectAdjacentTab(offset: 1)
+        #expect(store.selectedTabId == first)
+        store.selectAdjacentTab(offset: -1)
+        #expect(store.selectedTabId == third)
+        store.selectAdjacentTab(offset: -1)
+        #expect(store.selectedTabId == second)
+    }
+
+    @Test func adjacentTabSelectionDoesNothingWithOneTab() {
+        let store = makeStore()
+        let only = store.openTab(TerminalTabRequest(workingDirectory: "/work/one"))
+        store.selectAdjacentTab(offset: 1)
+        #expect(store.selectedTabId == only)
+    }
 }

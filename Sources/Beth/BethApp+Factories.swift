@@ -16,8 +16,7 @@ extension BethApp {
 
     static func makeTMetricStore(settings: AppSettings, accounts: CustomAccountsStore, secretStore: VaultSecretStore) -> TMetricStore {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        var configuration = McpClientConfiguration()
-        configuration.clientVersion = version
+        let configuration = McpClientConfiguration.polling(every: TMetricStoreDependencies.defaultPollInterval, clientVersion: version)
         let tester = CustomAccountTester(secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version))
         return TMetricStore(
             settings: settings, accounts: accounts,

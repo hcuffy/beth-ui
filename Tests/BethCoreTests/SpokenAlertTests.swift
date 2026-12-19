@@ -38,7 +38,7 @@ struct SpokenAlertTests {
         let always = QuietHours(isEnabled: true, startMinute: 0, endMinute: QuietHours.minutesPerDay - 1)
         let quietMoment = Calendar.current.startOfDay(for: now).addingTimeInterval(60)
         #expect(!SpokenAlert.shouldSpeak(isEnabled: false, quietHours: QuietHours(), now: now))
-        #expect(SpokenAlert.shouldSpeakFocusReminder(quietHours: QuietHours(), now: now))
-        #expect(!SpokenAlert.shouldSpeakFocusReminder(quietHours: always, now: quietMoment))
+        #expect(SpokenAlert.shouldSpeakFocusReminder(isEnabled: true, quietHours: QuietHours(), now: now))
+        #expect(!SpokenAlert.shouldSpeakFocusReminder(isEnabled: true, quietHours: always, now: quietMoment))
     }
 }

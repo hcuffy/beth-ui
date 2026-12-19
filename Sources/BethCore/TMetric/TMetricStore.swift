@@ -16,8 +16,11 @@ public struct TMetricStoreDependencies: Sendable {
     public var makeClient: @Sendable (McpLaunchSpec) -> any McpToolClient
     public var pollInterval: Duration
 
+    public static let defaultPollInterval: Duration = .seconds(60)
+
     public init(
-        tester: CustomAccountTester, makeClient: @escaping @Sendable (McpLaunchSpec) -> any McpToolClient, pollInterval: Duration = .seconds(60)
+        tester: CustomAccountTester, makeClient: @escaping @Sendable (McpLaunchSpec) -> any McpToolClient,
+        pollInterval: Duration = TMetricStoreDependencies.defaultPollInterval
     ) {
         self.tester = tester
         self.makeClient = makeClient

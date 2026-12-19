@@ -2,8 +2,7 @@ import CoreGraphics
 import EventKit
 import Foundation
 
-@MainActor
-public final class EventKitCalendarSource: CalendarEventSource {
+public final class EventKitCalendarSource: CalendarEventSource, @unchecked Sendable {
     private let store = EKEventStore()
 
     public init() {}
@@ -27,13 +26,11 @@ public final class EventKitCalendarSource: CalendarEventSource {
         return authorizationState()
     }
 
-    public func calendars() -> [CalendarInfo] {
-        store.calendars(for: .event).map(Self.info)
-    }
-
-    public func events(in interval: DateInterval) -> [CalendarEvent] {
+    public func snapshot(in interval: DateInterval) -> CalendarSnapshot {
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
-        return store.events(matching: predicate).compactMap(Self.event)
+        return CalendarSnapshot(
+            calendars: store.calendars(for: .event).map(Self.info),
+            events: store.events(matching: predicate).compactMap(Self.event))
     }
 
     public func changes() -> AsyncStream<Void> {

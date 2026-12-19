@@ -12,6 +12,7 @@ struct SlackListView: View {
             headerRow
             SlackStatusView(store: store, settings: coordinator.settings) {
                 ActivationPolicy.bringToFront()
+                appModel.settingsTab = .accounts
                 appModel.selection = .settings
             }
             content

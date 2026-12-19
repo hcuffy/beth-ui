@@ -69,12 +69,16 @@ struct PaletteView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(model.results.enumerated()), id: \.element.item.id) { index, entry in
-                        PaletteRowView(item: entry.item, isSelected: index == model.selectedIndex)
-                            .id(entry.item.id)
-                            .onTapGesture {
-                                model.select(index: index)
-                                model.submit()
-                            }
+                        Button {
+                            model.select(index: index)
+                            model.submit()
+                        } label: {
+                            PaletteRowView(item: entry.item, isSelected: index == model.selectedIndex)
+                        }
+                        .buttonStyle(.plain)
+                        .focusable(false)
+                        .id(entry.item.id)
+                        .accessibilityAddTraits(index == model.selectedIndex ? .isSelected : [])
                     }
                 }
                 .padding(6)

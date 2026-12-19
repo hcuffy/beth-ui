@@ -11,6 +11,10 @@ extension FocusStore {
     }
 
     private func runPoll() async {
+        guard !isRateLimited else {
+            raiseRateLimitProblem()
+            return
+        }
         guard let client = dependencies.makeClient() else {
             context = nil
             raise(.notConnected)
@@ -29,6 +33,7 @@ extension FocusStore {
     func resolveContext(_ client: any SlackDirectMessaging) async throws(SlackError) -> FocusPollContext {
         if let context { return context }
         let account = try await client.account()
+        if let scopes = account.grantedScopes, !scopes.contains(Self.sendScope) { blockSends(.needsSendScope) }
         let resolved = FocusPollContext(account: account, ownerName: await client.firstName(ofUserId: account.userId))
         context = resolved
         if teamId != account.teamId {
@@ -42,8 +47,15 @@ extension FocusStore {
     func removeAnswered(using client: any SlackDirectMessaging, ownUserId: String) async -> Int {
         var answered = Set<String>()
         for entry in pendingEntries {
-            guard let messages = try? await client.messages(in: entry.channelId, since: entry.incomingMessageTs) else { continue }
-            if FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: ownUserId) { answered.insert(entry.channelId) }
+            guard !isRateLimited else { break }
+            do {
+                let messages = try await client.messages(in: entry.channelId, since: entry.incomingMessageTs)
+                if FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: ownUserId) { answered.insert(entry.channelId) }
+            } catch {
+                guard case .rateLimited = error else { continue }
+                record(error)
+                break
+            }
         }
         guard !answered.isEmpty else { return 0 }
         pendingEntries.removeAll { answered.contains($0.channelId) }

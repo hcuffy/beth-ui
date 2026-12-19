@@ -29,6 +29,7 @@ final class VoiceCoordinator {
     func configure(settings: AppSettings) {
         self.settings = settings
         panel.actions = actions
+        panel.onEscape = { [weak self] in self?.closeCapsule() }
         apply()
         trackPhase()
     }
@@ -174,7 +175,7 @@ final class VoiceCoordinator {
             panel.hide()
         case .review(let text) where handled(text):
             break
-        case .notice, .failed:
+        case .notice:
             panel.show(session: session)
             dismissTask = Task { [weak self] in
                 try? await Task.sleep(for: Self.noticeSeconds)
@@ -184,5 +185,6 @@ final class VoiceCoordinator {
         default:
             panel.show(session: session)
         }
+        VoiceAnnouncer.announce(session.phase)
     }
 }

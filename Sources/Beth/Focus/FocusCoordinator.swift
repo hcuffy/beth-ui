@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class FocusCoordinator {
     let store: FocusStore
-    private let settings: AppSettings
+    let settings: AppSettings
     private let appModel: AppModel
     private let tmetricStore: TMetricStore
     private let speaker = SpokenAlertSpeaker()
@@ -49,16 +49,31 @@ final class FocusCoordinator {
     }
 
     func showInBeth(_ entry: FocusPendingEntry) {
-        appModel.selection = .inbox
-        appModel.selectedInboxId = entry.id
+        selectInInbox(entry)
         openMainWindow?()
         ActivationPolicy.bringToFront()
     }
 
+    func selectFirstPending() {
+        guard let first = store.pendingEntries.first else {
+            appModel.selection = .inbox
+            return
+        }
+        selectInInbox(first)
+    }
+
+    private func selectInInbox(_ entry: FocusPendingEntry) {
+        appModel.selection = .inbox
+        appModel.selectedInboxId = entry.id
+    }
+
     private func speak(_ reminder: FocusReminder) {
-        guard SpokenAlert.shouldSpeakFocusReminder(quietHours: settings.quietHours, now: Date()),
+        guard
+            SpokenAlert.shouldSpeakFocusReminder(isEnabled: settings.focusSpeaksReminders, quietHours: settings.quietHours, now: Date()),
             !VoiceCoordinator.shared.session.phase.isBusy
         else { return }
-        speaker.speak(reminder.phrase, language: .english)
+        let language = settings.preferences.display.voiceLanguage(
+            supported: SystemSpeechLocales.identifiers, currentLocale: Locale.current.identifier)
+        speaker.speak(reminder.phrase, language: language)
     }
 }

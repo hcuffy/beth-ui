@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 @testable import BethCore
 
@@ -53,42 +54,65 @@ enum CalendarFixtures {
     }
 }
 
-@MainActor
 final class FakeCalendarEventSource: CalendarEventSource {
-    var state: CalendarAccessState
-    var accessResult: CalendarAccessState
-    var storedCalendars: [CalendarInfo] = [CalendarFixtures.workCalendar]
-    var storedEvents: [CalendarEvent] = []
-    private(set) var requestCount = 0
-    private var continuation: AsyncStream<Void>.Continuation?
+    private struct State {
+        var state: CalendarAccessState
+        var accessResult: CalendarAccessState
+        var calendars: [CalendarInfo] = [CalendarFixtures.workCalendar]
+        var events: [CalendarEvent] = []
+        var requestCount = 0
+        var snapshotCount = 0
+        var snapshotThreadWasMain = false
+        var continuation: AsyncStream<Void>.Continuation?
+    }
+
+    private let storage: Mutex<State>
 
     init(state: CalendarAccessState = .granted, accessResult: CalendarAccessState = .granted) {
-        self.state = state
-        self.accessResult = accessResult
+        storage = Mutex(State(state: state, accessResult: accessResult))
     }
+
+    var state: CalendarAccessState {
+        get { storage.withLock { $0.state } }
+        set { storage.withLock { $0.state = newValue } }
+    }
+
+    var storedEvents: [CalendarEvent] {
+        get { storage.withLock { $0.events } }
+        set { storage.withLock { $0.events = newValue } }
+    }
+
+    var requestCount: Int { storage.withLock { $0.requestCount } }
+    var snapshotCount: Int { storage.withLock { $0.snapshotCount } }
+    var snapshotRanOnMainThread: Bool { storage.withLock { $0.snapshotThreadWasMain } }
 
     func authorizationState() -> CalendarAccessState { state }
 
     func requestAccess() async -> CalendarAccessState {
-        requestCount += 1
-        state = accessResult
-        return accessResult
+        storage.withLock { state in
+            state.requestCount += 1
+            state.state = state.accessResult
+            return state.accessResult
+        }
     }
 
-    func calendars() -> [CalendarInfo] { storedCalendars }
-
-    func events(in interval: DateInterval) -> [CalendarEvent] {
-        storedEvents.filter { interval.contains($0.startDate) }
+    func snapshot(in interval: DateInterval) -> CalendarSnapshot {
+        let onMain = Thread.isMainThread
+        return storage.withLock { state in
+            state.snapshotCount += 1
+            if onMain { state.snapshotThreadWasMain = true }
+            return CalendarSnapshot(calendars: state.calendars, events: state.events.filter { interval.contains($0.startDate) })
+        }
     }
 
     func changes() -> AsyncStream<Void> {
         AsyncStream { continuation in
-            self.continuation = continuation
+            self.storage.withLock { $0.continuation = continuation }
         }
     }
 
     func emitChange() {
-        continuation?.yield()
+        storage.withLock { $0.continuation }?.yield()
     }
 }
 

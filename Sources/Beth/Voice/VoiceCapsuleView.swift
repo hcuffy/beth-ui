@@ -90,9 +90,12 @@ struct VoiceCapsuleView: View {
 
     private func blocked(_ block: VoiceBlock) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("\(block.kind.title) is not available", systemImage: "mic.slash.fill")
-                .font(.headline)
-                .foregroundStyle(.orange)
+            Label {
+                Text("\(block.kind.title) is not available")
+            } icon: {
+                Image(systemName: "mic.slash.fill").foregroundStyle(.orange)
+            }
+            .font(.headline)
             Text(block.message)
             HStack {
                 Spacer()

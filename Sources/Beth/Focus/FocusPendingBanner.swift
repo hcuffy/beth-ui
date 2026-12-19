@@ -3,7 +3,6 @@ import SwiftUI
 
 struct FocusPendingBanner: View {
     let coordinator: FocusCoordinator
-    let appModel: AppModel
 
     var body: some View {
         let store = coordinator.store
@@ -20,9 +19,9 @@ struct FocusPendingBanner: View {
                         Button("I'll get to it later") { store.deferReminder() }
                             .buttonStyle(.bordered)
                             .tooltip("Stay quiet until you switch tasks again. The messages stay in the Inbox.")
-                        Button("Show") { appModel.selection = .inbox }
+                        Button("Show") { coordinator.selectFirstPending() }
                             .buttonStyle(.borderless)
-                            .tooltip("Open the Inbox")
+                            .tooltip("Open the first waiting message in the Inbox")
                     }
                     .controlSize(.small)
                     .fixedSize()
@@ -37,6 +36,6 @@ struct FocusPendingBanner: View {
 
     private func message(_ store: FocusStore) -> String {
         let names = store.pendingEntries.map { ControlCharacterSanitizer.singleLine($0.senderDisplayName) }
-        return "Waiting for your reply: " + names.joined(separator: ", ")
+        return FocusBannerText.message(names: names)
     }
 }

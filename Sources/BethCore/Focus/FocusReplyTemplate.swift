@@ -4,11 +4,13 @@ public struct FocusReplyContext: Sendable {
     public var timer: FocusTimerState
     public var ownerName: String?
     public var timeZone: TimeZone
+    public var includesTaskName: Bool
 
-    public init(timer: FocusTimerState, ownerName: String? = nil, timeZone: TimeZone = .current) {
+    public init(timer: FocusTimerState, ownerName: String? = nil, timeZone: TimeZone = .current, includesTaskName: Bool = true) {
         self.timer = timer
         self.ownerName = ownerName
         self.timeZone = timeZone
+        self.includesTaskName = includesTaskName
     }
 }
 
@@ -36,7 +38,7 @@ public enum FocusReplyTemplate {
     }
 
     private static func activity(_ context: FocusReplyContext) -> String {
-        guard case .running(let rawName, let startTime) = context.timer else { return "" }
+        guard context.includesTaskName, case .running(let rawName, let startTime) = context.timer else { return "" }
         let name = String(ControlCharacterSanitizer.singleLine(rawName).prefix(taskNameLimit)).trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return "" }
         let since = startTime.map { " since \(timeText($0, in: context.timeZone))" } ?? ""

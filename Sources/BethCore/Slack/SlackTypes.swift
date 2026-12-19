@@ -10,12 +10,14 @@ public struct SlackAccount: Equatable, Sendable {
     public var teamId: String
     public var teamName: String
     public var url: String
+    public var grantedScopes: Set<String>?
 
-    public init(userId: String, teamId: String, teamName: String, url: String) {
+    public init(userId: String, teamId: String, teamName: String, url: String, grantedScopes: Set<String>? = nil) {
         self.userId = userId
         self.teamId = teamId
         self.teamName = teamName
         self.url = url
+        self.grantedScopes = grantedScopes
     }
 }
 

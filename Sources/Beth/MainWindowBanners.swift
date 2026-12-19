@@ -12,7 +12,7 @@ struct MainWindowBanners: View {
         VStack(spacing: 0) {
             BethCommandInstallBanner(model: commandInstall)
             McpDiscoveryBanner(store: discoveryStore, tmetricStore: tmetricStore)
-            FocusPendingBanner(coordinator: focusCoordinator, appModel: appModel)
+            FocusPendingBanner(coordinator: focusCoordinator)
         }
     }
 }

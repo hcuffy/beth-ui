@@ -16,6 +16,14 @@ struct TerminalCommands: Commands {
                 opener.openNewTab()
             }
             .keyboardShortcut("t", modifiers: .command)
+            Button("Next Tab") {
+                opener.terminalStore.selectAdjacentTab(offset: 1)
+            }
+            .keyboardShortcut("]", modifiers: [.command, .shift])
+            Button("Previous Tab") {
+                opener.terminalStore.selectAdjacentTab(offset: -1)
+            }
+            .keyboardShortcut("[", modifiers: [.command, .shift])
             Button("Close Tab") {
                 closeTabOrWindow()
             }
