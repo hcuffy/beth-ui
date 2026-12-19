@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake secret test fixtures in SecretDetectorTests from initial commit"
+condition = "AND"
+commits = ["cf4b575f1c9d3e7ea9ff5582ef47cabfa163420b"]
+paths = ['''^Tests/BethCoreTests/SecretDetectorTests\.swift$''']
