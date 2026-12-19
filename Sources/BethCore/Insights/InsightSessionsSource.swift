@@ -1,36 +1,58 @@
 import Foundation
 
+struct InsightSessionLimits: Sendable {
+    var maximumFiles = 2000
+    var maximumTotalBytes = 256 * 1024 * 1024
+    var t3BusyTimeoutMilliseconds: Int32 = 250
+}
+
 struct InsightSessionsSource: InsightSource {
-    static let maximumFiles = 2000
     static let maximumAge: TimeInterval = 30 * 24 * 3600
 
-    let claudeFolders: @Sendable () -> [String]
+    let locations: InsightSessionLocations
+    var limits = InsightSessionLimits()
 
     func isEnabled(in selection: InsightSourceSelection) -> Bool { selection.sessions }
 
     func collect(context: InsightScanContext) async -> InsightSourceOutput {
         let fileSystem = context.fileSystem
-        var candidates: [(path: String, modified: Date)] = []
-        for folder in claudeFolders() {
-            let projects = folder + "/projects"
-            for project in fileSystem.list(directory: projects).allowedNames {
-                for name in fileSystem.list(directory: projects + "/" + project).allowedNames where name.hasSuffix(".jsonl") {
-                    let path = projects + "/" + project + "/" + name
-                    guard let modified = fileSystem.modificationDate(at: path), context.now.timeIntervalSince(modified) <= Self.maximumAge else {
-                        continue
-                    }
-                    candidates.append((path, modified))
-                }
+        let finder = InsightSessionCandidateFinder(fileSystem: fileSystem, now: context.now, maximumAge: Self.maximumAge)
+        var sessions: [InsightParsedSession] = []
+        var remainingBytes = limits.maximumTotalBytes
+        for candidate in finder.candidates(in: locations).prefix(limits.maximumFiles) {
+            guard !Task.isCancelled, remainingBytes > 0 else { break }
+            guard let size = fileSystem.readableSize(at: candidate.path), size <= remainingBytes,
+                let data = fileSystem.readFile(at: candidate.path)
+            else { continue }
+            remainingBytes -= data.count
+            sessions.append(Self.parse(data: data, candidate: candidate))
+            await Task.yield()
+        }
+        var output = InsightSourceOutput()
+        if !Task.isCancelled, remainingBytes > 0, let database = finder.t3Database(homeDirectory: locations.homeDirectory) {
+            var request = InsightT3ReadRequest(path: database, since: context.now - Self.maximumAge, byteBudget: remainingBytes)
+            request.busyTimeoutMilliseconds = limits.t3BusyTimeoutMilliseconds
+            let result = InsightT3SessionReader().read(request)
+            sessions += result.sessions
+            switch result.outcome {
+            case .read: break
+            case .busy: output.unreadableSources.append("T3 Code (database busy)")
+            case .unreadable: output.unreadableSources.append("T3 Code (database not readable)")
             }
         }
-        candidates.sort { $0.modified > $1.modified }
-        var sessions: [InsightParsedSession] = []
-        for candidate in candidates.prefix(Self.maximumFiles) {
-            guard !Task.isCancelled else { break }
-            guard let data = fileSystem.readFile(at: candidate.path) else { continue }
-            let id = ((candidate.path as NSString).lastPathComponent as NSString).deletingPathExtension
-            sessions.append(InsightSessionParser.parse(data: data, input: InsightSessionParseInput(id: id, fallbackDate: candidate.modified)))
+        output.sessions = InsightSessionEchoFilter.removingEchoes(sessions)
+        return output
+    }
+
+    private static func parse(data: Data, candidate: InsightSessionCandidate) -> InsightParsedSession {
+        let name = (candidate.path as NSString).lastPathComponent
+        let baseName = (name as NSString).deletingPathExtension
+        let id = candidate.tool == .claudeCode ? baseName : candidate.tool.rawValue + "-" + baseName
+        let input = InsightSessionParseInput(id: id, fallbackDate: candidate.modified)
+        switch candidate.tool {
+        case .claudeCode, .t3Code: return InsightSessionParser.parse(data: data, input: input)
+        case .cursor: return InsightCursorSessionParser.parse(data: data, input: input)
+        case .codex: return InsightCodexSessionParser.parse(data: data, input: input)
         }
-        return InsightSourceOutput(sessions: sessions)
     }
 }

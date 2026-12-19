@@ -9,6 +9,7 @@ public final class InsightStore {
     public private(set) var skippedRepositoryCount = 0
     public private(set) var isScanning = false
     public private(set) var occurrences: [String: [Date]] = [:]
+    public private(set) var unreadableSources: [String] = []
     public private(set) var storageMessage: String?
 
     @ObservationIgnored private let settings: InsightsSettings
@@ -74,6 +75,7 @@ public final class InsightStore {
         settings.lastScanDate = nil
         insights = []
         occurrences = [:]
+        unreadableSources = []
         skippedProtectedCount = 0
         skippedRepositoryCount = 0
         isSavingEnabled = true
@@ -113,6 +115,7 @@ public final class InsightStore {
         skippedProtectedCount = result.skippedProtectedCount
         skippedRepositoryCount = result.skippedRepositoryCount
         occurrences = result.occurrences
+        unreadableSources = result.unreadableSources
         applyFollowUps(now: now)
         settings.lastScanDate = now
         save()

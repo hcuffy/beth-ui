@@ -422,19 +422,19 @@ You can enable, disable, update, install and uninstall plugins. Beth runs the `c
 
 ## Insights
 
-Insights suggests small changes that could save you time. It looks at your skills, your Claude Code sessions, your git history and your installed apps. Then it lists ideas such as "Create a skill", "Adjust a skill", "Remove a skill", "Install an app", "Automate a step" and "Fix a recurring failure". Beth only suggests. It never changes anything by itself.
+Insights suggests small changes that could save you time. It looks at your skills, your AI sessions (Claude Code, T3 Code, Cursor and Codex), your git history and your installed apps. Then it lists ideas such as "Create a skill", "Adjust a skill", "Remove a skill", "Install an app", "Automate a step", "Fix a recurring failure" and four workflow ideas (see "Workflow ideas" below). Beth only suggests. It never changes anything by itself.
 
 It is off by default. Turn it on in Settings → Insights with "Productivity insights". The Insights section then shows in the sidebar (⌘0). Turn it off the same way. Beth asks "Turn off and delete insight data?" first. If you agree, it stops any scan and deletes all stored insights. If you cancel, it stays on.
 
 What Beth reads:
 - Skills: the Claude Code skills folder in each Claude config folder, and skills inside your chosen folders.
-- Claude Code sessions: the session logs in each Claude config folder, from the last 30 days.
+- AI sessions, from the last 30 days: Claude Code logs in each Claude config folder, Cursor agent transcripts in `~/.cursor/projects`, Codex logs in `~/.codex/sessions`, and your own messages in T3 Code's local database (`~/.t3/userdata/statev2.sqlite`, opened read-only). A tool you do not have is skipped. T3 Code messages that Claude Code or Codex already logged are counted once.
 - Git history: the last 30 days of commits (no merge commits) in the git repositories under your chosen folders.
 - Installed apps: the app names in `/Applications` and `~/Applications`, and the Homebrew list when `brew` is installed.
 
-Beth finds your Claude config folders by looking for `.claude` and `.claude-*` in your home folder. It reads no other file in your home folder.
+Beth finds your Claude config folders by looking for `.claude` and `.claude-*` in your home folder. Besides those and the AI session places above, it reads no other file in your home folder.
 
-You choose the folders in Settings → Insights. Use "Add projects folder" or "Add folder…". The list starts empty, and Beth reads nothing outside the folders you add. You can turn off each of the four sources on its own.
+You choose the folders in Settings → Insights. Use "Add projects folder" or "Add folder…". The list starts empty, and Beth reads nothing outside the folders you add. You can turn off each of the four sources on its own. "AI sessions" is one switch for all four tools.
 
 What Beth never reads:
 - Files and folders named `.env` or `.env.*`, `.netrc`, `.npmrc`, `.pypirc`, `kubeconfig`, `.ssh`, `.aws`, `.gnupg`, `.kube`, and `gh` inside `.config`
@@ -445,19 +445,27 @@ What Beth never reads:
 
 Beth does not open these, and does not check their size. It only counts them. The header shows "Skipped N protected files". Git repositories that Beth may not run git in yet are skipped too. The header shows "Skipped N repositories that need approval". Approve them in Projects, then scan again.
 
-Everything stays on your Mac. Nothing is uploaded. Beth keeps counts, short labels and file paths, with anything that looks like a secret replaced by `[hidden]`. It does not keep the text of your prompts or answers. The only thing that leaves Beth is what you send with Send to Claude, after you confirm it.
+Everything stays on your Mac. Nothing is uploaded. Beth keeps counts, short labels and file paths, with anything that looks like a secret replaced by `[hidden]` or left out. It does not keep the text of your prompts or answers. The only thing that leaves Beth is what you send with Send to Claude, after you confirm it.
+
+Workflow ideas: Beth counts the same thing happening in several sessions, across tools, and suggests one fix for each:
+- "Repeated workflow" (Create a reusable workflow): the same two steps in a row in at least 3 sessions. Suggests a reusable skill or workflow.
+- "Recurring correction" (Encode a rule): you correct your agents the same way ("don't use …", "use … instead", "no, …") at least 3 times in at least 2 sessions. Suggests a line in `AGENTS.md`, a lint rule or a skill update.
+- "Failing command" (Add a guardrail): the same build, test or lint command fails at least 3 times in at least 2 sessions. The row says when it stalled (3 or more failures in one session). Suggests a pre-check, hook or fix. Only Claude Code and Codex logs show failing commands.
+- "Periodic check" (Make it a routine): the same review, audit or status check on at least 3 different days over at least 7 days. Suggests a routine or scheduled task.
+
+One repeated thing gives one suggestion. Each row says which tools it came from, for example "Seen 7 times across Claude Code and T3 Code in 30 days". Beth shows short, cleaned-up words of what you asked, never the full text.
 
 The Insights list:
-- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button.
+- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button. If a tool's data could not be read (for example T3 Code's database is busy or damaged), it also shows "Could not read: T3 Code (database busy)". Scan again later.
 - With no folders chosen, you see "No folders chosen yet" and an Open Insights settings button. When a scan finds nothing, you see "Nothing to suggest yet".
-- Each row shows a title and a badge for the kind. Below it: "Seen N times in D days", the estimate, up to 3 examples, and "Relates to: …" when another suggestion is linked.
+- Each row shows a title and a badge for the kind (workflow ideas also show their category). Below it: "Seen N times in D days" (workflow ideas list the tools too: "Seen N times across Claude Code and T3 Code in D days"), the estimate, up to 3 examples, and "Relates to: …" when another suggestion is linked.
 - The biggest estimate comes first.
 - Send to Claude shows the whole prompt, the folder and the model each time, and asks "Send this suggestion to Claude?". On Send, Claude opens in plan mode in a new terminal tab. The button is off when the prompt looks like it holds a secret.
 - Done means you made the change. Dismiss hides the suggestion. A dismissed suggestion stays hidden after the next scan.
 
 Estimates are estimates. Beth counts how often something happened, then multiplies by a fixed guess of minutes for that kind of suggestion. It shows "~N min/week, estimate". Some suggestions, such as removing a skill or merging overlapping skills, have no estimate. Beth shows no scores and no percentages.
 
-After you click Done, Beth checks again. The row shows "Checking again on <date>", 7 days later. On the first scan after that date, it counts the same thing over the 7 days since you clicked Done. You then see "Before 9/week, after 1/week", or "No change, consider adjusting." when it did not go down.
+After you click Done, Beth checks again. The row shows "Checking again on <date>", 7 days later. On the first scan after that date, it counts the same thing over the 7 days since you clicked Done. You then see "Before 9/week, after 1/week", or "No change, consider adjusting." when it did not go down. This works for the workflow ideas too: Beth counts the same repeated steps, correction, failing command or check again.
 
 Schedule: choose "Manual only" (the default), "Daily" or "Weekly" in Settings → Insights. While Beth is running, it checks every hour whether a scan is due. You can always use Scan now. Beth sends no notifications for Insights.
 

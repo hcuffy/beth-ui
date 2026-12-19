@@ -9,6 +9,10 @@ public enum InsightEstimate {
         .automateStep: 3,
         .fixRecurringFailure: 5,
         .installApp: 2,
+        .repeatedWorkflow: 4,
+        .recurringCorrection: 1,
+        .failureGuardrail: 5,
+        .periodicCheck: 8,
     ]
 
     public static func minutesPerWeek(count: Int, window: TimeInterval, kind: InsightKind) -> Int? {

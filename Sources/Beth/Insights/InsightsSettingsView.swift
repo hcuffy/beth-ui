@@ -21,7 +21,7 @@ struct InsightsSettingsView: View {
             Section("Productivity insights") {
                 Toggle("Productivity insights", isOn: masterToggle)
                 Text(
-                    "Beth looks at your skills, Claude Code sessions, git history and installed apps on this Mac and suggests changes that could save time. Everything stays on this Mac. Secret files and folders are never opened. Nothing changes until you act."
+                    "Beth looks at your skills, AI sessions from Claude Code, T3 Code, Cursor and Codex, git history and installed apps on this Mac and suggests changes that could save time. Everything stays on this Mac. Secret files and folders are never opened. Nothing changes until you act."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -44,7 +44,7 @@ struct InsightsSettingsView: View {
     private var sourcesSection: some View {
         Section("What to look at") {
             Toggle("Skills", isOn: $settings.scansSkills)
-            Toggle("Claude Code sessions", isOn: $settings.scansSessions)
+            Toggle("AI sessions (Claude Code, T3 Code, Cursor, Codex)", isOn: $settings.scansSessions)
             Toggle("Git history", isOn: $settings.scansGit)
             Toggle("Installed apps", isOn: $settings.scansApps)
         }
