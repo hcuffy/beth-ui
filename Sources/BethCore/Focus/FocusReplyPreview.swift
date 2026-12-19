@@ -19,8 +19,13 @@ extension FocusStore {
             let start = calendar.date(bySettingHour: 9, minute: 30, second: 0, of: dependencies.now())
             timer = .running(taskName: Self.sampleTaskName, startTime: start)
         }
-        let context = FocusReplyContext(
-            timer: timer, ownerName: self.context?.ownerName, timeZone: dependencies.timeZone, includesTaskName: settings.focusIncludesTaskName)
-        return FocusReplyPreview(text: FocusReplyTemplate.text(for: context), usesSampleTask: usesSample && settings.focusIncludesTaskName)
+        let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: context?.ownerName))
+        return FocusReplyPreview(text: text, usesSampleTask: usesSample && settings.focusIncludesTaskName)
+    }
+
+    func replyContext(timer: FocusTimerState, ownerName: String?) -> FocusReplyContext {
+        var replyContext = FocusReplyContext(timer: timer, ownerName: ownerName, timeZone: dependencies.timeZone)
+        replyContext.includesTaskName = settings.focusIncludesTaskName
+        return replyContext
     }
 }

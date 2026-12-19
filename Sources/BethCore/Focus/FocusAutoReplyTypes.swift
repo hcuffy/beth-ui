@@ -86,15 +86,12 @@ public struct FocusPendingState: Equatable, Sendable {
     public var focusStartedAt: Date?
     public var teamId: String?
     public var entries: [FocusPendingEntry]
-    public var dismissedThrough: [String: String]
+    public var dismissedThrough: [String: String] = [:]
 
-    public init(
-        focusStartedAt: Date? = nil, teamId: String? = nil, entries: [FocusPendingEntry] = [], dismissedThrough: [String: String] = [:]
-    ) {
+    public init(focusStartedAt: Date? = nil, teamId: String? = nil, entries: [FocusPendingEntry] = []) {
         self.focusStartedAt = focusStartedAt
         self.teamId = teamId
         self.entries = entries
-        self.dismissedThrough = dismissedThrough
     }
 }
 

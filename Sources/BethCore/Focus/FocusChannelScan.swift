@@ -19,7 +19,7 @@ struct FocusChannelFetch {
 
 extension FocusStore {
     static let maximumPendingEntries = 50
-    static let sendScope = "chat:write"
+    nonisolated static let sendScope = "chat:write"
 
     var isRateLimited: Bool {
         rateLimitedUntil.map { $0 > dependencies.now() } ?? false

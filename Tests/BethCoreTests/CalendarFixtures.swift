@@ -62,7 +62,9 @@ final class FakeCalendarEventSource: CalendarEventSource {
         var events: [CalendarEvent] = []
         var requestCount = 0
         var snapshotCount = 0
-        var snapshotThreadWasMain = false
+        var snapshotDelay = Duration.zero
+        var peakInFlight = 0
+        var inFlight = 0
         var continuation: AsyncStream<Void>.Continuation?
     }
 
@@ -84,7 +86,12 @@ final class FakeCalendarEventSource: CalendarEventSource {
 
     var requestCount: Int { storage.withLock { $0.requestCount } }
     var snapshotCount: Int { storage.withLock { $0.snapshotCount } }
-    var snapshotRanOnMainThread: Bool { storage.withLock { $0.snapshotThreadWasMain } }
+    var peakInFlightSnapshots: Int { storage.withLock { $0.peakInFlight } }
+
+    var snapshotDelay: Duration {
+        get { storage.withLock { $0.snapshotDelay } }
+        set { storage.withLock { $0.snapshotDelay = newValue } }
+    }
 
     func authorizationState() -> CalendarAccessState { state }
 
@@ -96,13 +103,16 @@ final class FakeCalendarEventSource: CalendarEventSource {
         }
     }
 
-    func snapshot(in interval: DateInterval) -> CalendarSnapshot {
-        let onMain = Thread.isMainThread
-        return storage.withLock { state in
+    func snapshot(in interval: DateInterval) async -> CalendarSnapshot {
+        let captured = storage.withLock { state in
             state.snapshotCount += 1
-            if onMain { state.snapshotThreadWasMain = true }
+            state.inFlight += 1
+            state.peakInFlight = max(state.peakInFlight, state.inFlight)
             return CalendarSnapshot(calendars: state.calendars, events: state.events.filter { interval.contains($0.startDate) })
         }
+        try? await Task.sleep(for: snapshotDelay)
+        storage.withLock { $0.inFlight -= 1 }
+        return captured
     }
 
     func changes() -> AsyncStream<Void> {

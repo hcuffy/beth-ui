@@ -81,9 +81,8 @@ struct FocusDismissAndScopeTests {
         #expect(fixture.store.status == .problem(.needsSendScope))
         fixture.client.configure { $0.scopes = ["im:history", "chat:write"] }
         fixture.store.retry()
-        await fixture.store.poll()
-        #expect(fixture.store.status != .problem(.needsSendScope))
-        #expect(fixture.client.posts.count == 1)
+        #expect(await waitUntil { fixture.client.posts.count == 1 })
+        #expect(await waitUntil { fixture.store.status != .problem(.needsSendScope) })
     }
 
     @Test func unknownScopesDoNotBlock() async throws {

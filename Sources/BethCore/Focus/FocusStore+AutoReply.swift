@@ -98,9 +98,7 @@ extension FocusStore {
         sendsInFlight.insert(job.channelId)
         defer { sendsInFlight.remove(job.channelId) }
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
-        let text = FocusReplyTemplate.text(
-            for: FocusReplyContext(
-                timer: timer, ownerName: job.ownerName, timeZone: dependencies.timeZone, includesTaskName: settings.focusIncludesTaskName))
+        let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
         attempts[job.channelId] = FocusSendAttempt(text: text, incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
         do {
             let replyTs = try await client.post(SlackOutgoingMessage(channelId: job.channelId, text: text))

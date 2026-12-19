@@ -2,6 +2,16 @@ import Foundation
 
 extension CalendarStore {
     public func refresh() async {
+        let previous = fetchTail
+        let next = Task { [weak self] in
+            await previous?.value
+            await self?.performRefresh()
+        }
+        fetchTail = next
+        await next.value
+    }
+
+    private func performRefresh() async {
         guard isRunning else { return }
         accessState = dependencies.source.authorizationState()
         currentDate = dependencies.now()
@@ -15,7 +25,7 @@ extension CalendarStore {
         ticksSinceRefresh = 0
         let source = dependencies.source
         let interval = fetchInterval(now: currentDate)
-        let snapshot = await Task.detached(priority: .utility) { source.snapshot(in: interval) }.value
+        let snapshot = await source.snapshot(in: interval)
         guard generation == refreshGeneration else { return }
         calendars = snapshot.calendars
         fetchedEvents = snapshot.events

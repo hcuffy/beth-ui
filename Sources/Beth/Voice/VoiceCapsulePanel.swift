@@ -21,6 +21,16 @@ final class CapsuleWindow: NSPanel {
     override func cancelOperation(_ sender: Any?) {
         onEscape?()
     }
+
+    override func keyDown(with event: NSEvent) {
+        guard event.keyCode == Self.escapeKeyCode, let onEscape else {
+            super.keyDown(with: event)
+            return
+        }
+        onEscape()
+    }
+
+    private static let escapeKeyCode: UInt16 = 53
 }
 
 @MainActor
@@ -30,7 +40,6 @@ final class VoiceCapsulePanel {
         didSet { panel?.onEscape = onEscape }
     }
     private var panel: CapsuleWindow?
-    private var escapeMonitor: Any?
     private var hosting: NSHostingView<VoiceCapsuleView>?
 
     func show(session: VoiceSession) {
@@ -62,32 +71,13 @@ final class VoiceCapsulePanel {
 
     func hide() {
         panel?.orderOut(nil)
-        removeEscapeMonitor()
     }
 
     private func present(_ panel: CapsuleWindow, for phase: VoicePhase) {
         panel.acceptsKeyboard = !phase.isBusy
         panel.orderFrontRegardless()
         if panel.acceptsKeyboard { panel.makeKey() }
-        installEscapeMonitor()
     }
-
-    private func installEscapeMonitor() {
-        guard escapeMonitor == nil else { return }
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == Self.escapeKeyCode, let onEscape = self?.onEscape else { return event }
-            onEscape()
-            return nil
-        }
-    }
-
-    private func removeEscapeMonitor() {
-        guard let escapeMonitor else { return }
-        NSEvent.removeMonitor(escapeMonitor)
-        self.escapeMonitor = nil
-    }
-
-    private static let escapeKeyCode: UInt16 = 53
 
     private func resize(_ panel: NSPanel, _ host: NSHostingView<VoiceCapsuleView>) {
         let size = host.fittingSize

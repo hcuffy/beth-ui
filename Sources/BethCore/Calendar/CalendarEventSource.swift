@@ -13,6 +13,6 @@ public struct CalendarSnapshot: Equatable, Sendable {
 public protocol CalendarEventSource: Sendable {
     func authorizationState() -> CalendarAccessState
     func requestAccess() async -> CalendarAccessState
-    func snapshot(in interval: DateInterval) -> CalendarSnapshot
+    func snapshot(in interval: DateInterval) async -> CalendarSnapshot
     func changes() -> AsyncStream<Void>
 }

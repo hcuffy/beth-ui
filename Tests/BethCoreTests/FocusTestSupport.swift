@@ -96,7 +96,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
             state.sinceRequests[channelId, default: []].append(timestamp)
             if let error = state.readError { throw error }
             let floor = SlackTimestamp.value(timestamp)
-            return (state.histories[channelId] ?? []).filter { SlackTimestamp.value($0.ts) > floor }
+            return (state.histories[channelId] ?? []).filter { SlackTimestamp.value($0.ts) >= floor }
         }
     }
 

@@ -34,6 +34,7 @@ public final class CalendarStore {
     @ObservationIgnored var ticksSinceRefresh = 0
     @ObservationIgnored var refreshGeneration = 0
     @ObservationIgnored var refreshTask: Task<Void, Never>?
+    @ObservationIgnored var fetchTail: Task<Void, Never>?
     @ObservationIgnored var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var changeTask: Task<Void, Never>?

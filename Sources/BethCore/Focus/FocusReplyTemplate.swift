@@ -4,13 +4,12 @@ public struct FocusReplyContext: Sendable {
     public var timer: FocusTimerState
     public var ownerName: String?
     public var timeZone: TimeZone
-    public var includesTaskName: Bool
+    public var includesTaskName = true
 
-    public init(timer: FocusTimerState, ownerName: String? = nil, timeZone: TimeZone = .current, includesTaskName: Bool = true) {
+    public init(timer: FocusTimerState, ownerName: String? = nil, timeZone: TimeZone = .current) {
         self.timer = timer
         self.ownerName = ownerName
         self.timeZone = timeZone
-        self.includesTaskName = includesTaskName
     }
 }
 

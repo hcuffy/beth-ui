@@ -25,9 +25,9 @@ public struct FocusPendingStorage: Sendable {
         decoder.dateDecodingStrategy = .iso8601
         guard let document = try? decoder.decode(FocusPendingDocument.self, from: data), document.version <= FocusPendingDocument.currentVersion
         else { return FocusPendingState() }
-        return FocusPendingState(
-            focusStartedAt: document.focusStartedAt, teamId: document.teamId, entries: document.entries,
-            dismissedThrough: document.dismissedThrough ?? [:])
+        var state = FocusPendingState(focusStartedAt: document.focusStartedAt, teamId: document.teamId, entries: document.entries)
+        state.dismissedThrough = document.dismissedThrough ?? [:]
+        return state
     }
 
     public func save(_ state: FocusPendingState) throws {

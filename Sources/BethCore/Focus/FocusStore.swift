@@ -149,9 +149,9 @@ public final class FocusStore {
     }
 
     func persist() {
-        try? dependencies.storage?.save(
-            FocusPendingState(
-                focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries, dismissedThrough: dismissedThrough))
+        var state = FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries)
+        state.dismissedThrough = dismissedThrough
+        try? dependencies.storage?.save(state)
     }
 
     func reconcile() {

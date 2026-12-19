@@ -58,8 +58,8 @@ struct FocusReplyPreviewTests {
     }
 
     @Test func withoutTheTaskNameTheTemplateKeepsTheHim() {
-        let context = FocusReplyContext(
-            timer: .running(taskName: "Write report", startTime: nil), ownerName: "Sam", includesTaskName: false)
+        var context = FocusReplyContext(timer: .running(taskName: "Write report", startTime: nil), ownerName: "Sam")
+        context.includesTaskName = false
         #expect(FocusReplyTemplate.text(for: context) == "Hey, Sam's currently focused right now. I will notify him. My name is Beth, by the way.")
     }
 }

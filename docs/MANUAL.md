@@ -373,7 +373,7 @@ More things you can say with "Run commands":
 
 Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, and commands open the palette instead.
 
-The capsule closes with Esc or its Close button. Errors and blocked messages stay until you close them, and VoiceOver announces each step (listening, finishing, what you said, errors).
+While the capsule shows a message or a result, Esc or its Close button closes it; Esc in other windows is never taken. While you speak, use Cancel or tap the key. Errors and blocked messages stay until you close them, and VoiceOver announces each step (listening, finishing, what you said, errors).
 
 Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 

@@ -23,7 +23,21 @@ struct FocusPollingEfficiencyTests {
         #expect(fixture.client.historyCalls == afterFirst)
     }
 
-    @Test func channelWithNewActivityIsFetchedFromTheLastSeenMessage() async throws {
+    @Test func laterScanOfANonPendingChatStartsAtTheLastSeenMessage() async throws {
+        let fixture = try await enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.add(FocusFixtures.own("1800000100.000100"), to: "D000A")
+        await fixture.store.poll()
+        fixture.client.add(FocusFixtures.own("1800000300.000100"), to: "D000A")
+        await fixture.store.poll()
+        let requests = fixture.client.sinceRequests(for: "D000A").compactMap(Double.init)
+        #expect(requests.count == 2)
+        #expect(requests[0] == FocusFixtures.started.timeIntervalSince1970)
+        #expect(abs(requests[1] - 1_800_000_100.0001) < 0.001)
+        #expect(fixture.store.pendingEntries.isEmpty)
+    }
+
+    @Test func theInclusiveBoundaryMessageNeverCausesASecondReply() async throws {
         let fixture = try await enabled()
         defer { fixture.cleanUp() }
         fixture.incoming("1800000100.000100")
@@ -34,6 +48,11 @@ struct FocusPollingEfficiencyTests {
         #expect(fixture.store.pendingEntries.isEmpty)
         let last = try #require(fixture.client.sinceRequests(for: "D000A").last.flatMap(Double.init))
         #expect(abs(last - 1_800_000_100.0001) < 0.001)
+        await fixture.store.poll()
+        fixture.client.add(FocusFixtures.own("1800000400.000100"), to: "D000A")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+        #expect(fixture.store.pendingEntries.isEmpty)
     }
 
     @Test func firstFetchStartsAtTheFocusStartTime() async throws {
@@ -61,10 +80,13 @@ struct FocusPollingEfficiencyTests {
         let fixture = try await enabled()
         defer { fixture.cleanUp() }
         await fixture.store.poll()
-        let scan = try #require(fixture.store.channelScans["D000A"])
-        let later = scan.scannedAt.addingTimeInterval(FocusChannelScan.rescanInterval + 1)
-        #expect(!scan.isFresh(for: FocusFixtures.channel(), now: later))
-        #expect(scan.isFresh(for: FocusFixtures.channel(), now: scan.scannedAt.addingTimeInterval(5)))
+        #expect(fixture.client.historyCalls == 1)
+        fixture.clock.advance(by: FocusChannelScan.rescanInterval - 60)
+        await fixture.store.poll()
+        #expect(fixture.client.historyCalls == 1)
+        fixture.clock.advance(by: 120)
+        await fixture.store.poll()
+        #expect(fixture.client.historyCalls == 2)
     }
 
     @Test func pendingEntriesAreCapped() async throws {
@@ -99,6 +121,25 @@ struct FocusPollingEfficiencyTests {
             return
         }
         #expect(message.contains("rate limited"))
+    }
+
+    @Test func pollingResumesOnceTheRateLimitExpires() async throws {
+        let fixture = try await enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.configure { $0.readError = .rateLimited(retryAfterSeconds: 120) }
+        await fixture.store.poll()
+        fixture.client.configure { $0.readError = nil }
+        fixture.clock.advance(by: 119)
+        await fixture.store.poll()
+        #expect(fixture.client.historyCalls == 0)
+        fixture.clock.advance(by: 2)
+        await fixture.store.poll()
+        #expect(fixture.client.historyCalls == 1)
+        #expect(fixture.store.status != .problem(.message(SlackError.rateLimited(retryAfterSeconds: 120).message)))
+        guard case .watching = fixture.store.status else {
+            Issue.record("expected watching")
+            return
+        }
     }
 
     @Test func pendingReplyChecksStopOnceRateLimited() async throws {
