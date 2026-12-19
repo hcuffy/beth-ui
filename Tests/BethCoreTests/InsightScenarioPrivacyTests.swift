@@ -15,7 +15,8 @@ struct InsightScenarioPrivacyTests {
     @Test func protectedFoldersAreNeverOpenedInAnyTool() async throws {
         let home = InsightFixtureHome()
         defer { home.remove() }
-        try home.addCursorSession(prompts: ["Hidden cursor prompt text"], modified: home.hoursAgo(1), project: "Users-example-secrets-app")
+        try home.addCursorSession(
+            CursorSessionFixture(prompts: ["Hidden cursor prompt text"], modified: home.hoursAgo(1), project: "Users-example-secrets-app"))
         try home.addCodexSession(lines: [CodexLine.prompt("Hidden codex prompt text", at: home.hoursAgo(1))], day: "2026/12/credentials-day")
         try home.addCodexSession(lines: [CodexLine.prompt("Hidden second codex text", at: home.hoursAgo(1))], day: "2026/12/token-day")
         let claudeProjects = home.path + "/.claude/projects/-Users-example-secret-app"
@@ -34,7 +35,7 @@ struct InsightScenarioPrivacyTests {
     @Test func allowedFoldersAreReadAsControl() async throws {
         let home = InsightFixtureHome()
         defer { home.remove() }
-        try home.addCursorSession(prompts: ["Visible cursor prompt text"], modified: home.hoursAgo(1))
+        try home.addCursorSession(CursorSessionFixture(prompts: ["Visible cursor prompt text"], modified: home.hoursAgo(1)))
         let recorder = RecordingInsightFileSystem()
         let result = await collect(home.path, now: home.now, fileSystem: recorder)
         #expect(result.sessions.count == 1)

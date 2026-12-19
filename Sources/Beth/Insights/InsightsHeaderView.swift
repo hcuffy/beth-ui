@@ -22,6 +22,9 @@ struct InsightsHeaderView: View {
             if let line = overview.skippedRepositoriesLine {
                 Text(verbatim: line).font(.caption).foregroundStyle(.secondary)
             }
+            if let line = overview.unreadableLine {
+                Text(verbatim: line).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(12)
     }

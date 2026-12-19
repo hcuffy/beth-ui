@@ -52,6 +52,7 @@ public struct InsightOverview: Equatable, Sendable {
     public var skippedProtectedLine: String?
     public var skippedRepositoriesLine: String?
     public var emptyState: InsightEmptyState?
+    public var unreadableLine: String?
 
     public init(rows: [InsightRowModel], lastScanDate: Date?, skipped: (protected: Int, repositories: Int), hasFolders: Bool, now: Date) {
         self.rows = rows
@@ -72,15 +73,17 @@ public struct InsightOverview: Equatable, Sendable {
             [$0.title, $0.kindTitle, $0.scenarioBadge, $0.evidenceLine, $0.estimateLine, $0.statusLine, $0.relatedLine].compactMap { $0 }
                 + $0.examples
         }
-            + [lastScanLine, skippedProtectedLine, skippedRepositoriesLine].compactMap { $0 }
+            + [lastScanLine, skippedProtectedLine, skippedRepositoriesLine, unreadableLine].compactMap { $0 }
     }
 }
 
 extension InsightStore {
     public func overview(now: Date = Date()) -> InsightOverview {
         let sorted = sortedInsights
-        return InsightOverview(
+        var overview = InsightOverview(
             rows: sorted.map { InsightRowModel(insight: $0, all: insights) }, lastScanDate: lastScanDate,
             skipped: (skippedProtectedCount, skippedRepositoryCount), hasFolders: hasFolders, now: now)
+        overview.unreadableLine = unreadableSources.isEmpty ? nil : "Could not read: " + unreadableSources.joined(separator: ", ")
+        return overview
     }
 }

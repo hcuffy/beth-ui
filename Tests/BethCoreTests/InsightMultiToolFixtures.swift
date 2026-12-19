@@ -4,17 +4,18 @@ import SQLite3
 @testable import BethCore
 
 extension InsightFixtureHome {
-    func addCursorSession(id: String = UUID().uuidString, prompts: [String], modified: Date? = nil, project: String = "Users-example-app") throws {
-        let directory = path + "/.cursor/projects/\(project)/agent-transcripts/\(id)"
+    func addCursorSession(_ fixture: CursorSessionFixture) throws {
+        let id = fixture.id
+        let directory = path + "/.cursor/projects/\(fixture.project)/agent-transcripts/\(id)"
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        let lines = prompts.map { prompt in
+        let lines = fixture.prompts.map { prompt in
             InsightLine.json([
                 "role": "user", "message": ["content": [["type": "text", "text": "<user_query>\n\(prompt)\n</user_query>"]]],
             ])
         }
         let file = directory + "/\(id).jsonl"
         try (lines.joined(separator: "\n") + "\n").write(toFile: file, atomically: true, encoding: .utf8)
-        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: file) }
+        if let modified = fixture.modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: file) }
     }
 
     func addCodexSession(id: String = UUID().uuidString, lines: [String], day: String = "2026/12/05") throws {
@@ -45,6 +46,19 @@ extension InsightFixtureHome {
     }
 }
 
+struct CursorSessionFixture {
+    var id = UUID().uuidString
+    var prompts: [String]
+    var modified: Date?
+    var project = "Users-example-app"
+}
+
+struct CodexResult {
+    var id: String
+    var exitCode: Int
+    var text: String
+}
+
 enum CodexLine {
     static func prompt(_ text: String, at date: Date) -> String {
         InsightLine.json(["timestamp": InsightLine.stamp(date), "type": "event_msg", "payload": ["type": "user_message", "message": text]])
@@ -58,11 +72,11 @@ enum CodexLine {
         ])
     }
 
-    static func output(id: String, exitCode: Int, text: String, at date: Date) -> String {
-        let body = InsightLine.json(["output": text, "metadata": ["exit_code": exitCode]])
+    static func output(_ result: CodexResult, at date: Date) -> String {
+        let body = InsightLine.json(["output": result.text, "metadata": ["exit_code": result.exitCode]])
         return InsightLine.json([
             "timestamp": InsightLine.stamp(date), "type": "response_item",
-            "payload": ["type": "function_call_output", "call_id": id, "output": body],
+            "payload": ["type": "function_call_output", "call_id": result.id, "output": body],
         ])
     }
 }

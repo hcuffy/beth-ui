@@ -16,7 +16,9 @@ enum InsightPeriodicCheckSignals: InsightScenarioDetector {
         let shaped = entries.map { InsightText.normalizedWords($0.text, limit: wordLimit) }
         let groups = InsightTokenClusterer.groups(shaped.map(InsightScenarioWords.tokens))
         return groups.compactMap { group in
-            guard group.count >= minimumOccurrences, !InsightScenarioWords.tokens(shaped[group[0]]).isDisjoint(with: checkWords) else { return nil }
+            guard group.count >= minimumOccurrences,
+                group.contains(where: { !InsightScenarioWords.tokens(shaped[$0]).isDisjoint(with: checkWords) })
+            else { return nil }
             let phrase = shaped[group[0]].joined(separator: " ")
             return InsightScenarioCandidate(
                 key: InsightKeys.make(keyPrefix, phrase), title: "Make it a routine: \(InsightText.label(phrase))", sample: phrase)

@@ -456,9 +456,9 @@ Workflow ideas: Beth counts the same thing happening in several sessions, across
 One repeated thing gives one suggestion. Each row says which tools it came from, for example "Seen 7 times across Claude Code and T3 Code in 30 days". Beth shows short, cleaned-up words of what you asked, never the full text.
 
 The Insights list:
-- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button.
+- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button. If a tool's data could not be read (for example T3 Code's database is busy or damaged), it also shows "Could not read: T3 Code (database busy)". Scan again later.
 - With no folders chosen, you see "No folders chosen yet" and an Open Insights settings button. When a scan finds nothing, you see "Nothing to suggest yet".
-- Each row shows a title and a badge for the kind (workflow ideas also show their category). Below it: "Seen N times in D days", the estimate, up to 3 examples, and "Relates to: …" when another suggestion is linked.
+- Each row shows a title and a badge for the kind (workflow ideas also show their category). Below it: "Seen N times in D days" (workflow ideas list the tools too: "Seen N times across Claude Code and T3 Code in D days"), the estimate, up to 3 examples, and "Relates to: …" when another suggestion is linked.
 - The biggest estimate comes first.
 - Send to Claude shows the whole prompt, the folder and the model each time, and asks "Send this suggestion to Claude?". On Send, Claude opens in plan mode in a new terminal tab. The button is off when the prompt looks like it holds a secret.
 - Done means you made the change. Dismiss hides the suggestion. A dismissed suggestion stays hidden after the next scan.

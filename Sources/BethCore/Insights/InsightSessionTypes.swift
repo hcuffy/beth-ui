@@ -70,7 +70,7 @@ struct InsightAnalysisInput: Sendable {
     func insight(from draft: InsightDraft) -> Insight {
         let window = Double(draft.windowDays) * Self.day
         var insight = Insight(
-            kind: draft.kind, signalKey: InsightRedactor.redact(draft.key), title: InsightRedactor.redact(draft.title),
+            kind: draft.kind, signalKey: InsightRedactor.redactKey(draft.key), title: InsightRedactor.redact(draft.title),
             evidence: InsightEvidence(
                 count: draft.count, window: DateInterval(start: now - window, end: now), examples: draft.examples.map(InsightRedactor.redact)),
             createdAt: now)
@@ -98,6 +98,6 @@ struct InsightAnalysisInput: Sendable {
 
 enum InsightKeys {
     static func make(_ prefix: String, _ text: String) -> String {
-        InsightRedactor.redact("\(prefix): \(text)")
+        InsightRedactor.redactKey("\(prefix): \(text)")
     }
 }

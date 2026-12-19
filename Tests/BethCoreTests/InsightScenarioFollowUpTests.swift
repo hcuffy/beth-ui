@@ -5,8 +5,9 @@ import Testing
 
 struct InsightScenarioCase: Sendable, CustomTestStringConvertible {
     var kind: InsightKind
+    var isLong = false
     var make: @Sendable ([Date]) -> [InsightParsedSession]
-    var testDescription: String { kind.rawValue }
+    var testDescription: String { kind.rawValue + (isLong ? "-long" : "") }
 }
 
 let insightScenarioCases: [InsightScenarioCase] = [
@@ -35,6 +36,30 @@ let insightScenarioCases: [InsightScenarioCase] = [
     },
 ]
 
+let insightLongKeyScenarioCases: [InsightScenarioCase] = [
+    InsightScenarioCase(kind: .repeatedWorkflow, isLong: true) { dates in
+        dates.enumerated().map { index, date in
+            makeScenarioSession(
+                id: "wl-\(index)",
+                prompts: [
+                    ("Reconfigure authentication middleware infrastructure", date), ("Regenerate documentation changelog regression", date + 60),
+                ])
+        }
+    },
+    InsightScenarioCase(kind: .recurringCorrection, isLong: true) { dates in
+        dates.enumerated().map { index, date in
+            makeScenarioSession(
+                id: "cl-\(index)", prompts: [("No, don't use authentication middleware infrastructure configuration documentation", date)])
+        }
+    },
+    InsightScenarioCase(kind: .periodicCheck, isLong: true) { dates in
+        dates.enumerated().map { index, date in
+            makeScenarioSession(
+                id: "pl-\(index)", prompts: [("Review infrastructure authentication configuration documentation regression", date)])
+        }
+    },
+]
+
 @MainActor
 struct InsightScenarioFollowUpTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -54,7 +79,9 @@ struct InsightScenarioFollowUpTests {
         return InsightScanResult(insights: analysis.insights, skippedProtectedCount: 0, occurrences: analysis.occurrences)
     }
 
-    @Test(arguments: insightScenarioCases) private func doneThenRecountAfterSevenDays(scenario: InsightScenarioCase) throws {
+    @Test(arguments: insightScenarioCases + insightLongKeyScenarioCases) private func doneThenRecountAfterSevenDays(scenario: InsightScenarioCase)
+        throws
+    {
         let paths = BethSupportPaths(directory: NSTemporaryDirectory() + "beth-scenario-followup-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         let clock = InsightClockBox(now)
@@ -63,6 +90,7 @@ struct InsightScenarioFollowUpTests {
         let before = [1.0, 2, 3, 10, 20].map { now - $0 * day }
         store.apply(result(scenario.make(before), at: now))
         let insight = try #require(store.insights.first { $0.kind == scenario.kind })
+        #expect(!scenario.isLong || insight.signalKey.count > InsightRedactor.maximumLength)
         store.markDone(id: insight.id)
         guard case .accepted(let acceptance) = try #require(store.insights.first { $0.id == insight.id }).status else {
             Issue.record("not accepted")
@@ -81,7 +109,9 @@ struct InsightScenarioFollowUpTests {
         #expect(InsightFollowUp.outcomeText(outcome) == "Before 3/week, after 1/week")
     }
 
-    @Test(arguments: insightScenarioCases) private func trackedKeyIsRecountedEvenWhenNoLongerSuggested(scenario: InsightScenarioCase) throws {
+    @Test(arguments: insightScenarioCases + insightLongKeyScenarioCases) private func trackedKeyIsRecountedEvenWhenNoLongerSuggested(
+        scenario: InsightScenarioCase
+    ) throws {
         let dates = [1.0, 2, 3, 10, 20].map { now - $0 * day }
         let first = result(scenario.make(dates), at: now)
         let key = try #require(first.insights.first { $0.kind == scenario.kind }).signalKey

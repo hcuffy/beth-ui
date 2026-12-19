@@ -41,18 +41,32 @@ enum InsightScenarioPrompts {
 
     static func sequences(input: InsightAnalysisInput) -> [InsightPromptSequence] {
         let start = input.cutoff(days: 30)
-        return (input.sessions ?? []).compactMap { session in
+        let all = (input.sessions ?? []).compactMap { session -> InsightPromptSequence? in
             let prompts = session.events.compactMap { event -> InsightScenarioEntry? in
                 guard event.date >= start, case .prompt(let text) = event.kind else { return nil }
                 return InsightScenarioEntry(session: session.id, tool: session.tool, date: event.date, text: text)
             }
             return prompts.isEmpty ? nil : InsightPromptSequence(session: session.id, tool: session.tool, prompts: prompts)
         }
+        return bounded(all)
     }
 
     static func entries(input: InsightAnalysisInput) -> [InsightScenarioEntry] {
-        let all = sequences(input: input).flatMap(\.prompts).sorted(by: isOrdered)
-        return Array(all.suffix(maximumEntries))
+        sequences(input: input).flatMap(\.prompts).sorted(by: isOrdered)
+    }
+
+    private static func bounded(_ sequences: [InsightPromptSequence]) -> [InsightPromptSequence] {
+        guard sequences.reduce(0, { $0 + $1.prompts.count }) > maximumEntries else { return sequences }
+        let located = sequences.enumerated().flatMap { sequenceIndex, sequence in
+            sequence.prompts.enumerated().map { (sequenceIndex: sequenceIndex, promptIndex: $0.offset, entry: $0.element) }
+        }
+        let newest = located.sorted { isOrdered($0.entry, $1.entry) }.suffix(maximumEntries)
+        let kept = Dictionary(grouping: newest, by: \.sequenceIndex).mapValues { Set($0.map(\.promptIndex)) }
+        return sequences.enumerated().compactMap { index, sequence in
+            guard let promptIndexes = kept[index] else { return nil }
+            let prompts = sequence.prompts.enumerated().filter { promptIndexes.contains($0.offset) }.map(\.element)
+            return InsightPromptSequence(session: sequence.session, tool: sequence.tool, prompts: prompts)
+        }
     }
 
     static func isOrdered(_ left: InsightScenarioEntry, _ right: InsightScenarioEntry) -> Bool {

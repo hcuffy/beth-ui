@@ -153,7 +153,7 @@ public struct Insight: Codable, Equatable, Identifiable, Sendable {
 extension Insight {
     func sanitized() -> Insight {
         var copy = self
-        copy.signalKey = InsightRedactor.redact(signalKey)
+        copy.signalKey = InsightRedactor.redactKey(signalKey)
         copy.title = InsightRedactor.redact(title)
         copy.evidence.examples = evidence.examples.prefix(3).map(InsightRedactor.redact)
         copy.id = InsightIdentity.id(kind: kind, signalKey: copy.signalKey)

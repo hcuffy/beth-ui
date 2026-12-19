@@ -94,14 +94,24 @@ struct InsightScenarioDetectorTests {
         #expect(analyze([session]).filter { $0.kind == .recurringCorrection }.isEmpty)
     }
 
-    private func failure(_ id: String, tool: InsightSessionTool, count: Int, offset: Double) -> InsightParsedSession {
+    private struct FailureFixture {
+        var id: String
+        var tool: InsightSessionTool
+        var count: Int
+        var offset: Double
+    }
+
+    private func failure(_ fixture: FailureFixture) -> InsightParsedSession {
         let event = InsightSessionEvent(
-            date: ago(offset), kind: .commandFailure(InsightCommandFailure(words: ["make", "lint"], step: "lint")))
-        return InsightParsedSession(id: id, events: Array(repeating: event, count: count), tool: tool)
+            date: ago(fixture.offset), kind: .commandFailure(InsightCommandFailure(words: ["make", "lint"], step: "lint")))
+        return InsightParsedSession(id: fixture.id, events: Array(repeating: event, count: fixture.count), tool: fixture.tool)
     }
 
     @Test func failingCommandAcrossSessionsMakesOneGuardrailAndReplacesTheOlderSuggestion() throws {
-        let insights = analyze([failure("a", tool: .claudeCode, count: 3, offset: 1), failure("b", tool: .codex, count: 1, offset: 2)])
+        let insights = analyze([
+            failure(FailureFixture(id: "a", tool: .claudeCode, count: 3, offset: 1)),
+            failure(FailureFixture(id: "b", tool: .codex, count: 1, offset: 2)),
+        ])
         let guardrails = insights.filter { $0.kind == .failureGuardrail }
         #expect(guardrails.count == 1)
         #expect(insights.filter { $0.kind == .fixRecurringFailure }.isEmpty)
@@ -113,7 +123,7 @@ struct InsightScenarioDetectorTests {
     }
 
     @Test func failuresInOneSessionKeepTheOlderSuggestion() {
-        let insights = analyze([failure("solo", tool: .claudeCode, count: 4, offset: 1)])
+        let insights = analyze([failure(FailureFixture(id: "solo", tool: .claudeCode, count: 4, offset: 1))])
         #expect(insights.filter { $0.kind == .failureGuardrail }.isEmpty)
         #expect(insights.filter { $0.kind == .fixRecurringFailure }.count == 1)
     }
