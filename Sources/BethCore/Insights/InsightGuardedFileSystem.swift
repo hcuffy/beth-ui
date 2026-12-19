@@ -64,6 +64,11 @@ public final class InsightGuardedFileSystem: Sendable {
         return base.modificationDate(at: path)
     }
 
+    public func readablePath(_ path: String) -> String? {
+        guard isAllowed(path), base.modificationDate(at: path) != nil else { return nil }
+        return path
+    }
+
     public func readFile(at path: String) -> Data? {
         guard isAllowed(path) else { return nil }
         guard let size = base.fileSize(at: path), size <= Self.maximumFileBytes else { return nil }

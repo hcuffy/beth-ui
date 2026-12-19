@@ -2,11 +2,10 @@ import Foundation
 
 public enum InsightPrompt {
     public static func text(for insight: Insight) -> String {
-        let days = max(Int((insight.evidence.window.duration / 86_400).rounded()), 1)
         var lines = [
             "Beth, a Mac app, found a possible improvement in my work. Suggestion type: \(insight.kind.title).",
             "Title: \(insight.title)",
-            "Seen \(insight.evidence.count) times in \(days) days.",
+            InsightEvidenceText.line(insight.evidence) + ".",
         ]
         if !insight.evidence.examples.isEmpty {
             lines.append("Short examples:")
@@ -37,6 +36,14 @@ public enum InsightPrompt {
             "Suggest a concrete way to automate this step, for example a Makefile target, a git hook or a script, and draft it."
         case .fixRecurringFailure:
             "Find the likely cause of this recurring failure and propose a concrete fix with the exact change."
+        case .repeatedWorkflow:
+            "These steps keep repeating across my sessions. Draft a reusable skill or workflow (a SKILL.md, slash command or script) that covers the whole sequence, with a name, when to use it, and the steps."
+        case .recurringCorrection:
+            "I keep correcting my agents on this. Propose where to encode the rule: a line in AGENTS.md, a lint rule, or a skill update. Show the exact text or change."
+        case .failureGuardrail:
+            "This command keeps failing or stalling my sessions. Propose a guardrail: a pre-check, a Makefile target, a git hook or a fix for the root cause, with the exact change."
+        case .periodicCheck:
+            "I repeat this check on many days. Turn it into a routine: draft a script or scheduled task that runs it, and say how I would review its result."
         case .installApp:
             "The tool named in the title could help with this. Explain how it would help and the exact steps to install and set it up."
         }

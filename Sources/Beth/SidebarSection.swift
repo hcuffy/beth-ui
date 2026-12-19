@@ -98,7 +98,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .slack: "Unread direct messages and mentions will appear here."
         case .time: "Your running timer will appear here."
         case .mcp: "MCP servers you add or import, with their tools and status, will appear here."
-        case .insights: "Suggestions from your skills, Claude Code sessions, git history and installed apps will appear here after a scan."
+        case .insights: "Suggestions from your skills, AI sessions, git history and installed apps will appear here after a scan."
         case .settings: "Accounts, agents, models and the rest of Beth's settings."
         }
     }

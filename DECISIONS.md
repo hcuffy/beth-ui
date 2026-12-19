@@ -822,3 +822,25 @@ While Focus is on, Beth answers each new one-to-one Slack message with a short n
 - Session search keeps at most 64 MB of indexed text (least recently used files go first, a single larger file is not kept), stops after 200 hits, and `SessionSearchModel` clears the index when the query is empty.
 - Focus reminders speak in the voice language chosen in Settings → Voice. The phrase itself is English, so a non-English voice reads English words; a translated phrase is a later step. "Speak Focus reminders" (default on) is independent of "Read agent alerts aloud", as requested.
 - The reply keeps "him" as requested. "Include task name" (default on) only removes the task and time.
+
+## B90: Insights workflow scenarios across AI tools
+
+Insights reads local AI sessions from four tools and suggests four kinds of workflow change. Everything stays on the Mac, behind the same master switch, the same protected-name list, the same redaction and the same 7-day follow-up.
+
+- Sources, all under the existing "sessions" switch and the 30-day, 2000-file and per-file 20 MB limits, plus a 256 MB total read budget per scan. Each tool is skipped when its folder is missing.
+  - Claude Code: `projects/*/*.jsonl` in each Claude config folder (unchanged).
+  - Cursor: `~/.cursor/projects/<project>/agent-transcripts/<id>/<id>.jsonl`. User text only (the `<user_query>` wrapper is removed); the logs have no timestamps and no tool results, so the file date is used and no failures are seen.
+  - Codex: `~/.codex/sessions/YYYY/MM/DD/*.jsonl`. `user_message` events, plus shell calls whose output has a non-zero `exit_code`.
+  - T3 Code: user-created messages from `orchestration_v2_projection_messages` in `~/.t3/userdata/statev2.sqlite`, opened read-only with the system `SQLite3` module (no new dependency) after `InsightGuardedFileSystem.readablePath` allowed the path. One query with a fixed row limit (5000) and text cut to 600 characters. Messages of agents and notifications are left out. A T3 message that has the same first 40 words as a prompt of another tool within 5 minutes is dropped as an echo, because T3 Code drives Claude Code and Codex and their logs already hold it.
+- Every file read, directory listing and the T3 database open go through `InsightGuardedFileSystem`, so the protected-name list applies before anything is opened. Prompt text is cut when parsed (600 characters) for new readers and lives in memory only.
+- Each parsed session carries its `InsightSessionTool`; evidence carries the sorted tool list (decoded as empty from older files) and the text is "Seen N times across A and B in D days". No scores and no percentages.
+- Detectors are pure functions of `InsightAnalysisInput` and share one recount path: a key encodes normalized words, and the same function that detects a scenario recounts it from the key. That is why the 7-day follow-up works for tracked keys even when the scenario no longer qualifies.
+  - `workflow`: two prompts in a row (first 4 words each, at least 2 content tokens each, not similar to each other), clustered at Jaccard 0.6, in at least 3 sessions. Count is sessions.
+  - `correction`: a rule extracted from "don't/never/stop …", "use X instead", "instead of …", leading "no," or "I said". A polarity word (`avoid`, `prefer`, `fix`) is part of the key so opposite advice does not merge. At least 3 times in at least 2 sessions.
+  - `guardrail`: the existing `InsightCommandFailure` (make, swift build/test) at least 3 times in at least 2 sessions. "Stalled" means 3 or more failures in one session. It replaces the older `fixRecurringFailure` suggestion with the same label and step. A failure in one session only still gives the older suggestion.
+  - `routine`: a prompt cluster with a check word (review, audit, check, status, summarize, report, triage, inspect, verify, scan, standup, health) on at least 3 UTC days spanning at least 7 days.
+- Dedup: priority correction, routine, workflow. A lower item is dropped when one of its prompt token sets overlaps a kept one by at least 70% of the smaller set. The same rule drops a `createSkill` prompt suggestion that the new kinds already cover.
+- Titles, examples and keys use the normalized words of the prompt (lowercase letters, secret-like words and paths removed), never the raw text, and still go through `InsightRedactor` before they are stored.
+- Estimates: the same constant table, with new entries per occurrence: workflow 4 min, correction 1 min, guardrail 5 min, routine 8 min. They are guesses, shown as "~N min/week, estimate".
+- Not done: the two-step workflow window misses longer sequences; failing commands in Cursor and T3 Code are not visible; days are UTC; the T3 legacy table `projection_thread_messages` is not read.
+
