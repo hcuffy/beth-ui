@@ -2,9 +2,9 @@ import Foundation
 
 enum InsightScenarioSignals {
     static let windowDays = 30
-    private static let detectors: [any InsightScenarioDetector.Type] = [
-        InsightCorrectionSignals.self, InsightGuardrailSignals.self, InsightPeriodicCheckSignals.self, InsightRepeatedWorkflowSignals.self,
-    ]
+    private static var detectors: [any InsightScenarioDetector.Type] {
+        [InsightCorrectionSignals.self, InsightGuardrailSignals.self, InsightPeriodicCheckSignals.self, InsightRepeatedWorkflowSignals.self]
+    }
 
     static func detect(input: InsightAnalysisInput) -> InsightSignalOutput {
         var output = InsightSignalOutput()

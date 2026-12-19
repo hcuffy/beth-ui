@@ -59,7 +59,8 @@ struct InsightT3SessionReader {
         defer { sqlite3_finalize(statement) }
         guard code == SQLITE_OK else { return InsightT3ReadResult(outcome: classify(code)) }
         let cutoff = request.since.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-        sqlite3_bind_text(statement, 1, cutoff, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, cutoff, -1, transient) == SQLITE_OK else { return InsightT3ReadResult(outcome: .unreadable) }
         var result = InsightT3ReadResult()
         var byThread: [String: [InsightSessionEvent]] = [:]
         while !Task.isCancelled {
@@ -68,7 +69,8 @@ struct InsightT3SessionReader {
                 result.outcome = code == SQLITE_DONE ? .read : classify(code)
                 break
             }
-            guard let row = row(statement), result.bytesRead + row.size <= request.byteBudget else { break }
+            guard let row = row(statement) else { continue }
+            guard result.bytesRead + row.size <= request.byteBudget else { break }
             result.bytesRead += row.size
             if let event = row.event { byThread[row.thread, default: []].append(event) }
         }

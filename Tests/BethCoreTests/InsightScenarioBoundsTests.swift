@@ -8,10 +8,12 @@ struct InsightScenarioBoundsTests {
 
     @Test func sequencesKeepOnlyTheNewestPrompts() {
         let sessions = (0..<10).map { session in
-            makeScenarioSession(
-                id: "bulk-\(session)",
-                prompts: (0..<450).map { index in ("Question number \(index) about the build", now - Double((9 - session) * 450 + (450 - index)) * 60)
-                })
+            let prompts = (0..<450).map { index -> (String, Date) in
+                let minutesAgo = Double((9 - session) * 450 + (450 - index))
+                let timestamp = now.addingTimeInterval(-minutesAgo * 60)
+                return ("Question number \(index) about the build", timestamp)
+            }
+            return makeScenarioSession(id: "bulk-\(session)", prompts: prompts)
         }
         let input = makeScenarioInput(now: now, sessions: sessions)
         let sequences = InsightScenarioPrompts.sequences(input: input)
