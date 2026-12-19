@@ -23,6 +23,7 @@ private actor Gate {
 
 private final class RecordingSearcher: SessionContentSearching {
     private let queries = Mutex<[String]>([])
+    private let clears = Mutex(0)
     private let gates: [String: Gate]
 
     init(gates: [String: Gate] = [:]) {
@@ -30,6 +31,12 @@ private final class RecordingSearcher: SessionContentSearching {
     }
 
     var searchedQueries: [String] { queries.withLock { $0 } }
+
+    var clearCount: Int { clears.withLock { $0 } }
+
+    func clear() async {
+        clears.withLock { $0 += 1 }
+    }
 
     func search(query: String, in snapshots: [SessionSnapshot]) async -> SessionSearchResults {
         queries.withLock { $0.append(query) }
@@ -55,6 +62,7 @@ struct SessionSearchModelTests {
         await model.run(query: "  ", in: [])
         #expect(model.results == nil)
         #expect(searcher.searchedQueries == ["zebra"])
+        #expect(searcher.clearCount == 1)
     }
 
     @Test func slowOlderSearchNeverOverwritesNewerResults() async {

@@ -2,9 +2,23 @@ import CoreGraphics
 import EventKit
 import Foundation
 
-@MainActor
-public final class EventKitCalendarSource: CalendarEventSource {
+actor EventKitGateway {
     private let store = EKEventStore()
+
+    func requestAccess() async throws {
+        _ = try await store.requestFullAccessToEvents()
+    }
+
+    func snapshot(in interval: DateInterval) -> CalendarSnapshot {
+        let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
+        return CalendarSnapshot(
+            calendars: store.calendars(for: .event).map(EventKitCalendarSource.info),
+            events: store.events(matching: predicate).compactMap(EventKitCalendarSource.event))
+    }
+}
+
+public final class EventKitCalendarSource: CalendarEventSource {
+    private let gateway = EventKitGateway()
 
     public init() {}
 
@@ -19,21 +33,12 @@ public final class EventKitCalendarSource: CalendarEventSource {
     }
 
     public func requestAccess() async -> CalendarAccessState {
-        do {
-            _ = try await store.requestFullAccessToEvents()
-        } catch {
-            return authorizationState()
-        }
+        try? await gateway.requestAccess()
         return authorizationState()
     }
 
-    public func calendars() -> [CalendarInfo] {
-        store.calendars(for: .event).map(Self.info)
-    }
-
-    public func events(in interval: DateInterval) -> [CalendarEvent] {
-        let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
-        return store.events(matching: predicate).compactMap(Self.event)
+    public func snapshot(in interval: DateInterval) async -> CalendarSnapshot {
+        await gateway.snapshot(in: interval)
     }
 
     public func changes() -> AsyncStream<Void> {
@@ -47,7 +52,7 @@ public final class EventKitCalendarSource: CalendarEventSource {
         }
     }
 
-    private static func info(_ calendar: EKCalendar) -> CalendarInfo {
+    static func info(_ calendar: EKCalendar) -> CalendarInfo {
         CalendarInfo(
             id: calendar.calendarIdentifier,
             title: calendar.title,
@@ -64,7 +69,7 @@ public final class EventKitCalendarSource: CalendarEventSource {
         return CalendarColor(red: Double(components[0]), green: Double(components[1]), blue: Double(components[2]))
     }
 
-    private static func event(_ event: EKEvent) -> CalendarEvent? {
+    static func event(_ event: EKEvent) -> CalendarEvent? {
         guard let startDate = event.startDate, let endDate = event.endDate, let calendar = event.calendar else { return nil }
         let attendees = event.attendees ?? []
         return CalendarEvent(

@@ -81,11 +81,12 @@ struct VoiceSettingsView: View {
 
     private var globalKeyRow: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(
-                hasGlobalAccess ? "The key works in every app." : "The key works only while Beth is in front.",
-                systemImage: hasGlobalAccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(hasGlobalAccess ? .green : .orange)
+            Label {
+                Text(hasGlobalAccess ? "The key works in every app." : "The key works only while Beth is in front.")
+            } icon: {
+                Image(systemName: hasGlobalAccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(hasGlobalAccess ? .green : .orange)
+            }
             if !hasGlobalAccess {
                 Text("To use it in every app, allow Beth under System Settings → Privacy & Security → Input Monitoring.")
                     .font(.callout)

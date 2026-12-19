@@ -7,6 +7,7 @@ public struct CalendarStoreDependencies {
     public var now: @MainActor @Sendable () -> Date = { Date() }
     public var calendar: Calendar = .current
     public var formatter = ReminderFormatter()
+    public var changeDebounce: Duration = .milliseconds(400)
 
     public init(source: any CalendarEventSource, poster: any ReminderPoster) {
         self.source = source
@@ -21,16 +22,20 @@ public final class CalendarStore {
     public static let ticksPerRefresh = 10
     public static let snoozeInterval: TimeInterval = 60
 
-    public private(set) var accessState: CalendarAccessState
-    public private(set) var calendars: [CalendarInfo] = []
-    public private(set) var currentDate: Date
+    public internal(set) var accessState: CalendarAccessState
+    public internal(set) var calendars: [CalendarInfo] = []
+    public internal(set) var currentDate: Date
     public private(set) var isRunning = false
-    private var fetchedEvents: [CalendarEvent] = []
+    var fetchedEvents: [CalendarEvent] = []
 
-    @ObservationIgnored private let dependencies: CalendarStoreDependencies
-    @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private var scheduler = ReminderScheduler()
-    @ObservationIgnored private var ticksSinceRefresh = 0
+    @ObservationIgnored let dependencies: CalendarStoreDependencies
+    @ObservationIgnored let settings: AppSettings
+    @ObservationIgnored var scheduler = ReminderScheduler()
+    @ObservationIgnored var ticksSinceRefresh = 0
+    @ObservationIgnored var refreshGeneration = 0
+    @ObservationIgnored var refreshTask: Task<Void, Never>?
+    @ObservationIgnored var fetchTail: Task<Void, Never>?
+    @ObservationIgnored var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var changeTask: Task<Void, Never>?
 
@@ -104,8 +109,7 @@ public final class CalendarStore {
     public func start() {
         guard !isRunning, accessState == .granted else { return }
         isRunning = true
-        refresh()
-        evaluateReminders()
+        scheduleRefresh()
         let changes = dependencies.source.changes()
         changeTask = Task { [weak self] in
             for await _ in changes {
@@ -117,7 +121,7 @@ public final class CalendarStore {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.tickInterval)
                 guard let self, !Task.isCancelled else { return }
-                self.tick()
+                await self.tick()
             }
         }
     }
@@ -125,8 +129,11 @@ public final class CalendarStore {
     public func stop() {
         tickTask?.cancel()
         changeTask?.cancel()
+        debounceTask?.cancel()
         tickTask = nil
         changeTask = nil
+        debounceTask = nil
+        refreshGeneration += 1
         isRunning = false
         fetchedEvents = []
         calendars = []
@@ -135,30 +142,16 @@ public final class CalendarStore {
 
     public func refreshNow() {
         guard isRunning else { return }
-        refresh()
+        scheduleRefresh()
     }
 
     public func handleWake() {
         guard isRunning else { return }
-        refresh()
-        evaluateReminders()
+        scheduleRefresh()
     }
 
     public func snooze(key: String) {
         scheduler.snooze(key: key, until: dependencies.now().addingTimeInterval(Self.snoozeInterval))
-    }
-
-    public func refresh() {
-        accessState = dependencies.source.authorizationState()
-        currentDate = dependencies.now()
-        guard accessState == .granted else {
-            fetchedEvents = []
-            calendars = []
-            return
-        }
-        ticksSinceRefresh = 0
-        calendars = dependencies.source.calendars()
-        fetchedEvents = dependencies.source.events(in: fetchInterval(now: currentDate))
     }
 
     public func evaluateReminders() {
@@ -175,24 +168,12 @@ public final class CalendarStore {
         }
     }
 
-    func tick() {
+    func tick() async {
         ticksSinceRefresh += 1
         if ticksSinceRefresh >= Self.ticksPerRefresh {
-            refresh()
+            await refresh()
         }
         evaluateReminders()
-    }
-
-    func handleChange() {
-        refresh()
-        evaluateReminders()
-    }
-
-    private func fetchInterval(now: Date) -> DateInterval {
-        let calendar = dependencies.calendar
-        let start = calendar.startOfDay(for: now)
-        let end = calendar.date(byAdding: .day, value: 2, to: start) ?? start.addingTimeInterval(2 * 86400)
-        return DateInterval(start: start, end: end)
     }
 
     private func pendingReminder(for decision: ReminderDecision, now: Date) -> PendingReminder {

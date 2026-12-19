@@ -7,6 +7,11 @@ struct InboxRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(isSeen ? Color.clear : Color.accentColor)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+                .accessibilityHidden(true)
             switch entry.content {
             case .agent(let snapshot): InboxAgentRow(snapshot: snapshot)
             case .workItem(let item): InboxWorkItemRow(item: item)
@@ -18,7 +23,8 @@ struct InboxRowView: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(entry.date, format: .relative(presentation: .named))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .fontWeight(isSeen ? .regular : .bold)
+                    .foregroundStyle(isSeen ? .secondary : .primary)
                 Text(verbatim: "↵ \(primaryAction.title)")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -29,7 +35,6 @@ struct InboxRowView: View {
             }
         }
         .padding(.vertical, 2)
-        .opacity(isSeen ? 0.55 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityValue(isSeen ? "Seen" : "Unseen")
         .accessibilityHint("Press Return to \(primaryAction.title)")

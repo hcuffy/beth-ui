@@ -19,11 +19,21 @@ extension SlackClient: SlackDirectMessaging {
 
     public func account() async throws(SlackError) -> SlackAccount {
         do {
-            let auth: SlackAuthWire = try await call("auth.test")
-            return SlackAccount(userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "")
+            let request = try makeRequest("auth.test", query: [:])
+            let response = try await semaphore.withPermit { [transport] in try await transport.send(request) }
+            let auth: SlackAuthWire = try Self.decode(response)
+            return SlackAccount(
+                userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "",
+                grantedScopes: Self.scopes(in: response))
         } catch {
             throw Self.slackError(error)
         }
+    }
+
+    static func scopes(in response: TaskHttpResponse) -> Set<String>? {
+        guard let header = response.headers["x-oauth-scopes"] else { return nil }
+        let scopes = header.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return scopes.isEmpty ? nil : Set(scopes)
     }
 
     public func firstName(ofUserId userId: String) async -> String? {

@@ -62,6 +62,7 @@ public struct SessionSearchResults: Sendable, Equatable {
 
 public protocol SessionContentSearching: Sendable {
     func search(query: String, in snapshots: [SessionSnapshot]) async -> SessionSearchResults
+    func clear() async
 }
 
 struct IndexedMessage: Sendable, Equatable {

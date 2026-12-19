@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import BethCore
@@ -11,6 +12,7 @@ struct FocusStoreFixture {
     let suite: String
     let directory: String
     let reminders: ReminderLog
+    let clock: FocusTestClock
 
     static func make(storing: Bool = true, directory existing: String? = nil, suite existingSuite: String? = nil) throws -> FocusStoreFixture {
         let suite = existingSuite ?? "io.github.hcuffy.beth.tests.focus-\(UUID().uuidString)"
@@ -18,16 +20,18 @@ struct FocusStoreFixture {
         let defaults = try #require(UserDefaults(suiteName: suite))
         let settings = AppSettings(userDefaults: defaults)
         let client = FakeFocusSlack()
+        let clock = FocusTestClock()
         var dependencies = FocusStoreDependencies(
             makeClient: { client }, storage: storing ? FocusPendingStorage(paths: BethSupportPaths(directory: directory)) : nil)
-        dependencies.now = { FocusFixtures.started }
+        dependencies.now = { clock.now }
         dependencies.timeZone = TimeZone(identifier: "UTC") ?? .current
         dependencies.activeInterval = .seconds(3600)
         dependencies.idleInterval = .seconds(3600)
         let store = FocusStore(settings: settings, dependencies: dependencies)
         let reminders = ReminderLog()
         store.onReminder = { reminders.items.append($0) }
-        return FocusStoreFixture(store: store, client: client, settings: settings, suite: suite, directory: directory, reminders: reminders)
+        return FocusStoreFixture(
+            store: store, client: client, settings: settings, suite: suite, directory: directory, reminders: reminders, clock: clock)
     }
 
     func cleanUp() {
@@ -42,6 +46,16 @@ struct FocusStoreFixture {
 
     func incoming(_ ts: String, in channel: String = "D000A", from user: String = "U000A") {
         client.add(FocusFixtures.message(ts, from: user), to: channel)
+    }
+}
+
+final class FocusTestClock: Sendable {
+    private let current = Mutex(FocusFixtures.started)
+
+    var now: Date { current.withLock { $0 } }
+
+    func advance(by seconds: TimeInterval) {
+        current.withLock { $0 = $0.addingTimeInterval(seconds) }
     }
 }
 

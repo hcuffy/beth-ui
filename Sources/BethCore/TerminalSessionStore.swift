@@ -104,6 +104,12 @@ public final class TerminalSessionStore {
         }
     }
 
+    public func selectAdjacentTab(offset: Int) {
+        guard tabs.count > 1, let index = tabs.firstIndex(where: { $0.id == selectedTabId }) else { return }
+        let count = tabs.count
+        selectedTabId = tabs[((index + offset) % count + count) % count].id
+    }
+
     public func markProcessEnded(id: UUID) {
         update(id: id) { $0.isProcessAlive = false }
     }

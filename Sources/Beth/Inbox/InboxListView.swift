@@ -12,6 +12,7 @@ struct InboxListView: View {
         let entries = InboxFilter.filtered(context.entries, matching: filterText)
         VStack(spacing: 0) {
             filterField
+            InboxSourceNotice(status: context.status, openSettings: context.openAccountsSettings)
             McpPinnedSection(widgets: context.widgets, appModel: appModel)
             Group {
                 if entries.isEmpty {
@@ -21,7 +22,7 @@ struct InboxListView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            InboxShortcutBar(hasTimer: context.hasTimer)
+            InboxShortcutBar(hasTimer: context.hasTimer, kind: shortcutKind(in: entries))
         }
         .navigationTitle("Inbox")
         .onAppear {
@@ -75,12 +76,14 @@ struct InboxListView: View {
     @ViewBuilder
     private var emptyState: some View {
         if filterText.trimmingCharacters(in: .whitespaces).isEmpty {
-            ContentUnavailableView(
-                SidebarSection.inbox.emptyTitle, systemImage: SidebarSection.inbox.symbolName,
-                description: Text(SidebarSection.inbox.emptyDescription))
+            InboxEmptyView(status: context.status, openSettings: context.openAccountsSettings)
         } else {
             ContentUnavailableView.search(text: filterText)
         }
+    }
+
+    private func shortcutKind(in entries: [InboxEntry]) -> InboxShortcutKind {
+        selected(in: entries)?.reason == .focusPending ? .focusPending : .standard
     }
 
     private func list(_ entries: [InboxEntry]) -> some View {
@@ -116,6 +119,7 @@ struct InboxListView: View {
         }
         Divider()
         if entry.reason == .focusPending {
+            Button("I replied elsewhere, dismiss (E)") { triage(entry, in: entries) { context.markDone(entry) } }
             Button("I'll get to it later") { context.focus.store.deferReminder() }
         } else {
             Button("Done (E)") { triage(entry, in: entries) { context.markDone(entry) } }
@@ -167,7 +171,7 @@ struct InboxListView: View {
     }
 
     private func perform(_ key: String, on entry: InboxEntry, in entries: [InboxEntry]) -> KeyPress.Result {
-        guard entry.reason != .focusPending || key == "t" || key == "s" else { return .ignored }
+        guard entry.reason != .focusPending || ["t", "s", "e"].contains(key) else { return .ignored }
         switch key {
         case "e":
             triage(entry, in: entries) { context.markDone(entry) }
@@ -204,23 +208,5 @@ struct InboxListView: View {
 
     private func selected(in entries: [InboxEntry]) -> InboxEntry? {
         entries.first { $0.id == appModel.selectedInboxId }
-    }
-}
-
-private struct InboxShortcutBar: View {
-    let hasTimer: Bool
-
-    var body: some View {
-        let hints = ["↵ Row action", "⌘↵ Show", "E Done", "H Snooze", "S Start"] + (hasTimer ? ["T Timer"] : []) + ["/ Filter", "J/K Move"]
-        Text(verbatim: hints.joined(separator: "  ·  "))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
-            .accessibilityLabel("Keyboard shortcuts: " + hints.joined(separator: ", "))
     }
 }

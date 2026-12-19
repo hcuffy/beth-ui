@@ -19,6 +19,7 @@ struct TasksListView: View {
             scopePicker
             TaskSourceStatusView(states: store.sourceStates, settings: coordinator.settings) {
                 ActivationPolicy.bringToFront()
+                appModel.settingsTab = .accounts
                 appModel.selection = .settings
             }
             truncationHint

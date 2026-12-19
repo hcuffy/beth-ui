@@ -56,7 +56,7 @@ public enum FocusStatus: Equatable, Sendable {
     public var line: String {
         switch self {
         case .off: "Off"
-        case .problem(.notConnected): "Connect Slack in Settings, then Accounts."
+        case .problem(.notConnected): "Add a Slack token in Settings → Accounts."
         case .problem(.needsSendScope): "Focus auto-reply needs the Slack chat:write scope."
         case .problem(.message(let message)): message
         case .watching(let state, let timerProblem): "On · " + Self.timerText(state, problem: timerProblem)
@@ -86,6 +86,7 @@ public struct FocusPendingState: Equatable, Sendable {
     public var focusStartedAt: Date?
     public var teamId: String?
     public var entries: [FocusPendingEntry]
+    public var dismissedThrough: [String: String] = [:]
 
     public init(focusStartedAt: Date? = nil, teamId: String? = nil, entries: [FocusPendingEntry] = []) {
         self.focusStartedAt = focusStartedAt

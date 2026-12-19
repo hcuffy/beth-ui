@@ -5,6 +5,7 @@ struct FocusScanInput {
     var messages: [SlackDirectMessage]
     var ownUserId: String
     var focusStartedAt: Date
+    var dismissedThroughValue: Double = 0
 }
 
 enum FocusDirectMessageFilter {
@@ -19,7 +20,7 @@ enum FocusDirectMessageFilter {
         guard isEligible(input.channel, ownUserId: input.ownUserId) else { return nil }
         let chronological = input.messages.sorted { SlackTimestamp.value($0.ts) < SlackTimestamp.value($1.ts) }
         let lastOwnValue = chronological.filter { $0.userId == input.ownUserId }.map { SlackTimestamp.value($0.ts) }.max() ?? 0
-        let startedValue = input.focusStartedAt.timeIntervalSince1970
+        let startedValue = max(input.focusStartedAt.timeIntervalSince1970, input.dismissedThroughValue)
         return chronological.first { message in
             let value = SlackTimestamp.value(message.ts)
             return message.isFromPerson && message.userId == input.channel.userId && value > lastOwnValue && value > startedValue
@@ -60,5 +61,20 @@ public enum FocusReminderPhrase {
         if others > 0 { parts.append(others == 1 ? "1 other" : "\(others) others") }
         let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
         return "You're switching tasks. You haven't replied to \(list) on Slack."
+    }
+}
+
+public enum FocusBannerText {
+    public static let maximumNames = 3
+
+    public static func message(names: [String]) -> String {
+        let cleaned = names.map { String(ControlCharacterSanitizer.singleLine($0).prefix(FocusReminderPhrase.nameLimit)) }.filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return "Waiting for your reply" }
+        let shown = Array(cleaned.prefix(maximumNames))
+        let others = cleaned.count - shown.count
+        var parts = shown
+        if others > 0 { parts.append(others == 1 ? "1 other" : "\(others) others") }
+        let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
+        return "Waiting for your reply: " + list
     }
 }

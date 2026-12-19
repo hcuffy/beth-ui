@@ -24,24 +24,31 @@ extension FocusStore {
         let channels = try await client.directChannels().filter { channel in
             FocusDirectMessageFilter.isEligible(channel, ownUserId: ownUserId) && !pendingChannelIds.contains(channel.id)
         }
-        let since = String(format: "%.6f", startedAt.timeIntervalSince1970)
-        for (channel, messages) in await fetchMessages(of: channels, using: client, since: since) {
+        let due = channelsDueForScan(channels, startedAt: startedAt)
+        for (channel, messages) in await fetchMessages(of: due, using: client) {
             guard !sendsAreBlocked else { return }
-            let input = FocusScanInput(channel: channel, messages: messages, ownUserId: ownUserId, focusStartedAt: startedAt)
+            let input = FocusScanInput(
+                channel: channel, messages: messages, ownUserId: ownUserId, focusStartedAt: startedAt,
+                dismissedThroughValue: dismissedThrough[channel.id].map(SlackTimestamp.value) ?? 0)
+            let hadTrigger = FocusDirectMessageFilter.triggeringMessage(input) != nil
             await handle(input, context: context, client: client)
+            if !hadTrigger || pendingEntries.contains(where: { $0.channelId == channel.id }) {
+                recordScan(of: channel, messages: messages)
+            }
         }
     }
 
     private func fetchMessages(
-        of channels: [SlackDirectChannel], using client: any SlackDirectMessaging, since: String
+        of fetches: [FocusChannelFetch], using client: any SlackDirectMessaging
     ) async -> [(SlackDirectChannel, [SlackDirectMessage])] {
         var fetched: [(Int, SlackDirectChannel, [SlackDirectMessage])] = []
         var firstFailure: SlackError?
         await withTaskGroup(of: (Int, SlackDirectChannel, Result<[SlackDirectMessage], SlackError>).self) { group in
-            for (index, channel) in channels.enumerated() {
+            for (index, fetch) in fetches.enumerated() {
+                let channel = fetch.channel
                 group.addTask {
                     do throws(SlackError) {
-                        return (index, channel, .success(try await client.messages(in: channel.id, since: since)))
+                        return (index, channel, .success(try await client.messages(in: channel.id, since: fetch.since)))
                     } catch {
                         return (index, channel, .failure(error))
                     }
@@ -91,7 +98,7 @@ extension FocusStore {
         sendsInFlight.insert(job.channelId)
         defer { sendsInFlight.remove(job.channelId) }
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
-        let text = FocusReplyTemplate.text(for: FocusReplyContext(timer: timer, ownerName: job.ownerName, timeZone: dependencies.timeZone))
+        let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
         attempts[job.channelId] = FocusSendAttempt(text: text, incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
         do {
             let replyTs = try await client.post(SlackOutgoingMessage(channelId: job.channelId, text: text))
@@ -110,6 +117,7 @@ extension FocusStore {
             senderDisplayName: name.isEmpty ? "Someone" : name, autoReplyTs: record.autoReplyTs, createdAt: dependencies.now())
         pendingEntries.removeAll { $0.channelId == entry.channelId }
         pendingEntries.append(entry)
+        pendingEntries = Array(pendingEntries.suffix(Self.maximumPendingEntries))
         attempts[record.channelId] = nil
         persist()
         reconcile()

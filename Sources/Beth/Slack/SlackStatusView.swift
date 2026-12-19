@@ -21,10 +21,9 @@ struct SlackStatusView: View {
                 Label {
                     Text(verbatim: ControlCharacterSanitizer.singleLine(problem)).lineLimit(2)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
                 .font(.callout)
-                .foregroundStyle(.orange)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,10 +69,9 @@ struct SlackStatusView: View {
             Label {
                 Text(verbatim: "Slack: \(ControlCharacterSanitizer.singleLine(message))").lineLimit(2)
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
             .font(.callout)
-            .foregroundStyle(.red)
         }
     }
 }

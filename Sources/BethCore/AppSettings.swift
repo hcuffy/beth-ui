@@ -13,6 +13,8 @@ public final class AppSettings {
     public static let notifyTaskKey = "notifyWhenTaskAssigned"
     public static let notifySlackKey = "notifyOnSlack"
     public static let focusAutoReplyKey = "focusAutoReplyEnabled"
+    private static let focusIncludesTaskNameKey = "focusIncludesTaskName"
+    private static let focusSpeaksRemindersKey = "focusSpeaksReminders"
     private static let voiceEnabledKey = "voiceEnabled"
     private static let pushToTalkKeyKey = "pushToTalkKey"
     private static let voiceReleaseActionKey = "voiceReleaseAction"
@@ -123,6 +125,14 @@ public final class AppSettings {
         didSet { userDefaults.set(focusAutoReplyEnabled, forKey: Self.focusAutoReplyKey) }
     }
 
+    public var focusIncludesTaskName: Bool {
+        didSet { userDefaults.set(focusIncludesTaskName, forKey: Self.focusIncludesTaskNameKey) }
+    }
+
+    public var focusSpeaksReminders: Bool {
+        didSet { userDefaults.set(focusSpeaksReminders, forKey: Self.focusSpeaksRemindersKey) }
+    }
+
     public var notifyOnMcpWidgetChanges: Bool {
         didSet { userDefaults.set(notifyOnMcpWidgetChanges, forKey: Self.notifyMcpWidgetKey) }
     }
@@ -213,6 +223,8 @@ public final class AppSettings {
         mutedUntil = userDefaults.object(forKey: Self.mutedUntilKey) as? Date
         notifyOnSlack = userDefaults.object(forKey: Self.notifySlackKey) as? Bool ?? true
         focusAutoReplyEnabled = userDefaults.bool(forKey: Self.focusAutoReplyKey)
+        focusIncludesTaskName = userDefaults.object(forKey: Self.focusIncludesTaskNameKey) as? Bool ?? true
+        focusSpeaksReminders = userDefaults.object(forKey: Self.focusSpeaksRemindersKey) as? Bool ?? true
         notifyOnMcpWidgetChanges = userDefaults.object(forKey: Self.notifyMcpWidgetKey) as? Bool ?? true
         slackNotificationPreview = userDefaults.bool(forKey: Self.slackNotificationPreviewKey)
         aiResolveEnabled = userDefaults.object(forKey: Self.aiResolveEnabledKey) as? Bool ?? false

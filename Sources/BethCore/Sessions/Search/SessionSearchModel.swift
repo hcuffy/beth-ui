@@ -30,6 +30,7 @@ public final class SessionSearchModel {
         guard !SearchText.words(in: query).isEmpty else {
             results = nil
             isSearching = false
+            await searcher.clear()
             return
         }
         isSearching = true

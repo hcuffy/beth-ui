@@ -55,10 +55,9 @@ struct TaskSourceStatusView: View {
                 Text(verbatim: "\(source.displayName): \(ControlCharacterSanitizer.singleLine(message))")
                     .lineLimit(2)
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
             .font(.callout)
-            .foregroundStyle(.red)
         default:
             EmptyView()
         }

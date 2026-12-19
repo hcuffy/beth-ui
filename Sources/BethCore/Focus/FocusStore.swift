@@ -49,6 +49,8 @@ public final class FocusStore {
     @ObservationIgnored var sendsInFlight = Set<String>()
     @ObservationIgnored var channelBackoff: [String: Date] = [:]
     @ObservationIgnored var rateLimitedUntil: Date?
+    @ObservationIgnored var channelScans: [String: FocusChannelScan] = [:]
+    @ObservationIgnored var dismissedThrough: [String: String]
     @ObservationIgnored var attempts: [String: FocusSendAttempt] = [:]
     @ObservationIgnored var isPolling = false
     @ObservationIgnored var hasStarted = false
@@ -59,9 +61,10 @@ public final class FocusStore {
         self.settings = settings
         self.dependencies = dependencies
         let saved = dependencies.storage?.load() ?? FocusPendingState()
-        pendingEntries = saved.entries
+        pendingEntries = Array(saved.entries.suffix(Self.maximumPendingEntries))
         focusStartedAt = saved.focusStartedAt
         teamId = saved.teamId
+        dismissedThrough = saved.dismissedThrough
     }
 
     public var isEnabled: Bool { settings.focusAutoReplyEnabled }
@@ -141,11 +144,14 @@ public final class FocusStore {
         sendsAreBlocked = false
         rateLimitedUntil = nil
         channelBackoff.removeAll()
+        channelScans.removeAll()
         context = nil
     }
 
     func persist() {
-        try? dependencies.storage?.save(FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries))
+        var state = FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries)
+        state.dismissedThrough = dismissedThrough
+        try? dependencies.storage?.save(state)
     }
 
     func reconcile() {

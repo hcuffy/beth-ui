@@ -58,12 +58,12 @@ struct FocusBackgroundWorkTests {
         let store = FocusStore(settings: fixture.settings, dependencies: dependencies)
         store.start()
         store.setEnabled(true)
-        #expect(await waitUntil { fixture.client.historyCalls >= 3 })
+        #expect(await waitUntil { fixture.client.directChannelCalls >= 3 })
         store.setEnabled(false)
         try await Task.sleep(for: .milliseconds(80))
-        let stopped = fixture.client.historyCalls
+        let stopped = fixture.client.directChannelCalls
         try await Task.sleep(for: .milliseconds(100))
-        #expect(fixture.client.historyCalls == stopped)
+        #expect(fixture.client.directChannelCalls == stopped)
     }
 
     @Test func pendingEntriesAndTheStartTimeSurviveARestartWithoutDuplicateReplies() async throws {

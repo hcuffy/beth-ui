@@ -1,9 +1,10 @@
 import Foundation
 
 @MainActor
-public struct SlackClientFactory {
+public final class SlackClientFactory {
     private let secrets: any SecretStore
     private let transport: any TaskHttpTransport
+    private var cached: SlackClient?
 
     public init(secrets: any SecretStore, transport: any TaskHttpTransport = HardenedTaskHttpTransport()) {
         self.secrets = secrets
@@ -27,7 +28,13 @@ public struct SlackClientFactory {
     }
 
     private func slackClient() -> SlackClient? {
-        guard let token = (try? secrets.readToken(for: .slack)) ?? nil, !token.isEmpty else { return nil }
-        return SlackClient(token: token, transport: transport)
+        guard let token = (try? secrets.readToken(for: .slack)) ?? nil, !token.isEmpty else {
+            cached = nil
+            return nil
+        }
+        if let cached, cached.token == token { return cached }
+        let created = SlackClient(token: token, transport: transport)
+        cached = created
+        return created
     }
 }

@@ -126,7 +126,7 @@ Each session has a status:
 
 The menu bar icon gets more urgent when a session needs you. The Agents list shows a badge for those. Open a session to see its folder, branch, config folder, and the last message from Claude. Open "Conversation" on the same page to read what you and Claude said.
 
-Search finds a session by what was said in it, not only by its title. Type words in the Agents search field. Beth looks in the title, folder, branch and config folder, and in your prompts and Claude's replies from the last 30 days. Every word must appear. Case and accents do not matter, so `muller` finds "Müller". Each result shows a short piece of the text with your words highlighted, and says if it matched the title or the conversation. Open a result to see the conversation scrolled to that message. Beth does not search tool output, such as file contents or command results. The first search after you start Beth takes a moment while it reads the conversations. Beth keeps this in memory only and writes none of it to disk. The list shows the first 100 matches and tells you when there are more.
+Search finds a session by what was said in it, not only by its title. Type words in the Agents search field. Beth looks in the title, folder, branch and config folder, and in your prompts and Claude's replies from the last 30 days. Every word must appear. Case and accents do not matter, so `muller` finds "Müller". Each result shows a short piece of the text with your words highlighted, and says if it matched the title or the conversation. Open a result to see the conversation scrolled to that message. Beth does not search tool output, such as file contents or command results. The first search after you start Beth takes a moment while it reads the conversations. Beth keeps this in memory only and writes none of it to disk. The list shows the first 100 matches and tells you when there are more. Beth stops reading once it has 200 matches, keeps only a limited amount of conversation text in memory, and forgets it all when you clear the search field.
 
 From a session you can:
 
@@ -172,9 +172,13 @@ Keys in the list:
 - S opens Start task, T starts or stops the TMetric timer
 - / jumps to the filter, Esc clears it
 
+On a "Waiting for your reply" row, only ↵, ⌘↵ and E work. E dismisses it (see [Focus auto-reply](#focus-auto-reply)). The shortcut bar at the bottom shows only the keys that work for the selected row.
+
+When the Inbox is empty, it says "All clear" only if at least one service is connected and loaded. With nothing connected it says "Nothing connected yet" and offers a button to Settings → Accounts. If a service fails to load, the Inbox shows a line such as "2 sources failed to load" with a "Check accounts" button, so an empty list is not mistaken for a clear one.
+
 The right-click menu has the same actions, plus Snooze until tomorrow, Open in browser and Copy link. Done and snooze are saved only on your Mac. A done item comes back if something new happens on it, such as a new comment.
 
-Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the row turns grey but stays in the list. Press E to remove it. If something new happens on the item, it turns normal again and counts again. "Mark all as read" in the toolbar marks every item as seen.
+Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the blue dot and the bold time beside the row go away, but the row stays in the list at full strength. Press E to remove it. If something new happens on the item, the dot comes back and it counts again. "Mark all as read" in the toolbar marks every item as seen.
 
 Reading works both ways. Opening an item in Beth (↵, "Open in browser", "Show in section" or "Mark all as read") marks it read in the service: a GitHub notification thread, the unread notifications of a Linear issue, or a Slack conversation (see [Slack](#slack)). If the service does not allow it, for example with a token that has no notification access, the item is still marked seen on your Mac and Beth shows no error. Nothing else is changed in GitHub, GitLab, Linear or Slack. Reading an item in GitHub, Linear or Slack removes it from the Inbox at the next check. GitHub notifications about an issue or pull request that is closed or merged are not shown. GitLab has no read state, so items there leave only when they are closed or resolved.
 
@@ -235,6 +239,7 @@ There is an optional "AI resolve" button. It is off by default. Turn it on in Se
 The terminal is a drawer at the bottom of the main window. It supports tabs.
 
 - Show or hide it with ⌘J, or open a tab with ⌘T or the New terminal button.
+- Switch tabs by clicking them or with ⌘⇧] (next) and ⌘⇧[ (previous). Tabs are buttons, so VoiceOver and the keyboard can use them.
 - Close the current tab with ⌘W when the terminal is focused. If the terminal is not focused, ⌘W closes the window as usual.
 - Drag the top edge of the drawer to resize it.
 - In Settings → Workspace, under Terminal, "Terminal appearance" is Follow system, Dark or Light. Follow system uses a light terminal in light mode and a dark one in dark mode. "Terminal font size" is 9 to 24 pt, default 12. Open terminals change at once. Your running commands and scrollback are not touched.
@@ -318,19 +323,23 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Beth sends a message only for Focus auto-reply (see below).
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will notify you. The note reads: "Hey, Henry's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way." (with your own name). It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will notify you. The note reads: "Hey, Sam's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way." (with your own first name instead of Sam).
 
-This needs the optional Slack user token scope `chat:write`. Without it Beth sends nothing and says so in the panel and in Settings. After you add the scope, press "Check again".
+Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. The note includes your running TMetric task name and its start time. Turn off "Include task name" (on by default) to send only that you are focused. It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
-Each answered person shows in the Inbox under "Waiting for your reply" and stays there until you reply to them in Slack. Opening the message in Slack does not remove it. Beth keeps only names and timestamps on your Mac, never message text.
+This needs the optional Slack user token scope `chat:write`. When you turn Focus on, Beth checks the scopes of the token. Without `chat:write` it sends nothing and says so in the panel and in Settings. After you add the scope, or fix any other Slack problem, press "Check again" in the panel or in Settings.
 
-When you switch your TMetric task, start a timer, or stop it, Beth checks who you have still not answered. If anyone waits, it says their names out loud and shows a banner. Spoken reminders work even when "Read agent alerts aloud" is off, and stay silent during quiet hours. Press "I'll get to it later" to stay quiet until your next switch; the Inbox items stay.
+Each answered person shows in the Inbox under "Waiting for your reply" and stays there until you reply to them in Slack. Opening the message in Slack does not remove it. If you answered another way, for example by phone or in a huddle, select the row and press E, or right-click and choose "I replied elsewhere, dismiss". Beth then forgets that message and counts it no more; a later message from the same person is answered again. Beth keeps only names and timestamps on your Mac, never message text.
+
+When you switch your TMetric task, start a timer, or stop it, Beth checks who you have still not answered. If anyone waits, it says their names out loud and shows a banner with up to three names ("Ann, Bo, Cy and 2 others"). "Show" opens the first waiting message in the Inbox. Spoken reminders are on by default. Turn them off with "Speak Focus reminders" in Settings → Notifications. They work even when "Read agent alerts aloud" is off, use your chosen voice language (Settings → Voice), and stay silent during quiet hours. Press "I'll get to it later" to stay quiet until your next switch; the Inbox items stay.
+
+To save requests to Slack, Beth skips chats with no new activity, asks Slack only for messages newer than the last ones it saw, follows at most 50 waiting people, and pauses all Slack checks while Slack asks Beth to slow down.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
 
@@ -363,6 +372,8 @@ More things you can say with "Run commands":
 - In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "starte Timer" or "antworte an <Agent>: weiter".
 
 Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, and commands open the palette instead.
+
+While the capsule shows a message or a result, Esc or its Close button closes it; Esc in other windows is never taken. While you speak, use Cancel or tap the key. Errors and blocked messages stay until you close them, and VoiceOver announces each step (listening, finishing, what you said, errors).
 
 Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 

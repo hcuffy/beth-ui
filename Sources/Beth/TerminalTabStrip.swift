@@ -44,13 +44,23 @@ struct TerminalTabButton: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 7, height: 7)
-                .accessibilityLabel(tab.status?.accessibilityLabel ?? (tab.isProcessAlive ? "Shell running" : "Process ended"))
-            Text(tab.title)
-                .font(.callout)
-                .lineLimit(1)
+            Button {
+                store.selectedTabId = tab.id
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 7, height: 7)
+                        .accessibilityHidden(true)
+                    Text(tab.title)
+                        .font(.callout)
+                        .lineLimit(1)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(tab.title), \(tab.status?.accessibilityLabel ?? (tab.isProcessAlive ? "shell running" : "process ended"))")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
             Button {
                 store.closeTab(id: tab.id)
             } label: {
@@ -63,10 +73,6 @@ struct TerminalTabButton: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(isSelected ? Color.primary.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 6))
-        .contentShape(.rect)
-        .onTapGesture {
-            store.selectedTabId = tab.id
-        }
     }
 
     private var dotColor: Color {

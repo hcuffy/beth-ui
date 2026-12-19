@@ -12,10 +12,34 @@ struct VoiceCapsuleActions {
     static var none: VoiceCapsuleActions { VoiceCapsuleActions(close: {}, copy: {}, finish: {}, installModel: {}, openSettings: { _ in }) }
 }
 
+final class CapsuleWindow: NSPanel {
+    var acceptsKeyboard = false
+    var onEscape: (() -> Void)?
+
+    override var canBecomeKey: Bool { acceptsKeyboard }
+
+    override func cancelOperation(_ sender: Any?) {
+        onEscape?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard event.keyCode == Self.escapeKeyCode, let onEscape else {
+            super.keyDown(with: event)
+            return
+        }
+        onEscape()
+    }
+
+    private static let escapeKeyCode: UInt16 = 53
+}
+
 @MainActor
 final class VoiceCapsulePanel {
     var actions = VoiceCapsuleActions.none
-    private var panel: NSPanel?
+    var onEscape: (() -> Void)? {
+        didSet { panel?.onEscape = onEscape }
+    }
+    private var panel: CapsuleWindow?
     private var hosting: NSHostingView<VoiceCapsuleView>?
 
     func show(session: VoiceSession) {
@@ -23,11 +47,11 @@ final class VoiceCapsulePanel {
         if let hosting, let panel {
             hosting.rootView = view
             resize(panel, hosting)
-            panel.orderFrontRegardless()
+            present(panel, for: session.phase)
             return
         }
         let host = NSHostingView(rootView: view)
-        let created = NSPanel(
+        let created = CapsuleWindow(
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 80), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
             defer: false)
         created.contentView = host
@@ -38,14 +62,21 @@ final class VoiceCapsulePanel {
         created.isMovableByWindowBackground = true
         created.hidesOnDeactivate = false
         created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        created.onEscape = onEscape
         panel = created
         hosting = host
         resize(created, host)
-        created.orderFrontRegardless()
+        present(created, for: session.phase)
     }
 
     func hide() {
         panel?.orderOut(nil)
+    }
+
+    private func present(_ panel: CapsuleWindow, for phase: VoicePhase) {
+        panel.acceptsKeyboard = !phase.isBusy
+        panel.orderFrontRegardless()
+        if panel.acceptsKeyboard { panel.makeKey() }
     }
 
     private func resize(_ panel: NSPanel, _ host: NSHostingView<VoiceCapsuleView>) {
