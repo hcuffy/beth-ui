@@ -4,6 +4,7 @@ public struct SlackDirectChannel: Equatable, Sendable {
     public var id: String
     public var userId: String?
     public var updated: Double
+    public var isExtShared = false
 
     public init(id: String, userId: String?, updated: Double = 0) {
         self.id = id

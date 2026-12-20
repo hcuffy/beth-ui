@@ -23,7 +23,7 @@ struct FocusDirectMessageFilterTests {
         #expect(trigger([FocusFixtures.message(incoming)], channel: FocusFixtures.channel("D000A", user: nil)) == nil)
     }
 
-    @Test func rejectsHenrysOwnMessagesAndTheAutoReply() {
+    @Test func rejectsOwnMessagesAndTheAutoReply() {
         #expect(trigger([FocusFixtures.own(incoming)]) == nil)
         #expect(trigger([FocusFixtures.message(incoming, from: FocusFixtures.ownUserId)]) == nil)
     }
@@ -43,6 +43,21 @@ struct FocusDirectMessageFilterTests {
         #expect(trigger([FocusFixtures.message(incoming, from: "U000A")], channel: selfChannel) == nil)
     }
 
+    @Test func rejectsSlackConnectExternalDirectMessages() {
+        var external = FocusFixtures.channel()
+        external.isExtShared = true
+        #expect(!FocusDirectMessageFilter.isEligible(external, ownUserId: FocusFixtures.ownUserId))
+        #expect(trigger([FocusFixtures.message(incoming)], channel: external) == nil)
+    }
+
+    @Test func acceptsInternalDirectMessagesWhenTheFlagIsFalseOrOmitted() {
+        var workspaceChannel = FocusFixtures.channel()
+        workspaceChannel.isExtShared = false
+        #expect(FocusDirectMessageFilter.isEligible(workspaceChannel, ownUserId: FocusFixtures.ownUserId))
+        #expect(FocusDirectMessageFilter.isEligible(FocusFixtures.channel(), ownUserId: FocusFixtures.ownUserId))
+        #expect(trigger([FocusFixtures.message(incoming)], channel: workspaceChannel)?.ts == incoming)
+    }
+
     @Test func rejectsMessagesAtOrBeforeFocusStart() {
         #expect(trigger([FocusFixtures.message("1800000000.000000")]) == nil)
         #expect(trigger([FocusFixtures.message("1799999999.000100")]) == nil)
@@ -60,7 +75,7 @@ struct FocusDirectMessageFilterTests {
         #expect(trigger(burst)?.ts == "1800000050.000100")
     }
 
-    @Test func messagesBeforeHenrysLastMessageAreAnswered() {
+    @Test func messagesBeforeOwnLastMessageAreAnswered() {
         let messages = [FocusFixtures.message("1800000050.000100"), FocusFixtures.own("1800000060.000100")]
         #expect(trigger(messages) == nil)
         let later = messages + [FocusFixtures.message("1800000070.000100")]

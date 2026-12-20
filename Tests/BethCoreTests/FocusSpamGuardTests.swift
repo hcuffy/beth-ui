@@ -32,7 +32,7 @@ struct FocusSpamGuardTests {
         #expect(fixture.store.pendingEntries.count == 2)
     }
 
-    @Test func afterHenryRepliesANewMessageGetsANewReply() async throws {
+    @Test func afterOwnerRepliesANewMessageGetsANewReply() async throws {
         let fixture = try FocusStoreFixture.make()
         defer { fixture.cleanUp() }
         fixture.client.configure { $0.channels = [FocusFixtures.channel()] }
@@ -93,7 +93,7 @@ struct FocusSpamGuardTests {
         fixture.incoming("1800000050.000100")
         await fixture.store.poll()
         let text = try #require(fixture.client.posts.first?.text)
-        #expect(text.contains("Henry's currently focused right now. Working on Write report since 09:00, I will notify him."))
+        #expect(text.contains("Alex's currently focused right now. Working on Write report since 09:00, I will notify him."))
     }
 
     @Test func aStoppedTimerOrATimerProblemGetsTheGenericReply() async throws {

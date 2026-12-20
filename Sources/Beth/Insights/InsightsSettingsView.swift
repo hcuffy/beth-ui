@@ -61,9 +61,12 @@ struct InsightsSettingsView: View {
     private var foldersSection: some View {
         Section("Scanned folders") {
             if settings.roots.isEmpty {
-                Text("No folders yet. Beth reads nothing outside the folders you add.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "No folders yet. Folders you add scope git history and project skills only. AI sessions (~/.claude, ~/.cursor, ~/.codex, ~/.t3), "
+                        + "global skills and apps follow their own switches above, even with no folders."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
             ForEach(settings.roots, id: \.self) { root in
                 HStack {

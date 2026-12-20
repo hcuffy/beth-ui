@@ -7,15 +7,17 @@ struct FocusReplyTemplateTests {
     private let utc = TimeZone(identifier: "UTC") ?? .current
     private let start = Date(timeIntervalSince1970: 1_799_884_800 + 9 * 3600 + 5 * 60)
 
-    private func text(_ timer: FocusTimerState, owner: String? = "Henry", zone: TimeZone? = nil) -> String {
-        FocusReplyTemplate.text(for: FocusReplyContext(timer: timer, ownerName: owner, timeZone: zone ?? utc))
+    private func text(_ timer: FocusTimerState, owner: String? = "Alex", zone: TimeZone? = nil) -> String {
+        var context = FocusReplyContext(timer: timer, ownerName: owner, timeZone: zone ?? utc)
+        context.includesTaskName = true
+        return FocusReplyTemplate.text(for: context)
     }
 
     @Test func runningTimerNamesTheTaskAndTheStartTime() {
         let reply = text(.running(taskName: "Write report", startTime: start))
         #expect(
             reply
-                == "Hey, Henry's currently focused right now. Working on Write report since 09:05, I will notify him. My name is Beth, by the way."
+                == "Hey, Alex's currently focused right now. Working on Write report since 09:05, I will notify him. My name is Beth, by the way."
         )
     }
 
@@ -28,7 +30,7 @@ struct FocusReplyTemplateTests {
     @Test func noTimerGivesTheGenericReply() {
         #expect(
             text(.stopped)
-                == "Hey, Henry's currently focused right now. I will notify him. My name is Beth, by the way."
+                == "Hey, Alex's currently focused right now. I will notify him. My name is Beth, by the way."
         )
     }
 

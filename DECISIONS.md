@@ -821,7 +821,7 @@ While Focus is on, Beth answers each new one-to-one Slack message with a short n
 - Calendar: `CalendarEventSource` is `Sendable` and returns one `CalendarSnapshot` asynchronously. `EventKitCalendarSource` keeps its `EKEventStore` inside the actor `EventKitGateway`, so access request and event fetch never touch the store from two threads at once and run off the main actor. `CalendarStore` also runs refreshes one at a time. Change notifications are debounced by 400 ms and an older fetch never overwrites a newer one.
 - Session search keeps at most 64 MB of indexed text (least recently used files go first, a single larger file is not kept), stops after 200 hits, and `SessionSearchModel` clears the index when the query is empty.
 - Focus reminders speak in the voice language chosen in Settings → Voice. The phrase itself is English, so a non-English voice reads English words; a translated phrase is a later step. "Speak Focus reminders" (default on) is independent of "Read agent alerts aloud", as requested.
-- The reply keeps "him" as requested. "Include task name" (default on) only removes the task and time.
+- The reply keeps "him" as requested. "Include task name" (default off) adds the task and time.
 
 ## B90: Insights workflow scenarios across AI tools
 
@@ -846,3 +846,10 @@ Insights reads local AI sessions from four tools and suggests four kinds of work
 - Failure handling for T3 Code: the database opens with `file:<path>?mode=ro` (no `immutable`, because the live database uses WAL) and `PRAGMA query_only = ON`; the cutoff is a bound parameter. `SQLITE_BUSY` and `SQLITE_LOCKED` get a busy timeout plus 2 retries before the first row; then the scan result lists "T3 Code (database busy)" or "(database not readable)" and the header shows "Could not read: …". T3 text counts against the same 256 MB budget, and each file's size is checked before it is read. The row loop stops when the task is cancelled.
 - Not done: the two-step workflow window misses longer sequences; failing commands in Cursor and T3 Code are not visible; days are UTC; the T3 legacy table `projection_thread_messages` is not read.
 
+
+## B91: Focus auto-reply privacy defaults and external chats
+
+- "Include task name" is off by default. The reply then says only that the owner is focused. The task name and start time are shared only after the owner turns the switch on.
+- Slack Connect chats are never answered. A one-to-one chat counts as external when `users.conversations` marks it with `is_ext_shared` or `is_shared`, when its `context_team_id` differs from the `auth.test` team, or when `users.info` for the other person says `is_stranger` or gives another `team_id`. Slack does not promise `is_ext_shared` on every IM object, so the user lookup is the fallback. The result is cached per user for the session.
+- If the user lookup fails (for example without `users:read`), Beth uses the list flags alone and keeps Focus working. Enterprise Grid colleagues in another workspace of the same organization also count as external. That is the safe side: they get no auto-reply.
+- `InsightRedactor` hides `NAME=value` and `NAME:value` pairs with a secret-like name (quoted values included), the credential after `Bearer`, `Basic` or `Token`, and secrets next to punctuation. Basic credentials count when they decode from base64 to `user:password`. Error lines are redacted before digits become `N`.

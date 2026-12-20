@@ -29,8 +29,8 @@ struct SlackDirectMessageClientTests {
 
     private static let channels = """
         {"ok":true,"channels":[
-        {"id":"D000B","is_im":true,"user":"U000B","updated":1800000200000},
-        {"id":"D000A","is_im":true,"user":"U000A","updated":1800000300000},
+        {"id":"D000B","is_im":true,"is_ext_shared":true,"user":"U000B","updated":1800000200000},
+        {"id":"D000A","is_im":true,"is_ext_shared":false,"user":"U000A","updated":1800000300000},
         {"id":"G000C","is_mpim":true,"name":"mpdm-ann--bo--me-1","updated":1800000400000}],
         "response_metadata":{"next_cursor":""}}
         """
@@ -61,6 +61,12 @@ struct SlackDirectMessageClientTests {
         let request = try #require(recording.requests(for: "users.conversations").first)
         #expect(request.url?.query?.contains("types=im") == true)
         #expect(request.url?.query?.contains("mpim") == false)
+    }
+
+    @Test func directChannelsDecodeTheSlackConnectFlag() async throws {
+        let channels = try await client(transport()).directChannels()
+        #expect(channels.first { $0.id == "D000A" }?.isExtShared == false)
+        #expect(channels.first { $0.id == "D000B" }?.isExtShared == true)
     }
 
     @Test func postSendsJsonWithTheBearerHeaderAndNoTokenInTheUrl() async throws {

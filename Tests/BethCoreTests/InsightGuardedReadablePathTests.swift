@@ -16,8 +16,22 @@ struct InsightGuardedReadablePathTests {
         let file = folder + "/statev2.sqlite"
         try Data("x".utf8).write(to: URL(fileURLWithPath: file))
         let guarded = InsightGuardedFileSystem(base: RealInsightFileSystem())
-        #expect(guarded.readablePath(file) == file)
+        #expect(guarded.readablePath(file) == RealInsightFileSystem().resolvedPath(of: file))
         #expect(guarded.readableSize(at: file) == 1)
+        #expect(guarded.skippedProtectedCount == 0)
+    }
+
+    @Test func linkIsReturnedAsItsCanonicalPath() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let real = folder + "/real.sqlite"
+        try Data("x".utf8).write(to: URL(fileURLWithPath: real))
+        let link = folder + "/statev2.sqlite"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: real)
+        let guarded = InsightGuardedFileSystem(base: RealInsightFileSystem())
+        let canonical = RealInsightFileSystem().resolvedPath(of: real)
+        #expect(guarded.readablePath(link) == canonical)
+        #expect(guarded.readablePath(link) != link)
         #expect(guarded.skippedProtectedCount == 0)
     }
 
