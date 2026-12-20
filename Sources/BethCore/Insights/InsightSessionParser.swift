@@ -6,8 +6,6 @@ struct InsightSessionParseInput {
 }
 
 struct InsightSessionParser {
-    private static let maximumErrorLength = 200
-
     private var events: [InsightSessionEvent] = []
     private var commands: [String: String] = [:]
     private var lastDate: Date
@@ -28,7 +26,7 @@ struct InsightSessionParser {
     private mutating func consume(_ object: [String: Any]) {
         guard let type = object["type"] as? String, type == "user" || type == "assistant" else { return }
         guard (object["isSidechain"] as? Bool) != true else { return }
-        if let stamp = object["timestamp"] as? String, let date = Self.parseDate(stamp) { lastDate = date }
+        if let stamp = object["timestamp"] as? String, let date = InsightSessionDates.parse(stamp) { lastDate = date }
         let content = (object["message"] as? [String: Any])?["content"]
         if type == "assistant" {
             consumeAssistant(content)
@@ -77,7 +75,7 @@ struct InsightSessionParser {
         if let command, let failure = InsightCommandClassifier.failure(command: command, resultText: text) {
             events.append(InsightSessionEvent(date: lastDate, kind: .commandFailure(failure)))
         }
-        if let line = Self.errorLine(text) {
+        if let line = InsightErrorLine.first(in: text) {
             events.append(InsightSessionEvent(date: lastDate, kind: .errorResult(line)))
         }
     }
@@ -86,17 +84,5 @@ struct InsightSessionParser {
         if let text = content as? String { return text }
         guard let blocks = content as? [[String: Any]] else { return "" }
         return blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
-    }
-
-    private static func errorLine(_ text: String) -> String? {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let first = lines.first(where: { !$0.isEmpty && !$0.hasPrefix("Exit code") }) else { return nil }
-        let numberless = first.replacing(/[0-9]+/, with: "N")
-        return String(numberless.prefix(maximumErrorLength))
-    }
-
-    private static func parseDate(_ text: String) -> Date? {
-        if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) { return date }
-        return try? Date(text, strategy: Date.ISO8601FormatStyle())
     }
 }

@@ -11,6 +11,7 @@ enum InsightAnalyzer {
         output.append(InsightPromptSignals.detect(input: input))
         output.append(InsightSkillSignals.detect(input: input))
         output.append(InsightFailureSignals.detect(input: input))
+        output = InsightScenarioDeduplicator.merge(output, scenarios: InsightScenarioSignals.detect(input: input))
         let insights = output.insights.sorted { $0.id < $1.id }
         let wanted = Set(insights.map(\.signalKey)).union(input.trackedKeys)
         var occurrences: [String: [Date]] = [:]

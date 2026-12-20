@@ -4,6 +4,7 @@ public struct InsightRowModel: Equatable, Identifiable, Sendable {
     public var id: String
     public var title: String
     public var kindTitle: String
+    public var scenarioBadge: String?
     public var evidenceLine: String
     public var estimateLine: String?
     public var statusLine: String?
@@ -16,6 +17,7 @@ public struct InsightRowModel: Equatable, Identifiable, Sendable {
         id = insight.id
         title = insight.title
         kindTitle = insight.kind.title
+        scenarioBadge = insight.kind.scenarioCategory
         evidenceLine = Self.evidenceLine(insight.evidence)
         estimateLine = insight.estimatedMinutesPerWeek.map { "~\($0) min/week, estimate" }
         examples = Array(insight.evidence.examples.prefix(3))
@@ -35,10 +37,7 @@ public struct InsightRowModel: Equatable, Identifiable, Sendable {
     }
 
     static func evidenceLine(_ evidence: InsightEvidence) -> String {
-        let days = max(Int((evidence.window.duration / 86_400).rounded()), 1)
-        let dayText = days == 1 ? "1 day" : "\(days) days"
-        guard evidence.count > 0 else { return "Not used in \(dayText)" }
-        return "Seen \(evidence.count == 1 ? "1 time" : "\(evidence.count) times") in \(dayText)"
+        InsightEvidenceText.line(evidence)
     }
 }
 
@@ -53,6 +52,7 @@ public struct InsightOverview: Equatable, Sendable {
     public var skippedProtectedLine: String?
     public var skippedRepositoriesLine: String?
     public var emptyState: InsightEmptyState?
+    public var unreadableLine: String?
 
     public init(rows: [InsightRowModel], lastScanDate: Date?, skipped: (protected: Int, repositories: Int), hasFolders: Bool, now: Date) {
         self.rows = rows
@@ -69,16 +69,21 @@ public struct InsightOverview: Equatable, Sendable {
     }
 
     public var allText: [String] {
-        rows.flatMap { [$0.title, $0.kindTitle, $0.evidenceLine, $0.estimateLine, $0.statusLine, $0.relatedLine].compactMap { $0 } + $0.examples }
-            + [lastScanLine, skippedProtectedLine, skippedRepositoriesLine].compactMap { $0 }
+        rows.flatMap {
+            [$0.title, $0.kindTitle, $0.scenarioBadge, $0.evidenceLine, $0.estimateLine, $0.statusLine, $0.relatedLine].compactMap { $0 }
+                + $0.examples
+        }
+            + [lastScanLine, skippedProtectedLine, skippedRepositoriesLine, unreadableLine].compactMap { $0 }
     }
 }
 
 extension InsightStore {
     public func overview(now: Date = Date()) -> InsightOverview {
         let sorted = sortedInsights
-        return InsightOverview(
+        var overview = InsightOverview(
             rows: sorted.map { InsightRowModel(insight: $0, all: insights) }, lastScanDate: lastScanDate,
             skipped: (skippedProtectedCount, skippedRepositoryCount), hasFolders: hasFolders, now: now)
+        overview.unreadableLine = unreadableSources.isEmpty ? nil : "Could not read: " + unreadableSources.joined(separator: ", ")
+        return overview
     }
 }

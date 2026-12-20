@@ -31,6 +31,7 @@ public struct InsightScanResult: Equatable, Sendable {
     public var skippedProtectedCount: Int
     public var skippedRepositoryCount: Int
     public var occurrences: [String: [Date]]
+    public var unreadableSources: [String] = []
 
     public init(insights: [Insight], skippedProtectedCount: Int, skippedRepositoryCount: Int = 0, occurrences: [String: [Date]] = [:]) {
         self.insights = insights

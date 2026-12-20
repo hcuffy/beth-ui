@@ -14,7 +14,7 @@ public struct InsightScanner: InsightScanning {
             fileSystem: fileSystem,
             sources: [
                 InsightSkillsSource(claudeFolders: { folders.paths() }),
-                InsightSessionsSource(claudeFolders: { folders.paths() }),
+                InsightSessionsSource(locations: InsightSessionLocations(claudeFolders: { folders.paths() }, homeDirectory: homeDirectory)),
                 InsightGitSource(runner: runner, approvals: approvals),
                 InsightAppsSource(
                     folders: ["/Applications", homeDirectory + "/Applications"], runner: runner,
@@ -36,6 +36,7 @@ public struct InsightScanner: InsightScanning {
         var extraInsights: [Insight] = []
         var extraOccurrences: [String: [Date]] = [:]
         var skippedRepositories = 0
+        var unreadableSources: [String] = []
         var installedTools: InsightInstalledTools?
         for source in sources where source.isEnabled(in: request.sources) {
             guard !Task.isCancelled else { break }
@@ -45,13 +46,16 @@ public struct InsightScanner: InsightScanning {
             extraInsights.append(contentsOf: output.insights)
             extraOccurrences.merge(output.occurrences) { first, _ in first }
             skippedRepositories += output.skippedRepositoryCount
+            unreadableSources += output.unreadableSources
             installedTools = output.installedTools ?? installedTools
         }
         let analysis = InsightAnalyzer.analyze(input)
         var insights = analysis.insights + extraInsights
         if let installedTools { insights = InsightToolCombiner.combine(insights, installed: installedTools, now: now) }
-        return InsightScanResult(
+        var result = InsightScanResult(
             insights: insights, skippedProtectedCount: guarded.skippedProtectedCount,
             skippedRepositoryCount: skippedRepositories, occurrences: analysis.occurrences.merging(extraOccurrences) { _, extra in extra })
+        result.unreadableSources = unreadableSources
+        return result
     }
 }

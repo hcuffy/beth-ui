@@ -12,6 +12,7 @@ struct InsightSourceOutput: Sendable {
     var insights: [Insight] = []
     var occurrences: [String: [Date]] = [:]
     var skippedRepositoryCount = 0
+    var unreadableSources: [String] = []
     var installedTools: InsightInstalledTools?
 }
 

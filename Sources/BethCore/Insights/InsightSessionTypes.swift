@@ -27,6 +27,13 @@ struct InsightSessionEvent: Equatable, Sendable {
 struct InsightParsedSession: Equatable, Sendable {
     var id: String
     var events: [InsightSessionEvent]
+    var tool: InsightSessionTool = .claudeCode
+}
+
+struct InsightScopedEvent: Equatable, Sendable {
+    var session: String
+    var tool: InsightSessionTool
+    var event: InsightSessionEvent
 }
 
 struct InsightSignalOutput: Sendable {
@@ -46,6 +53,7 @@ struct InsightDraft: Sendable {
     var count: Int
     var windowDays: Int
     var examples: [String] = []
+    var tools: [InsightSessionTool] = []
     var hasEstimateBasis = true
 }
 
@@ -62,14 +70,22 @@ struct InsightAnalysisInput: Sendable {
     func insight(from draft: InsightDraft) -> Insight {
         let window = Double(draft.windowDays) * Self.day
         var insight = Insight(
-            kind: draft.kind, signalKey: InsightRedactor.redact(draft.key), title: InsightRedactor.redact(draft.title),
+            kind: draft.kind, signalKey: InsightRedactor.redactKey(draft.key), title: InsightRedactor.redact(draft.title),
             evidence: InsightEvidence(
                 count: draft.count, window: DateInterval(start: now - window, end: now), examples: draft.examples.map(InsightRedactor.redact)),
             createdAt: now)
+        insight.evidence.tools = Array(Set(draft.tools)).sorted()
         if draft.hasEstimateBasis {
             insight.estimatedMinutesPerWeek = InsightEstimate.minutesPerWeek(count: draft.count, window: window, kind: draft.kind)
         }
         return insight
+    }
+
+    func scopedEvents() -> [InsightScopedEvent] {
+        let start = cutoff(days: 30)
+        return (sessions ?? []).flatMap { session in
+            session.events.filter { $0.date >= start }.map { InsightScopedEvent(session: session.id, tool: session.tool, event: $0) }
+        }
     }
 
     func keyedEvents() -> [(session: String, event: InsightSessionEvent)] {
@@ -82,6 +98,6 @@ struct InsightAnalysisInput: Sendable {
 
 enum InsightKeys {
     static func make(_ prefix: String, _ text: String) -> String {
-        InsightRedactor.redact("\(prefix): \(text)")
+        InsightRedactor.redactKey("\(prefix): \(text)")
     }
 }

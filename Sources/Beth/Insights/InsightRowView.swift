@@ -13,6 +13,13 @@ struct InsightRowView: View {
                 Text(verbatim: row.title)
                     .font(.headline)
                 Spacer()
+                if let badge = row.scenarioBadge {
+                    Label(badge, systemImage: "point.3.connected.trianglepath.dotted")
+                        .font(.caption)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.tint.opacity(0.18), in: .capsule)
+                }
                 Text(verbatim: row.kindTitle)
                     .font(.caption)
                     .padding(.horizontal, 6)

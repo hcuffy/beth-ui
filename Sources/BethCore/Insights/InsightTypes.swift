@@ -8,6 +8,20 @@ public enum InsightKind: String, Codable, CaseIterable, Sendable {
     case installApp
     case automateStep
     case fixRecurringFailure
+    case repeatedWorkflow
+    case recurringCorrection
+    case failureGuardrail
+    case periodicCheck
+
+    public var scenarioCategory: String? {
+        switch self {
+        case .repeatedWorkflow: "Repeated workflow"
+        case .recurringCorrection: "Recurring correction"
+        case .failureGuardrail: "Failing command"
+        case .periodicCheck: "Periodic check"
+        default: nil
+        }
+    }
 
     public var title: String {
         switch self {
@@ -17,6 +31,10 @@ public enum InsightKind: String, Codable, CaseIterable, Sendable {
         case .installApp: "Install an app"
         case .automateStep: "Automate a step"
         case .fixRecurringFailure: "Fix a recurring failure"
+        case .repeatedWorkflow: "Create a reusable workflow"
+        case .recurringCorrection: "Encode a rule"
+        case .failureGuardrail: "Add a guardrail"
+        case .periodicCheck: "Make it a routine"
         }
     }
 }
@@ -49,11 +67,20 @@ public struct InsightEvidence: Codable, Equatable, Sendable {
     public var count: Int
     public var window: DateInterval
     public var examples: [String]
+    public var tools: [InsightSessionTool] = []
 
     public init(count: Int, window: DateInterval, examples: [String]) {
         self.count = count
         self.window = window
         self.examples = Array(examples.prefix(3))
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        count = try container.decode(Int.self, forKey: .count)
+        window = try container.decode(DateInterval.self, forKey: .window)
+        examples = try container.decode([String].self, forKey: .examples)
+        tools = try container.decodeIfPresent([InsightSessionTool].self, forKey: .tools) ?? []
     }
 }
 
@@ -126,7 +153,7 @@ public struct Insight: Codable, Equatable, Identifiable, Sendable {
 extension Insight {
     func sanitized() -> Insight {
         var copy = self
-        copy.signalKey = InsightRedactor.redact(signalKey)
+        copy.signalKey = InsightRedactor.redactKey(signalKey)
         copy.title = InsightRedactor.redact(title)
         copy.evidence.examples = evidence.examples.prefix(3).map(InsightRedactor.redact)
         copy.id = InsightIdentity.id(kind: kind, signalKey: copy.signalKey)
