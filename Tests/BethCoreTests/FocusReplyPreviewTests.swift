@@ -19,8 +19,9 @@ struct FocusReplyPreviewTests {
         fixture.store.setEnabled(true)
         await fixture.receive("Write report")
         let preview = fixture.store.replyPreview
-        let expected = FocusReplyTemplate.text(
-            for: FocusReplyContext(timer: fixture.store.timerState, timeZone: TimeZone(identifier: "UTC") ?? .current))
+        var context = FocusReplyContext(timer: fixture.store.timerState, timeZone: TimeZone(identifier: "UTC") ?? .current)
+        context.includesTaskName = true
+        let expected = FocusReplyTemplate.text(for: context)
         #expect(!preview.usesSampleTask)
         #expect(preview.text == expected)
         #expect(preview.text.contains("Working on Write report"))
@@ -43,23 +44,23 @@ struct FocusReplyPreviewTests {
         #expect(sent.text.contains("I will notify him."))
     }
 
-    @Test func taskNameAndSpokenRemindersAreOnByDefaultAndPersist() throws {
+    @Test func taskNameIsOffAndSpokenRemindersAreOnByDefaultAndPersist() throws {
         let suite = "io.github.hcuffy.beth.tests.focus-prefs-\(UUID().uuidString)"
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let defaults = try #require(UserDefaults(suiteName: suite))
         let settings = AppSettings(userDefaults: defaults)
-        #expect(settings.focusIncludesTaskName)
+        #expect(!settings.focusIncludesTaskName)
         #expect(settings.focusSpeaksReminders)
-        settings.focusIncludesTaskName = false
+        settings.focusIncludesTaskName = true
         settings.focusSpeaksReminders = false
         let reloaded = AppSettings(userDefaults: defaults)
-        #expect(!reloaded.focusIncludesTaskName)
+        #expect(reloaded.focusIncludesTaskName)
         #expect(!reloaded.focusSpeaksReminders)
     }
 
-    @Test func withoutTheTaskNameTheTemplateKeepsTheHim() {
-        var context = FocusReplyContext(timer: .running(taskName: "Write report", startTime: nil), ownerName: "Sam")
-        context.includesTaskName = false
+    @Test func theTemplateOmitsTheTaskNameByDefault() {
+        let context = FocusReplyContext(timer: .running(taskName: "Write report", startTime: nil), ownerName: "Sam")
+        #expect(!context.includesTaskName)
         #expect(FocusReplyTemplate.text(for: context) == "Hey, Sam's currently focused right now. I will notify him. My name is Beth, by the way.")
     }
 }

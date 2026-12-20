@@ -54,8 +54,10 @@ extension SlackClient: SlackDirectMessaging {
         do {
             let listed = try await listConversations(types: "im")
             let direct = listed.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
-            return SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit).map {
-                SlackDirectChannel(id: $0.id, userId: $0.user, updated: SlackUnreadSelector.seconds(fromUpdated: $0.updated))
+            return SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit).map { wire in
+                var channel = SlackDirectChannel(id: wire.id, userId: wire.user, updated: SlackUnreadSelector.seconds(fromUpdated: wire.updated))
+                channel.isExtShared = wire.isExtShared ?? false
+                return channel
             }
         } catch {
             throw Self.slackError(error)

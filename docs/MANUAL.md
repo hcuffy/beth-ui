@@ -329,9 +329,9 @@ When you read a message in Slack, it leaves Beth at the next check. When you ope
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused, which TMetric task you work on and since when (or only that you are focused when no timer runs), and that Beth will notify you. The note reads: "Hey, Sam's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way." (with your own first name instead of Sam).
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam's currently focused right now. I will notify him. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam's currently focused right now. Working on <task> since <time>, I will notify him. My name is Beth, by the way."
 
-Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. The note includes your running TMetric task name and its start time. Turn off "Include task name" (on by default) to send only that you are focused. It does not answer group messages, channels, bots or Slackbot, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
+Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
 This needs the optional Slack user token scope `chat:write`. When you turn Focus on, Beth checks the scopes of the token. Without `chat:write` it sends nothing and says so in the panel and in Settings. After you add the scope, or fix any other Slack problem, press "Check again" in the panel or in Settings.
 
@@ -434,7 +434,7 @@ What Beth reads:
 
 Beth finds your Claude config folders by looking for `.claude` and `.claude-*` in your home folder. Besides those and the AI session places above, it reads no other file in your home folder.
 
-You choose the folders in Settings → Insights. Use "Add projects folder" or "Add folder…". The list starts empty, and Beth reads nothing outside the folders you add. You can turn off each of the four sources on its own. "AI sessions" is one switch for all four tools.
+You choose the folders in Settings → Insights. Use "Add projects folder" or "Add folder…". The list starts empty. The folders you add only set where Beth reads git history and project skills. AI sessions (`~/.claude`, `~/.cursor`, `~/.codex`, `~/.t3`), global skills and installed apps follow their own switches and are read even when you add no folders. You can turn off each of the four sources on its own. "AI sessions" is one switch for all four tools.
 
 What Beth never reads:
 - Files and folders named `.env` or `.env.*`, `.netrc`, `.npmrc`, `.pypirc`, `kubeconfig`, `.ssh`, `.aws`, `.gnupg`, `.kube`, and `gh` inside `.config`

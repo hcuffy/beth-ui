@@ -66,7 +66,7 @@ public final class InsightGuardedFileSystem: Sendable {
 
     public func readablePath(_ path: String) -> String? {
         guard isAllowed(path), base.modificationDate(at: path) != nil else { return nil }
-        return path
+        return base.resolvedPath(of: path)
     }
 
     public func readableSize(at path: String) -> Int? {

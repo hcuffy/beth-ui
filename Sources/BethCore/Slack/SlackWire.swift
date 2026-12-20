@@ -22,6 +22,7 @@ struct SlackChannelWire: Decodable, Equatable, Sendable {
     var user: String?
     var name: String?
     var isMpim: Bool?
+    var isExtShared: Bool?
     var updated: Double?
     var unreadCountDisplay: Int?
     var lastRead: String?

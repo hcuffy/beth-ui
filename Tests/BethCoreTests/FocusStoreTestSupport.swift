@@ -19,6 +19,7 @@ struct FocusStoreFixture {
         let directory = existing ?? NSTemporaryDirectory() + "beth-focus-store-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let settings = AppSettings(userDefaults: defaults)
+        settings.focusIncludesTaskName = true
         let client = FakeFocusSlack()
         let clock = FocusTestClock()
         var dependencies = FocusStoreDependencies(

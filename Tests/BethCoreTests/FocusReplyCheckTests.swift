@@ -10,7 +10,7 @@ struct FocusReplyCheckTests {
         FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: FocusFixtures.ownUserId)
     }
 
-    @Test func henrysReplyAfterTheIncomingMessageClearsTheEntry() {
+    @Test func ownReplyAfterTheIncomingMessageClearsTheEntry() {
         #expect(replied([FocusFixtures.own("1800000100.000100")]))
     }
 
@@ -18,7 +18,7 @@ struct FocusReplyCheckTests {
         #expect(!replied([FocusFixtures.own("1800000060.000100")]))
     }
 
-    @Test func henrysMessageBeforeTheIncomingMessageDoesNotClearTheEntry() {
+    @Test func ownMessageBeforeTheIncomingMessageDoesNotClearTheEntry() {
         #expect(!replied([FocusFixtures.own("1800000040.000100")]))
     }
 

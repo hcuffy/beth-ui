@@ -6,7 +6,7 @@ enum InsightErrorLine {
     static func first(in text: String) -> String? {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         guard let first = lines.first(where: { !$0.isEmpty && !$0.hasPrefix("Exit code") }) else { return nil }
-        let numberless = first.replacing(/[0-9]+/, with: "N")
+        let numberless = InsightRedactor.redactKey(first).replacing(/[0-9]+/, with: "N")
         return String(numberless.prefix(maximumLength))
     }
 }

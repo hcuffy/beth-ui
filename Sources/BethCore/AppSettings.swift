@@ -223,7 +223,7 @@ public final class AppSettings {
         mutedUntil = userDefaults.object(forKey: Self.mutedUntilKey) as? Date
         notifyOnSlack = userDefaults.object(forKey: Self.notifySlackKey) as? Bool ?? true
         focusAutoReplyEnabled = userDefaults.bool(forKey: Self.focusAutoReplyKey)
-        focusIncludesTaskName = userDefaults.object(forKey: Self.focusIncludesTaskNameKey) as? Bool ?? true
+        focusIncludesTaskName = userDefaults.object(forKey: Self.focusIncludesTaskNameKey) as? Bool ?? false
         focusSpeaksReminders = userDefaults.object(forKey: Self.focusSpeaksRemindersKey) as? Bool ?? true
         notifyOnMcpWidgetChanges = userDefaults.object(forKey: Self.notifyMcpWidgetKey) as? Bool ?? true
         slackNotificationPreview = userDefaults.bool(forKey: Self.slackNotificationPreviewKey)

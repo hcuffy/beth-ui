@@ -76,7 +76,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
             grantedScopes: storage.withLock { $0.scopes })
     }
 
-    func firstName(ofUserId userId: String) async -> String? { "Henry" }
+    func firstName(ofUserId userId: String) async -> String? { "Alex" }
 
     func displayName(ofUserId userId: String) async -> String {
         storage.withLock { $0.names[userId] ?? "Unknown" }

@@ -12,7 +12,7 @@ enum FocusDirectMessageFilter {
     static let slackbotUserId = "USLACKBOT"
 
     static func isEligible(_ channel: SlackDirectChannel, ownUserId: String) -> Bool {
-        guard channel.id.hasPrefix("D"), let otherUserId = channel.userId else { return false }
+        guard channel.id.hasPrefix("D"), !channel.isExtShared, let otherUserId = channel.userId else { return false }
         return otherUserId != ownUserId && otherUserId != slackbotUserId
     }
 

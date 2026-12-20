@@ -11,7 +11,7 @@ public enum InsightPathPolicy {
     public static func isProtectedName(_ name: String) -> Bool {
         let lowered = name.lowercased()
         guard !lowered.isEmpty else { return false }
-        if exactNames.contains(lowered) { return true }
+        if exactNames.contains(lowered) || SecretDetector.isSecretLikePath(lowered) { return true }
         if suffixes.contains(where: { lowered.hasSuffix($0) }) { return true }
         if prefixes.contains(where: { lowered.hasPrefix($0) }) { return true }
         if fragments.contains(where: { lowered.contains($0) }) { return true }

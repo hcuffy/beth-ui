@@ -9,8 +9,9 @@ enum InsightText {
     private static let correctionPhrases = [["not", "that"], ["i", "said"]]
 
     static func normalizedWords(_ text: String, limit: Int = 12) -> [String] {
-        let kept = text.split(whereSeparator: \.isWhitespace).map(String.init).filter { word in
-            !SecretDetector.isSecretLikeValue(word) && !word.lowercased().hasPrefix("http") && !word.contains("/")
+        let kept = InsightRedactor.hidingSecrets(text).split(whereSeparator: \.isWhitespace).map(String.init).filter { word in
+            !word.contains(InsightRedactor.hiddenMarker) && !SecretDetector.isSecretLikeValue(word) && !word.lowercased().hasPrefix("http")
+                && !word.contains("/")
         }
         let folded = kept.joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         let letters = folded.map { $0.isLetter ? $0 : " " }
