@@ -447,6 +447,14 @@ Beth does not open these, and does not check their size. It only counts them. Th
 
 Everything stays on your Mac. Nothing is uploaded. Beth keeps counts, short labels and file paths, with anything that looks like a secret replaced by `[hidden]` or left out. It does not keep the text of your prompts or answers. The only thing that leaves Beth is what you send with Send to Claude, after you confirm it.
 
+Privacy Guard: before Beth keeps a title, a label or an example, it swaps personal data for placeholders. It runs on this Mac only. Nothing is downloaded or sent. Settings → Insights → Privacy Guard (shown when Insights is on):
+- "Mask personal data" (on by default) masks email addresses (`<EMAIL_ADDRESS_1>`), phone numbers (`<PHONE_NUMBER_1>`), payment card numbers (`<CREDIT_CARD_1>`), IBANs (`<IBAN_1>`), US Social Security numbers (`<US_SSN_1>`) and IP addresses (`<IP_ADDRESS_1>`). Card numbers must pass the Luhn check and IBANs the ISO 13616 check, so random digits stay visible. Dates, times, version numbers, ports, line numbers and `127.0.0.1` are left alone.
+- "Mask names of people and places" (on by default) uses Apple's on-device language model to find names (`<PERSON_1>`) and places (`<LOCATION_1>`). Words that look like code (file paths, `camelCase`, `snake_case`, keywords) and all-lowercase text are skipped. The model can miss a name or flag a wrong word.
+- The same value gets the same placeholder inside one title and its examples, so an idea stays readable. The numbers can differ between two ideas.
+- "Always mask these terms" masks your own words (a client or project name) as `<DENY_1>`, ignoring upper and lower case, whole words only. It works even when the two switches above are off.
+- "Never mask these terms" keeps a value you list visible when it matches exactly (ignoring case), for example a public support address or a city. An always-mask term wins over a never-mask term. A never-mask term never changes how secrets are hidden: tokens, passwords and secret file names are always replaced by `[hidden]`.
+- Limits: phone numbers need a `+` country code or a US format like `(212) 555-0142`. US Social Security numbers need dashes. Images and other binary content are not scanned. Beth does not find names inside words like `john_smith`.
+
 Workflow ideas: Beth counts the same thing happening in several sessions, across tools, and suggests one fix for each:
 - "Repeated workflow" (Create a reusable workflow): the same two steps in a row in at least 3 sessions. Suggests a reusable skill or workflow.
 - "Recurring correction" (Encode a rule): you correct your agents the same way ("don't use …", "use … instead", "no, …") at least 3 times in at least 2 sessions. Suggests a line in `AGENTS.md`, a lint rule or a skill update.
@@ -504,7 +512,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Calendar: reminders, lead time and which calendars to include.
 - Voice: voice input, push-to-talk key, language and permissions.
 - Remote connector: the connector, its token, tools and call log.
-- Insights: the on/off switch, sources, schedule and folders.
+- Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 
 ### Models
 

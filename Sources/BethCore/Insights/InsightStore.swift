@@ -92,6 +92,7 @@ public final class InsightStore {
         isScanning = true
         scanGeneration += 1
         let generation = scanGeneration
+        InsightPrivacyGuard.apply(settings.privacyConfiguration)
         var request = settings.scanRequest
         request.trackedSignalKeys = trackedSignalKeys
         let task = Task { [scanner] in await scanner.scan(request: request) }
@@ -111,6 +112,7 @@ public final class InsightStore {
 
     public func apply(_ result: InsightScanResult) {
         let now = clock()
+        InsightPrivacyGuard.apply(settings.privacyConfiguration)
         insights = InsightMerger.merge(existing: insights, scanned: result.insights.map { $0.sanitized() }, now: now)
         skippedProtectedCount = result.skippedProtectedCount
         skippedRepositoryCount = result.skippedRepositoryCount
