@@ -2,7 +2,7 @@ import Foundation
 
 enum PIIMatchResolver {
     static func resolve(_ candidates: [PIIMatch], in text: String) -> [PIIMatch] {
-        let denyMatches = candidates.filter { $0.kind == .denyTerm }
+        let denyMatches = unionOfOverlappingDenies(candidates.filter { $0.kind == .denyTerm }, in: text)
         var accepted = disjoint(candidates.filter { $0.kind != .denyTerm }, in: text)
         var acceptedDenies: [PIIMatch] = []
         for deny in longestFirst(denyMatches, in: text) where !acceptedDenies.contains(where: { $0.range.overlaps(deny.range) }) {
@@ -16,6 +16,19 @@ enum PIIMatchResolver {
         }
         let combined = disjoint(accepted + acceptedDenies, in: text)
         return combined.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    private static func unionOfOverlappingDenies(_ denies: [PIIMatch], in text: String) -> [PIIMatch] {
+        var unions: [PIIMatch] = []
+        for deny in denies.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+            guard let last = unions.last, last.range.overlaps(deny.range) else {
+                unions.append(deny)
+                continue
+            }
+            let range = last.range.lowerBound..<max(last.range.upperBound, deny.range.upperBound)
+            unions[unions.count - 1] = PIIMatch(range: range, kind: .denyTerm, canonicalValue: text[range].lowercased())
+        }
+        return unions
     }
 
     private static func merged(_ deny: PIIMatch, with overlapped: [PIIMatch], in text: String) -> PIIMatch {

@@ -106,4 +106,16 @@ struct InsightPrivacyReviewFixTests {
             #expect(redact(text, configuration: configuration) == text)
         }
     }
+
+    @Test func particleSurnamesAreMaskedWithAndWithoutAFirstName() {
+        let configuration = PrivacyGuardConfiguration()
+        #expect(redact("Ask Pieter van der Berg about it", configuration: configuration) == "Ask <PERSON_1> about it")
+        #expect(redact("met van der Berg today", configuration: configuration) == "met <PERSON_1> today")
+    }
+
+    @Test func overlappingDenyTermsMergeIntoOneMask() {
+        let configuration = PrivacyGuardConfiguration(redactsNames: false, denyTerms: ["foo bar", "bar baz"])
+        #expect(redact("x foo bar baz y", configuration: configuration) == "x <DENY_1> y")
+        #expect(redact("foo bar and bar baz and foo bar baz", configuration: configuration) == "<DENY_1> and <DENY_2> and <DENY_3>")
+    }
 }

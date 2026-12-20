@@ -25,7 +25,8 @@ enum PIINameDetector {
         let options: NLTagger.Options = [.omitWhitespace, .omitPunctuation, .omitOther, .joinNames]
         tagger.enumerateTags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType, options: options) { tag, range in
             guard let tag, let kind = entityKind(for: tag), isPlausibleName(range, in: text) else { return true }
-            found.append(PIIMatch(range: range, kind: kind, canonicalValue: text[range].lowercased()))
+            let fullRange = kind == .person ? includingLeadingParticles(range, in: text) : range
+            found.append(PIIMatch(range: fullRange, kind: kind, canonicalValue: text[fullRange].lowercased()))
             return true
         }
         return mergingAcrossInitials(found, in: text)
@@ -49,7 +50,27 @@ enum PIINameDetector {
     private static func dominantLanguage(of text: String) -> NLLanguage {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
-        return recognizer.dominantLanguage ?? .english
+        guard let detected = recognizer.dominantLanguage, NLTagger.availableTagSchemes(for: .word, language: detected).contains(.nameType) else {
+            return .english
+        }
+        return detected
+    }
+
+    private static func includingLeadingParticles(_ range: Range<String.Index>, in text: String) -> Range<String.Index> {
+        var lower = range.lowerBound
+        while let particleStart = precedingParticleStart(before: lower, in: text) { lower = particleStart }
+        return lower..<range.upperBound
+    }
+
+    private static func precedingParticleStart(before index: String.Index, in text: String) -> String.Index? {
+        var wordEnd = index
+        while wordEnd > text.startIndex, text[text.index(before: wordEnd)] == " " { wordEnd = text.index(before: wordEnd) }
+        guard wordEnd < index else { return nil }
+        var wordStart = wordEnd
+        while wordStart > text.startIndex, text[text.index(before: wordStart)].isLetter { wordStart = text.index(before: wordStart) }
+        let word = text[wordStart..<wordEnd]
+        guard nameParticles.contains(String(word)), word.allSatisfy(\.isLowercase) else { return nil }
+        return wordStart
     }
 
     private static func entityKind(for tag: NLTag) -> PIIEntityKind? {
