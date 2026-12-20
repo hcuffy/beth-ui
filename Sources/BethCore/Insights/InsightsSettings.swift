@@ -12,6 +12,13 @@ public final class InsightsSettings {
     private static let scheduleKey = "insightsSchedule"
     private static let rootsKey = "insightsRoots"
     private static let lastScanKey = "insightsLastScanDate"
+    private static let personalDataKey = "insightsPIIRedactionEnabled"
+    private static let namesKey = "insightsNameRedactionEnabled"
+    private static let denyTermsKey = "insightsPrivacyDenyTerms"
+    private static let allowTermsKey = "insightsPrivacyAllowTerms"
+
+    static let maximumTermLength = 80
+    static let maximumTermCount = 200
 
     @ObservationIgnored private let userDefaults: UserDefaults
 
@@ -39,6 +46,16 @@ public final class InsightsSettings {
         didSet { userDefaults.set(schedule.rawValue, forKey: Self.scheduleKey) }
     }
 
+    public var redactsPersonalData: Bool {
+        didSet { userDefaults.set(redactsPersonalData, forKey: Self.personalDataKey) }
+    }
+
+    public var redactsNames: Bool {
+        didSet { userDefaults.set(redactsNames, forKey: Self.namesKey) }
+    }
+
+    public private(set) var denyTerms: [String]
+    public private(set) var allowTerms: [String]
     public private(set) var roots: [String]
 
     public var lastScanDate: Date? {
@@ -54,6 +71,10 @@ public final class InsightsSettings {
         scansApps = userDefaults.object(forKey: Self.appsKey) as? Bool ?? true
         schedule = userDefaults.string(forKey: Self.scheduleKey).flatMap(InsightSchedule.init(rawValue:)) ?? .manualOnly
         roots = userDefaults.stringArray(forKey: Self.rootsKey) ?? []
+        redactsPersonalData = userDefaults.object(forKey: Self.personalDataKey) as? Bool ?? true
+        redactsNames = userDefaults.object(forKey: Self.namesKey) as? Bool ?? true
+        denyTerms = userDefaults.stringArray(forKey: Self.denyTermsKey) ?? []
+        allowTerms = userDefaults.stringArray(forKey: Self.allowTermsKey) ?? []
         lastScanDate = userDefaults.object(forKey: Self.lastScanKey) as? Date
     }
 
@@ -71,6 +92,43 @@ public final class InsightsSettings {
     public func removeRoot(_ path: String) {
         roots.removeAll { $0 == path }
         userDefaults.set(roots, forKey: Self.rootsKey)
+    }
+
+    public var privacyConfiguration: PrivacyGuardConfiguration {
+        PrivacyGuardConfiguration(redactsPersonalData: redactsPersonalData, redactsNames: redactsNames, denyTerms: denyTerms, allowTerms: allowTerms)
+    }
+
+    @discardableResult
+    public func addDenyTerm(_ term: String) -> Bool {
+        guard let added = Self.adding(term, to: denyTerms) else { return false }
+        denyTerms = added
+        userDefaults.set(denyTerms, forKey: Self.denyTermsKey)
+        return true
+    }
+
+    public func removeDenyTerm(_ term: String) {
+        denyTerms.removeAll { $0 == term }
+        userDefaults.set(denyTerms, forKey: Self.denyTermsKey)
+    }
+
+    @discardableResult
+    public func addAllowTerm(_ term: String) -> Bool {
+        guard let added = Self.adding(term, to: allowTerms) else { return false }
+        allowTerms = added
+        userDefaults.set(allowTerms, forKey: Self.allowTermsKey)
+        return true
+    }
+
+    public func removeAllowTerm(_ term: String) {
+        allowTerms.removeAll { $0 == term }
+        userDefaults.set(allowTerms, forKey: Self.allowTermsKey)
+    }
+
+    private static func adding(_ term: String, to terms: [String]) -> [String]? {
+        let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= maximumTermLength, terms.count < maximumTermCount else { return nil }
+        guard !terms.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else { return nil }
+        return terms + [trimmed]
     }
 
     public func isDue(now: Date) -> Bool {

@@ -30,6 +30,7 @@ struct InsightsSettingsView: View {
                 sourcesSection
                 scheduleSection
                 foldersSection
+                InsightsPrivacyGuardSection(settings: settings)
             }
         }
         .formStyle(.grouped)

@@ -6,11 +6,23 @@ public enum InsightRedactor {
     public static let maximumKeyLength = 400
 
     public static func redact(_ text: String) -> String {
-        truncated(hidingSecrets(text), to: maximumLength)
+        redact(text, configuration: InsightPrivacyGuard.current, session: InsightRedactionSession())
+    }
+
+    public static func redact(_ text: String, configuration: PrivacyGuardConfiguration, session: InsightRedactionSession) -> String {
+        truncated(maskingPersonalData(hidingSecrets(text), configuration: configuration, session: session), to: maximumLength)
     }
 
     public static func redactKey(_ text: String) -> String {
-        truncated(hidingSecrets(text), to: maximumKeyLength)
+        redactKey(text, configuration: InsightPrivacyGuard.current, session: InsightRedactionSession())
+    }
+
+    public static func redactKey(_ text: String, configuration: PrivacyGuardConfiguration, session: InsightRedactionSession) -> String {
+        truncated(maskingPersonalData(hidingSecrets(text), configuration: configuration, session: session), to: maximumKeyLength)
+    }
+
+    private static func maskingPersonalData(_ text: String, configuration: PrivacyGuardConfiguration, session: InsightRedactionSession) -> String {
+        InsightPIIRedactor(configuration: configuration).redact(text, session: session)
     }
 
     static func hidingSecrets(_ text: String) -> String {
@@ -32,7 +44,8 @@ public enum InsightRedactor {
 
     private static func truncated(_ text: String, to length: Int) -> String {
         guard text.count > length else { return text }
-        return String(text.prefix(length)).trimmingCharacters(in: .whitespaces)
+        let cut = String(text.prefix(length)).replacing(/<[A-Z_0-9]*$/, with: "")
+        return cut.trimmingCharacters(in: .whitespaces)
     }
 
     private static func redactWord(_ word: String) -> String {
