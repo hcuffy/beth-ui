@@ -179,7 +179,7 @@ Keys in the list:
 - J and K move down and up
 - ↵ does the main thing for that row (Jump, Start or Open), and ⌘↵ shows it in its own section
 - E marks it done, H snoozes it for one hour
-- S opens Start task, T starts or stops the TMetric timer. Beth asks first before it stops a running timer.
+- S opens Start task, T starts or stops the TMetric timer. Beth asks first before it stops a running timer, and names the task that is running.
 - / jumps to the filter, Esc clears it
 
 On a "Waiting for your reply" row, only ↵, ⌘↵ and E work. S, T and H do nothing there. E dismisses it (see [Focus auto-reply](#focus-auto-reply)). The shortcut bar at the bottom shows only the keys that work for the selected row.

@@ -56,6 +56,8 @@ struct InboxListView: View {
         .confirmationDialog("Stop the timer?", isPresented: $isConfirmingTimerStop) {
             Button("Stop timer", role: .destructive) { context.stopTimer() }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: stopMessage)
         }
     }
 
@@ -202,6 +204,11 @@ struct InboxListView: View {
             timerCandidate = item
         }
         return .handled
+    }
+
+    private var stopMessage: String {
+        let name = ControlCharacterSanitizer.singleLine(context.tmetric.timer?.taskName ?? "").trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "The running timer will stop." : "The timer for \"\(name)\" will stop."
     }
 
     private var isConfirmingTimer: Binding<Bool> {

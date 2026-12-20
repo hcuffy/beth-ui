@@ -81,12 +81,9 @@ private struct FocusReplyStyleFields: View {
         }
         .tooltip("Used when the reply speaks about you and when it says Beth will notify you.")
         VStack(alignment: .leading, spacing: 4) {
-            TextField(
-                "Reply text", text: $style.template, prompt: Text(FocusReplyTemplate.defaultTemplate), axis: .vertical
-            )
-            .lineLimit(2...5)
-            .textFieldStyle(.roundedBorder)
-            Text("Empty uses the default text. Fill in \(FocusReplyTemplate.placeholders.joined(separator: ", ")) where you want them.")
+            TextField("Reply text", text: $style.template, prompt: Text(FocusReplyTemplate.defaultTemplate))
+                .textFieldStyle(.roundedBorder)
+            Text("One line. Empty uses the default text. Fill in \(FocusReplyTemplate.placeholders.joined(separator: ", ")) where you want them.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if style.customTemplate != nil {

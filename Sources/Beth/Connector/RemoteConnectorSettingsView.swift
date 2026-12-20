@@ -63,6 +63,7 @@ struct RemoteConnectorSettingsView: View {
                 .onChange(of: isPortFocused) { _, isFocused in
                     if !isFocused { applyPort() }
                 }
+                .onDisappear { applyPort() }
             if let message = ConnectorSettings.portMessage(portText) {
                 Text(message).font(.caption).foregroundStyle(.red)
             }

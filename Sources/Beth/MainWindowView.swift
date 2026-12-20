@@ -23,6 +23,9 @@ struct MainWindowView: View {
     @Environment(GitActionsStore.self) private var gitActions
     @State private var commandInstall = BethCommandInstallModel()
     @State private var paletteFocus = PaletteFocusMemory()
+    @State var columnVisibility: NavigationSplitViewVisibility = .all
+    @State var sidebarFocusToRestore = false
+    @FocusState var isSidebarFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -106,7 +109,7 @@ struct MainWindowView: View {
         }
     }
 
-    var paletteContext: PaletteContext {
+    private var paletteContext: PaletteContext {
         PaletteContext(
             appModel: appModel, opener: opener, settings: settings, projectsStore: projectsStore, coordinator: coordinator,
             tasksCoordinator: tasksCoordinator, mcpStore: mcpStore, mcpWidgets: mcpWidgets, pluginsStore: pluginsStore,
