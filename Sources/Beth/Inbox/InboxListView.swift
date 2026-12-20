@@ -6,6 +6,7 @@ struct InboxListView: View {
     @Bindable var appModel: AppModel
     @State private var filterText = ""
     @State private var timerCandidate: WorkItem?
+    @State private var isConfirmingTimerStop = false
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
@@ -50,6 +51,10 @@ struct InboxListView: View {
         }
         .confirmationDialog(timerTitle, isPresented: isConfirmingTimer, presenting: timerCandidate) { item in
             Button("Start timer") { context.startTimer(for: item) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Stop the timer?", isPresented: $isConfirmingTimerStop) {
+            Button("Stop timer", role: .destructive) { context.stopTimer() }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -171,7 +176,7 @@ struct InboxListView: View {
     }
 
     private func perform(_ key: String, on entry: InboxEntry, in entries: [InboxEntry]) -> KeyPress.Result {
-        guard entry.reason != .focusPending || ["t", "s", "e"].contains(key) else { return .ignored }
+        guard InboxKeyPolicy.allows(key: key, for: entry.reason) else { return .ignored }
         switch key {
         case "e":
             triage(entry, in: entries) { context.markDone(entry) }
@@ -187,13 +192,15 @@ struct InboxListView: View {
     }
 
     private func toggleTimer(for entry: InboxEntry) -> KeyPress.Result {
-        guard context.hasTimer else { return .ignored }
-        if context.tmetric.timer != nil {
-            context.stopTimer()
-            return .handled
+        switch InboxKeyPolicy.timerAction(hasTimerAccount: context.hasTimer, isTimerRunning: context.tmetric.timer != nil) {
+        case .ignore:
+            return .ignored
+        case .confirmStop:
+            isConfirmingTimerStop = true
+        case .confirmStart:
+            guard let item = context.workItem(of: entry) else { return .ignored }
+            timerCandidate = item
         }
-        guard let item = context.workItem(of: entry) else { return .ignored }
-        timerCandidate = item
         return .handled
     }
 

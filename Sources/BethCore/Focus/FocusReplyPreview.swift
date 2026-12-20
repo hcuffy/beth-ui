@@ -25,6 +25,9 @@ extension FocusStore {
 
     func replyContext(timer: FocusTimerState, ownerName: String?) -> FocusReplyContext {
         var replyContext = FocusReplyContext(timer: timer, ownerName: ownerName, timeZone: dependencies.timeZone)
+        replyContext.locale = dependencies.locale
+        replyContext.pronoun = settings.focusReply.pronoun
+        replyContext.customTemplate = settings.focusReply.customTemplate
         replyContext.includesTaskName = settings.focusIncludesTaskName
         return replyContext
     }

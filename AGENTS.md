@@ -52,7 +52,7 @@ Every change that a person can see in the app also updates [`docs/MANUAL.md`](do
 
 `make lint` enforces these with `scripts/checkSecurityInvariants.sh`. Change a rule only together with a DECISIONS.md entry.
 
-- Processes start only through `CommandRunner` / `ProcessExecution`, the MCP stdio transport, or the reviewed `open` call. Argument arrays only, never a shell string. A shell with `-c` only in `TerminalLaunch` and `ExecutableSearchPath`, with values passed as `$1`, `$2`.
+- Processes start only through `CommandRunner` / `ProcessExecution`, or the MCP stdio transport. Argument arrays only, never a shell string. A shell with `-c` only in `TerminalLaunch` and `ExecutableSearchPath`, with values passed as `$1`, `$2`.
 - Git runs only through `GitInvocation`. Reads disable hooks, fsmonitor and the pager. Writes add `core.fsmonitor=false`, and run only in trusted or approved repos. Any repo-local config that can run a program needs approval first. No force push, no `--no-verify`, and no push to protected branches.
 - Secrets go through `SecretDetector` wherever a value is stored or sent out:
   - MCP and custom account import and save (`CustomAccountsStorage` refuses to write a secret-like plain value);

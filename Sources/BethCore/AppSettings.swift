@@ -53,6 +53,7 @@ public final class AppSettings {
     @ObservationIgnored public let connector: ConnectorSettings
     @ObservationIgnored public let insights: InsightsSettings
     @ObservationIgnored public let tasks: TaskSettings
+    @ObservationIgnored public let focusReply: FocusReplySettings
     @ObservationIgnored public let alerts: SectionAlertSettings
     @ObservationIgnored public let ignoredProjects: IgnoredProjectSettings
     @ObservationIgnored public let preferences: AppPreferences
@@ -200,6 +201,7 @@ public final class AppSettings {
         connector = ConnectorSettings(userDefaults: userDefaults)
         insights = InsightsSettings(userDefaults: userDefaults)
         tasks = TaskSettings(userDefaults: userDefaults)
+        focusReply = FocusReplySettings(userDefaults: userDefaults)
         alerts = SectionAlertSettings(userDefaults: userDefaults)
         ignoredProjects = IgnoredProjectSettings(userDefaults: userDefaults)
         preferences = AppPreferences(userDefaults: userDefaults)

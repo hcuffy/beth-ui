@@ -50,9 +50,9 @@ struct SettingsDetailView: View {
         case .accounts:
             AccountsSettingsView(
                 settings: services.settings, secretStore: services.secretStore, customAccountsStore: services.customAccountsStore,
-                tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore, projectsStore: services.projectsStore)
+                tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore)
         case .tasks:
-            TaskLabelsSettingsView(settings: services.settings.tasks)
+            TasksSettingsView(settings: services.settings, projectsStore: services.projectsStore)
         case .agents:
             AgentsSettingsView(
                 settings: services.settings, sessionsStore: services.coordinator.sessionsStore, hooksManager: services.coordinator.hooksManager)

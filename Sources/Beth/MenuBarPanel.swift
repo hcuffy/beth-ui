@@ -29,13 +29,9 @@ struct MenuBarPanel: View {
         .padding(16)
         .frame(width: 360)
         .onAppear {
-            coordinator.openMainWindow = { openWindow(id: "main") }
-            VoiceCoordinator.shared.openMainWindow = { openWindow(id: "main") }
             calendarCoordinator.store.refreshNow()
-            tasksCoordinator.openMainWindow = { openWindow(id: "main") }
             tmetricStore.viewerAppeared()
             tasksCoordinator.store.viewerAppeared()
-            slackCoordinator.openMainWindow = { openWindow(id: "main") }
             slackCoordinator.store.viewerAppeared()
         }
         .onDisappear {
@@ -69,13 +65,14 @@ struct MenuBarPanel: View {
                 NSApplication.shared.activate()
             },
             FooterItem(
-                id: "palette", title: "Palette", tooltip: AppShortcut.commandPalette.tooltip, shortcut: KeyboardShortcut("k", modifiers: .command)
+                id: "palette", title: "Commands", tooltip: AppShortcut.commandPalette.tooltip, shortcut: KeyboardShortcut("k", modifiers: .command),
+                accessibilityLabel: "Command palette"
             ) {
                 openWindow(id: "main")
                 NSApplication.shared.activate()
                 inboxContext.appModel.isPaletteVisible = true
             },
-            FooterItem(id: "terminal", title: "New terminal", tooltip: "Open a new terminal tab in Beth") {
+            FooterItem(id: "terminal", title: "Terminal", tooltip: "Open a new terminal tab in Beth", accessibilityLabel: "New terminal") {
                 openWindow(id: "main")
                 NSApplication.shared.activate()
                 opener.openNewTab()
@@ -172,7 +169,6 @@ private struct FooterItem: Identifiable {
     var shortcut: KeyboardShortcut?
     var accessibilityLabel: String?
     let action: () -> Void
-
 }
 
 extension Array {

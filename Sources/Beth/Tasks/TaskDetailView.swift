@@ -68,8 +68,7 @@ struct TaskDetailView: View {
                 .disabled(TaskLinkPolicy.browserUrl(item.url) == nil)
             if item.kind == .issue {
                 Button("Start task") { coordinator.beginStart(item) }
-                    .keyboardShortcut("s", modifiers: [])
-                    .tooltip(AppShortcut.startTask.tooltip)
+                    .tooltip("Start work on this issue. In the list, press S.")
             }
             if let title = item.source.markReadTitle, item.attention?.notificationIds.isEmpty == false {
                 Button(title) { markRead() }

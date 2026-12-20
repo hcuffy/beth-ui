@@ -10,7 +10,7 @@ enum MenuBarIcon {
             draw(severity: severity, isHighContrast: isHighContrast, in: rect)
             return true
         }
-        image.isTemplate = false
+        image.isTemplate = severity.level == .green
         image.accessibilityDescription = severity.accessibilityLabel
         return image
     }
@@ -34,10 +34,11 @@ enum MenuBarIcon {
 
     private static func draw(severity: MenuBarSeverity, isHighContrast: Bool, in rect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let isTemplate = severity.level == .green
         let center = CGPoint(x: rect.midX, y: rect.midY - 0.8)
         let lineWidth: CGFloat = isHighContrast ? 1.8 : 1.5
         let arcs: [(radius: CGFloat, middleAngle: CGFloat, color: NSColor)] = [
-            (6.6, 180, amberColor), (6.6, 0, greenColor),
+            (6.6, 180, isTemplate ? .black : amberColor), (6.6, 0, isTemplate ? .black : greenColor),
         ]
         for arc in arcs {
             let path = CGMutablePath()
@@ -46,8 +47,9 @@ enum MenuBarIcon {
                 clockwise: false)
             stroke(path, in: context, style: (arc.color.cgColor, lineWidth))
         }
-        drawSweep(in: context, center: center, lineWidth: lineWidth)
-        drawCore(in: context, center: center, color: fillColor(level: severity.level, intensity: severity.intensity, isHighContrast: isHighContrast))
+        drawSweep(in: context, center: center, style: (lineWidth, isTemplate))
+        let color = isTemplate ? NSColor.black : fillColor(level: severity.level, intensity: severity.intensity, isHighContrast: isHighContrast)
+        drawCore(in: context, center: center, style: (severity.level, color, isTemplate))
     }
 
     private static func radians(_ degrees: CGFloat) -> CGFloat { degrees * .pi / 180 }
@@ -62,15 +64,24 @@ enum MenuBarIcon {
         context.restoreGState()
     }
 
-    private static func drawSweep(in context: CGContext, center: CGPoint, lineWidth: CGFloat) {
+    private static func drawSweep(in context: CGContext, center: CGPoint, style: (lineWidth: CGFloat, isTemplate: Bool)) {
         let sweep = CGMutablePath()
         sweep.addArc(center: center, radius: 8.6, startAngle: radians(140), endAngle: radians(40), clockwise: true)
-        let outline = sweep.copy(strokingWithWidth: lineWidth + 0.3, lineCap: .round, lineJoin: .round, miterLimit: 10)
-        let colors = [blueColor.cgColor, amberColor.cgColor, greenColor.cgColor] as CFArray
-        guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 0.55, 1])
-        else { return }
+        let outline = sweep.copy(strokingWithWidth: style.lineWidth + 0.3, lineCap: .round, lineJoin: .round, miterLimit: 10)
         context.saveGState()
         context.addPath(outline)
+        if style.isTemplate {
+            context.setFillColor(NSColor.black.cgColor)
+            context.fillPath()
+            context.restoreGState()
+            return
+        }
+        let colors = [blueColor.cgColor, amberColor.cgColor, greenColor.cgColor] as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 0.55, 1])
+        else {
+            context.restoreGState()
+            return
+        }
         context.clip()
         context.drawLinearGradient(
             gradient, start: CGPoint(x: center.x - 8.6, y: center.y), end: CGPoint(x: center.x + 8.6, y: center.y),
@@ -78,15 +89,68 @@ enum MenuBarIcon {
         context.restoreGState()
     }
 
-    private static func drawCore(in context: CGContext, center: CGPoint, color: NSColor) {
-        let glowColors = [color.withAlphaComponent(0.85).cgColor, color.withAlphaComponent(0).cgColor] as CFArray
-        if let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: glowColors, locations: [0.6, 1]) {
-            context.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: 5.0, options: [])
+    private static func drawCore(in context: CGContext, center: CGPoint, style: (level: SeverityLevel, color: NSColor, isTemplate: Bool)) {
+        if !style.isTemplate {
+            let glowColors = [style.color.withAlphaComponent(0.85).cgColor, style.color.withAlphaComponent(0).cgColor] as CFArray
+            if let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: glowColors, locations: [0.6, 1]) {
+                context.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: 5.0, options: [])
+            }
         }
-        context.setFillColor(color.cgColor)
-        context.fillEllipse(in: CGRect(x: center.x - 3.4, y: center.y - 3.4, width: 6.8, height: 6.8))
-        context.setFillColor(NSColor.white.withAlphaComponent(0.9).cgColor)
-        context.fillEllipse(in: CGRect(x: center.x - 1.7, y: center.y + 0.3, width: 1.6, height: 1.6))
+        context.setFillColor(style.color.cgColor)
+        context.addPath(coreShape(for: style.level, center: center))
+        context.fillPath()
+        drawCoreMark(in: context, center: center, style: (style.level, style.isTemplate))
+    }
+
+    private static func coreShape(for level: SeverityLevel, center: CGPoint) -> CGPath {
+        let path = CGMutablePath()
+        switch level {
+        case .green, .yellow:
+            path.addEllipse(in: CGRect(x: center.x - 3.4, y: center.y - 3.4, width: 6.8, height: 6.8))
+        case .orange:
+            path.move(to: CGPoint(x: center.x, y: center.y + 4.4))
+            path.addLine(to: CGPoint(x: center.x + 4.4, y: center.y))
+            path.addLine(to: CGPoint(x: center.x, y: center.y - 4.4))
+            path.addLine(to: CGPoint(x: center.x - 4.4, y: center.y))
+            path.closeSubpath()
+        case .red:
+            path.move(to: CGPoint(x: center.x, y: center.y + 4.6))
+            path.addLine(to: CGPoint(x: center.x + 4.4, y: center.y - 3.4))
+            path.addLine(to: CGPoint(x: center.x - 4.4, y: center.y - 3.4))
+            path.closeSubpath()
+        }
+        return path
+    }
+
+    private static func drawCoreMark(in context: CGContext, center: CGPoint, style: (level: SeverityLevel, isTemplate: Bool)) {
+        context.saveGState()
+        if style.isTemplate {
+            context.setBlendMode(.clear)
+            context.fillEllipse(in: CGRect(x: center.x - 1.7, y: center.y + 0.3, width: 1.6, height: 1.6))
+            context.restoreGState()
+            return
+        }
+        context.setStrokeColor(NSColor.white.withAlphaComponent(0.95).cgColor)
+        context.setFillColor(NSColor.white.withAlphaComponent(0.95).cgColor)
+        context.setLineWidth(1.2)
+        context.setLineCap(.round)
+        switch style.level {
+        case .green:
+            context.fillEllipse(in: CGRect(x: center.x - 1.7, y: center.y + 0.3, width: 1.6, height: 1.6))
+        case .yellow:
+            context.move(to: CGPoint(x: center.x - 1.8, y: center.y))
+            context.addLine(to: CGPoint(x: center.x - 0.5, y: center.y - 1.4))
+            context.addLine(to: CGPoint(x: center.x + 1.9, y: center.y + 1.5))
+            context.strokePath()
+        case .orange:
+            context.fillEllipse(in: CGRect(x: center.x - 0.8, y: center.y - 0.8, width: 1.6, height: 1.6))
+        case .red:
+            context.move(to: CGPoint(x: center.x, y: center.y + 2.2))
+            context.addLine(to: CGPoint(x: center.x, y: center.y - 0.4))
+            context.strokePath()
+            context.fillEllipse(in: CGRect(x: center.x - 0.6, y: center.y - 2.3, width: 1.2, height: 1.2))
+        }
+        context.restoreGState()
     }
 }
 
@@ -100,7 +164,7 @@ struct MenuBarLabel: View {
         let severity = inboxContext.tasks.settings.alerts.isShown(.agents) ? severity : MenuBarSeverity(counts: [:])
         return HStack(spacing: 4) {
             Image(nsImage: MenuBarIcon.image(severity: severity, isHighContrast: contrast == .increased))
-                .renderingMode(.original)
+                .renderingMode(severity.level == .green ? .template : .original)
             if let badge = MenuBarBadge.text(count: count) {
                 Text(badge)
             }

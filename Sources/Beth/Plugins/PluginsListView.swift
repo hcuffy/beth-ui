@@ -53,10 +53,10 @@ struct PluginsListView: View {
     private var content: some View {
         if let folder = store.selectedFolder?.filtered(matching: searchText) {
             if folder.plugins.isEmpty && folder.standaloneSkills.isEmpty && folder.marketplacePlugins.isEmpty && folder.errors.isEmpty {
-                ContentUnavailableView {
-                    Label(SidebarSection.plugins.emptyTitle, systemImage: SidebarSection.plugins.symbolName)
-                } description: {
-                    Text(SidebarSection.plugins.emptyDescription)
+                if !searchText.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                } else {
+                    emptyFolder
                 }
             } else {
                 list(folder)
@@ -68,6 +68,14 @@ struct PluginsListView: View {
         } else {
             ProgressView()
                 .frame(maxHeight: .infinity)
+        }
+    }
+
+    private var emptyFolder: some View {
+        ContentUnavailableView {
+            Label(SidebarSection.plugins.emptyTitle, systemImage: SidebarSection.plugins.symbolName)
+        } description: {
+            Text(SidebarSection.plugins.emptyDescription)
         }
     }
 

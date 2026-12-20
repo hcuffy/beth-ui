@@ -18,10 +18,7 @@ struct ModelsSettingsView: View {
                     ModelRoleRow(settings: settings, role: role)
                 }
             }
-            Section {
-                @Bindable var bindableSettings = settings
-                Toggle("Enable AI resolve in the conflict resolver", isOn: $bindableSettings.aiResolveEnabled)
-            }
+            AiFeaturesSection(settings: settings)
             Section {
                 Button("Use the Claude Code default for all") {
                     settings.resetModelIds()
@@ -30,6 +27,22 @@ struct ModelsSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+struct AiFeaturesSection: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        @Bindable var tasks = settings.tasks
+        Section {
+            Toggle("AI resolve in the conflict resolver", isOn: $settings.aiResolveEnabled)
+            Toggle("Ask Claude tab on tasks", isOn: $tasks.isAssistantEnabled)
+        } header: {
+            Text("AI features")
+        } footer: {
+            Text("Both are off by default. Each use shows what is sent to the model and waits for your confirmation.")
+        }
     }
 }
 

@@ -35,7 +35,7 @@ forbidden() {
 }
 
 onlyIn "starts a process outside the reviewed runners (use CommandRunner)" 'Process\(\)' \
-  "Sources/Beth/ProjectActionsView.swift Sources/BethCore/CustomAccounts/McpStdioTransport.swift Sources/BethCore/ProcessExecution.swift"
+  "Sources/BethCore/CustomAccounts/McpStdioTransport.swift Sources/BethCore/ProcessExecution.swift"
 onlyIn "runs a shell with -c outside the reviewed launchers" '"-l", "-c"|"-i", "-c"|"/bin/(ba|z)?sh", *"-c"' \
   "Sources/BethCore/TerminalLaunch.swift Sources/BethCore/CustomAccounts/ExecutableSearchPath.swift"
 onlyIn "names the git executable outside GitInvocation" '"/usr/bin/git"|executable: *"git"' "Sources/BethCore/GitInvocation.swift"

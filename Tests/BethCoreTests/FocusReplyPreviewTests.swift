@@ -10,7 +10,7 @@ struct FocusReplyPreviewTests {
         defer { fixture.cleanUp() }
         let preview = fixture.store.replyPreview
         #expect(preview.usesSampleTask)
-        #expect(preview.text.contains("Working on Example task since 09:30"))
+        #expect(preview.text.contains("Working on Example task since 9:30"))
     }
 
     @Test func previewShowsTheRunningTimerExactlyAsTheReplyReadsIt() async throws {
@@ -20,6 +20,7 @@ struct FocusReplyPreviewTests {
         await fixture.receive("Write report")
         let preview = fixture.store.replyPreview
         var context = FocusReplyContext(timer: fixture.store.timerState, timeZone: TimeZone(identifier: "UTC") ?? .current)
+        context.locale = Locale(identifier: "en_GB")
         context.includesTaskName = true
         let expected = FocusReplyTemplate.text(for: context)
         #expect(!preview.usesSampleTask)
@@ -40,8 +41,8 @@ struct FocusReplyPreviewTests {
         await fixture.store.poll()
         let sent = try #require(fixture.client.posts.first)
         #expect(!sent.text.contains("Secret project"))
-        #expect(sent.text.contains("currently focused right now."))
-        #expect(sent.text.contains("I will notify him."))
+        #expect(sent.text.contains("focused right now."))
+        #expect(sent.text.contains("I will notify them."))
     }
 
     @Test func taskNameIsOffAndSpokenRemindersAreOnByDefaultAndPersist() throws {
@@ -58,10 +59,26 @@ struct FocusReplyPreviewTests {
         #expect(!reloaded.focusSpeaksReminders)
     }
 
+    @Test func replyStyleSettingsPersistAndFeedThePreview() throws {
+        let defaults = try #require(UserDefaults(suiteName: "FocusReplyStyleTests-\(UUID().uuidString)"))
+        let settings = AppSettings(userDefaults: defaults)
+        #expect(settings.focusReply.pronoun == .they)
+        #expect(settings.focusReply.customTemplate == nil)
+        settings.focusReply.pronoun = .she
+        settings.focusReply.template = "  {subject} away.  "
+        let reloaded = AppSettings(userDefaults: defaults)
+        #expect(reloaded.focusReply.pronoun == .she)
+        #expect(reloaded.focusReply.customTemplate == "{subject} away.")
+        reloaded.focusReply.template = String(repeating: "a", count: 900)
+        #expect(reloaded.focusReply.template.count == FocusReplyTemplate.maximumLength)
+        reloaded.focusReply.resetTemplate()
+        #expect(reloaded.focusReply.customTemplate == nil)
+    }
+
     @Test func theTemplateOmitsTheTaskNameByDefault() {
         let context = FocusReplyContext(timer: .running(taskName: "Write report", startTime: nil), ownerName: "Sam")
         #expect(!context.includesTaskName)
-        #expect(FocusReplyTemplate.text(for: context) == "Hey, Sam's currently focused right now. I will notify him. My name is Beth, by the way.")
+        #expect(FocusReplyTemplate.text(for: context) == "Hey, Sam is focused right now. I will notify them. My name is Beth, by the way.")
     }
 }
 

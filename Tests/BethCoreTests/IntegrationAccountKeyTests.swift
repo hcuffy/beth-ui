@@ -15,3 +15,21 @@ struct IntegrationAccountKeyTests {
         }
     }
 }
+
+struct IntegrationTokenHintTests {
+    @Test func githubHintNamesNotificationsAndWriteAccess() {
+        let hint = Integration.github.tokenHint
+        #expect(hint.contains("notifications scope"))
+        #expect(hint.contains("Issues read and write"))
+    }
+
+    @Test func gitlabHintNamesTheWriteScope() {
+        #expect(Integration.gitlab.tokenHint.contains("read_api"))
+        #expect(Integration.gitlab.tokenHint.contains("api scope"))
+    }
+
+    @Test func slackHintNamesChatWriteForFocusAutoReply() {
+        #expect(Integration.slack.tokenHint.contains("chat:write"))
+        #expect(Integration.slack.tokenHint.contains("im:write"))
+    }
+}

@@ -50,6 +50,7 @@ struct McpListView: View {
             } actions: {
                 Button("Add or discover servers") {
                     ActivationPolicy.bringToFront()
+                    appModel.settingsTab = .accounts
                     appModel.selection = .settings
                 }
             }

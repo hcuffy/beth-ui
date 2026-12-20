@@ -153,6 +153,16 @@ struct BethApp: App {
         ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
     }
 
+    private func wireMainWindowOpening() {
+        let open: @MainActor @Sendable () -> Void = { [openWindow] in openWindow(id: "main") }
+        coordinator.openMainWindow = open
+        tasksCoordinator.openMainWindow = open
+        slackCoordinator.openMainWindow = open
+        focusCoordinator.openMainWindow = open
+        VoiceCoordinator.shared.openMainWindow = open
+        hotkeyHost.start(openMainWindow: open)
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuBarPanel(
@@ -168,11 +178,7 @@ struct BethApp: App {
                         await connectorHost.shutdown()
                         await mcpStore.shutdownAll()
                     }
-                    coordinator.openMainWindow = { openWindow(id: "main") }
-                    hotkeyHost.start { openWindow(id: "main") }
-                    tasksCoordinator.openMainWindow = { openWindow(id: "main") }
-                    slackCoordinator.openMainWindow = { openWindow(id: "main") }
-                    focusCoordinator.openMainWindow = { openWindow(id: "main") }
+                    wireMainWindowOpening()
                     mcpWidgets.start()
                     insightStore.load()
                     insightSchedule.start()

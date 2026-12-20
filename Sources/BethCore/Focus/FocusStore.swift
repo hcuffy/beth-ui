@@ -6,6 +6,7 @@ public struct FocusStoreDependencies: Sendable {
     public var storage: FocusPendingStorage?
     public var now: @Sendable () -> Date = { Date() }
     public var timeZone = TimeZone.current
+    public var locale = Locale.current
     public var activeInterval = Duration.seconds(60)
     public var idleInterval = Duration.seconds(120)
 

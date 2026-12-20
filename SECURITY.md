@@ -18,9 +18,9 @@ We credit reporters in the advisory if you want to be named. There is **no bug b
 
 ## Scope
 
-In scope: the Beth app and its build and install scripts in this repo. A `beth` command line helper is planned and will be in scope once it exists.
+In scope: the Beth app, the `beth` command line helper (`BethCLI`), the remote connector server, and the build and install scripts in this repo.
 
-Out of scope: the services and tools Beth talks to (today TMetric and other MCP servers, git remotes, herdr, the macOS calendar store; later GitLab, Linear and Slack) and Claude Code itself. Report those to their vendors.
+Out of scope: the services and tools Beth talks to (GitHub, GitLab, Linear and Slack with your own tokens, TMetric and other MCP servers, git remotes, herdr, the macOS calendar store) and Claude Code itself. Report those to their vendors.
 
 ## How Beth handles secrets
 
@@ -28,6 +28,14 @@ Out of scope: the services and tools Beth talks to (today TMetric and other MCP 
 - **AI resolve** is off by default. It refuses files and content that look like secrets, and it shows what will be sent to Claude before every run.
 - **Claude Code settings:** Beth shows the change and keeps a backup before it edits a Claude Code `settings.json`. If that file is a symlink, Beth writes to the real target only when it is a regular file inside your home folder.
 - **Git:** write actions never run repo-local programs from git config without your approval. Force pushes and pushes to protected branches are blocked.
+
+## Network and local surfaces
+
+- **Integrations:** Beth calls the GitHub, GitLab, Linear and Slack APIs directly with tokens you add. TMetric and other MCP servers are reached through the MCP servers you configure. Tokens are sent only to the service they belong to.
+- **`beth` command:** it talks to the running app over a local Unix socket in Beth's data folder, with owner-only permissions. It has no network access of its own.
+- **Remote connector:** off by default. When on, Beth runs a small HTTP server that listens on `127.0.0.1` only. Every call needs the bearer token that Beth generates and stores in the Keychain. Calls are rate limited and logged locally without their payload. Write tools are off by default, and each write call needs your approval in a notification. You choose whether to expose it with your own tunnel.
+- **Insights:** off by default. Local readers scan your skills, AI session files, git history and installed apps on your Mac. Privacy Guard masks personal data locally before anything is shown or can be sent. Content goes to a model only after you see it and confirm it, every time.
+- **Focus auto-reply:** off by default. It sends a short Slack message as you only while Focus is on, and stores only names and timestamps of waiting people.
 
 ## Supported versions
 

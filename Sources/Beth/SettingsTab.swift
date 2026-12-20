@@ -2,16 +2,16 @@ import Foundation
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
-    case workspace
-    case notifications
     case accounts
     case tasks
+    case workspace
     case agents
     case models
+    case notifications
     case calendar
     case voice
-    case remoteConnector
     case insights
+    case remoteConnector
 
     var id: String { rawValue }
 
