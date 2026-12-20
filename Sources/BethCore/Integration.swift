@@ -34,7 +34,7 @@ public enum Integration: String, CaseIterable, Identifiable, Sendable {
             "Personal access token with the read_api scope to list your work. "
                 + "Editing issues and merge requests, adding comments and setting a label under Start task need the api scope."
         case .linear:
-            "Personal API key from your Linear account settings. It must be allowed to write to edit issues, comment and move an issue when you start a task."
+            "Personal API key from your Linear account settings. It needs write access to edit issues, comment, and move an issue when you start a task."
         case .slack:
             "User token (xoxp-) with the user scopes im:read, mpim:read, channels:read, groups:read, search:read and users:read. "
                 + "Message previews also need im:history and mpim:history; without them Beth shows only \"New message\". "

@@ -14,16 +14,25 @@ extension MainWindowView {
         SidebarSection.visible(with: connectionStatus.services)
     }
 
-    @ViewBuilder
     var splitView: some View {
+        splitLayout
+            .onChange(of: appModel.selection.usesSinglePane) {
+                guard sidebarFocusToRestore else { return }
+                sidebarFocusToRestore = false
+                Task { @MainActor in isSidebarFocused = true }
+            }
+    }
+
+    @ViewBuilder
+    private var splitLayout: some View {
         if appModel.selection.usesSinglePane {
-            NavigationSplitView {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
                 sidebar
             } detail: {
                 singlePane
             }
         } else {
-            NavigationSplitView {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
                 sidebar
             } content: {
                 listColumn
@@ -33,14 +42,24 @@ extension MainWindowView {
         }
     }
 
+    private var sidebarSelection: Binding<SidebarSection> {
+        Binding(
+            get: { appModel.selection },
+            set: { section in
+                sidebarFocusToRestore = isSidebarFocused
+                appModel.selection = section
+            })
+    }
+
     private var sidebar: some View {
-        List(visibleSections, selection: $appModel.selection) { section in
+        List(visibleSections, selection: sidebarSelection) { section in
             Label(section.title, systemImage: section.symbolName)
                 .badge(settings.alerts.isShown(section.alertArea) ? badgeCount(for: section) : 0)
                 .modifier(SectionAlertMenu(section: section, alerts: settings.alerts))
                 .tooltip(section.summary)
                 .tag(section)
         }
+        .focused($isSidebarFocused)
         .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
     }
 
