@@ -2,14 +2,14 @@ import Foundation
 
 enum PIIIBANDetector {
     static func matches(in text: String) -> [PIIMatch] {
-        text.matches(of: /[A-Z]{2}\d{2}/).compactMap { start in
-            guard let expectedLength = PIIChecksums.ibanLengths[String(text[start.range].prefix(2))] else { return nil }
+        text.matches(of: /[A-Za-z]{2}\d{2}/).compactMap { start in
+            guard let expectedLength = PIIChecksums.ibanLengths[String(text[start.range].prefix(2)).uppercased()] else { return nil }
             guard !PIIBoundary.isWordCharacter(PIIBoundary.character(before: start.range.lowerBound, in: text)) else { return nil }
             guard let end = endIndex(consuming: expectedLength, from: start.range.lowerBound, in: text) else { return nil }
             let range = start.range.lowerBound..<end
             let candidate = String(text[range])
             guard PIIChecksums.isValidIBAN(candidate), PIIBoundary.isIsolatedWord(range, in: text) else { return nil }
-            return PIIMatch(range: range, kind: .iban, canonicalValue: candidate.filter { !$0.isWhitespace })
+            return PIIMatch(range: range, kind: .iban, canonicalValue: candidate.filter { !$0.isWhitespace }.uppercased())
         }
     }
 

@@ -3,8 +3,7 @@ import Network
 
 enum PIIAddressDetector {
     private static let versionWords: Set<String> = [
-        "v", "version", "ver", "release", "build", "swift", "node", "python", "ruby", "java", "go", "ios", "macos", "xcode", "rev", "revision",
-        "tag", "api",
+        "version", "ver", "release", "build", "swift", "python", "ruby", "java", "ios", "macos", "xcode", "rev", "revision",
     ]
     private static let versionLeadCharacters = CharacterSet(charactersIn: " @=<>~^:")
 
@@ -53,7 +52,8 @@ enum PIIAddressDetector {
     private static func followsVersionWord(_ range: Range<String.Index>, in text: String) -> Bool {
         let leading = text[..<range.lowerBound]
         guard let wordEnd = leading.lastIndex(where: { !$0.unicodeScalars.allSatisfy(versionLeadCharacters.contains) }) else { return false }
-        let word = leading[...wordEnd].reversed().prefix { $0.isLetter }.reversed()
-        return versionWords.contains(String(word).lowercased())
+        let word = String(leading[...wordEnd].reversed().prefix { $0.isLetter }.reversed()).lowercased()
+        if word == "v" { return leading.index(after: wordEnd) == range.lowerBound }
+        return versionWords.contains(word)
     }
 }

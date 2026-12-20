@@ -155,7 +155,7 @@ extension Insight {
         let configuration = InsightPrivacyGuard.current
         let session = InsightRedactionSession()
         var copy = self
-        copy.signalKey = InsightRedactor.redactKey(signalKey)
+        copy.signalKey = InsightRedactor.redactKey(signalKey, configuration: configuration, session: InsightRedactionSession())
         copy.title = InsightRedactor.redact(title, configuration: configuration, session: session)
         copy.evidence.examples = evidence.examples.prefix(3).map { InsightRedactor.redact($0, configuration: configuration, session: session) }
         copy.id = InsightIdentity.id(kind: kind, signalKey: copy.signalKey)

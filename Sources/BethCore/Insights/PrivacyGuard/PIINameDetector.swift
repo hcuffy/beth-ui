@@ -10,6 +10,9 @@ enum PIINameDetector {
         "swiftui", "xcode", "macos", "ios", "github", "gitlab", "claude", "codex", "cursor", "beth", "slack", "linear", "jira", "docker",
         "homebrew", "readme", "makefile", "main", "test", "tests", "sources", "package",
     ]
+    private static let nameParticles: Set<String> = [
+        "van", "von", "der", "den", "de", "del", "della", "di", "da", "du", "la", "le", "al", "el", "bin", "ibn", "ter", "ten", "dos", "das",
+    ]
     private static let codeCharacters = CharacterSet(charactersIn: "/\\_@=#$%&*+|~^`")
     private static let edgePunctuation = CharacterSet(charactersIn: ".,:;!?\"'()[]{}<>")
 
@@ -25,7 +28,22 @@ enum PIINameDetector {
             found.append(PIIMatch(range: range, kind: kind, canonicalValue: text[range].lowercased()))
             return true
         }
-        return found
+        return mergingAcrossInitials(found, in: text)
+    }
+
+    private static func mergingAcrossInitials(_ matches: [PIIMatch], in text: String) -> [PIIMatch] {
+        var merged: [PIIMatch] = []
+        for match in matches {
+            guard let previous = merged.last, previous.kind == .person || match.kind == .person,
+                text[previous.range.upperBound..<match.range.lowerBound].wholeMatch(of: /\s+(?:[A-Z]\.\s+)+/) != nil
+            else {
+                merged.append(match)
+                continue
+            }
+            let range = previous.range.lowerBound..<match.range.upperBound
+            merged[merged.count - 1] = PIIMatch(range: range, kind: .person, canonicalValue: text[range].lowercased())
+        }
+        return merged
     }
 
     private static func dominantLanguage(of text: String) -> NLLanguage {
@@ -46,16 +64,24 @@ enum PIINameDetector {
         let name = text[range]
         let words = name.split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "-" })
         guard !words.isEmpty, !name.contains(where: \.isNumber) else { return false }
-        for word in words {
-            let letters = word.filter(\.isLetter)
-            guard letters.count >= 2, word.first?.isUppercase == true, letters.contains(where: \.isLowercase) else { return false }
-            guard !reservedWords.contains(letters.lowercased()), !hasCamelCaseJoin(String(word)) else { return false }
+        for (index, word) in words.enumerated() {
+            let isInner = index > 0 && index < words.count - 1
+            guard isPlausibleWord(word, isInner: isInner) else { return false }
         }
         return !isInsideCodeRun(range, in: text)
     }
 
-    private static func hasCamelCaseJoin(_ word: String) -> Bool {
-        zip(word, word.dropFirst()).contains { $0.isLowercase && $1.isUppercase }
+    private static func isPlausibleWord(_ word: Substring, isInner: Bool) -> Bool {
+        let letters = word.filter(\.isLetter)
+        if isInner, nameParticles.contains(letters.lowercased()), word.first?.isLowercase == true { return true }
+        if isInner, letters.count == 1, word.first?.isUppercase == true { return true }
+        guard letters.count >= 2, word.first?.isUppercase == true, letters.contains(where: \.isLowercase) else { return false }
+        return !reservedWords.contains(letters.lowercased()) && !hasCodeCamelCase(String(word))
+    }
+
+    private static func hasCodeCamelCase(_ word: String) -> Bool {
+        guard zip(word, word.dropFirst()).contains(where: { $0.isLowercase && $1.isUppercase }) else { return false }
+        return word.wholeMatch(of: /(?:Mc|Mac|De|Di|Da|Du|Le|La|Van|Von|Fitz)[A-Z][a-z]+/) == nil
     }
 
     private static func isInsideCodeRun(_ range: Range<String.Index>, in text: String) -> Bool {

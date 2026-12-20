@@ -71,9 +71,11 @@ struct InsightAnalysisInput: Sendable {
         let window = Double(draft.windowDays) * Self.day
         let configuration = InsightPrivacyGuard.current
         let session = InsightRedactionSession()
+        let title = InsightRedactor.redact(draft.title, configuration: configuration, session: session)
         let examples = draft.examples.map { InsightRedactor.redact($0, configuration: configuration, session: session) }
+        let key = InsightRedactor.redactKey(draft.key, configuration: configuration, session: InsightRedactionSession())
         var insight = Insight(
-            kind: draft.kind, signalKey: InsightRedactor.redactKey(draft.key), title: InsightRedactor.redact(draft.title),
+            kind: draft.kind, signalKey: key, title: title,
             evidence: InsightEvidence(count: draft.count, window: DateInterval(start: now - window, end: now), examples: examples),
             createdAt: now)
         insight.evidence.tools = Array(Set(draft.tools)).sorted()

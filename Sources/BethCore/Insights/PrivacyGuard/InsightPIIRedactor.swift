@@ -27,18 +27,7 @@ public struct InsightPIIRedactor: Sendable {
         let candidates = candidateMatches(in: text).filter { match in
             match.kind == .denyTerm || !allowed.contains(Self.normalized(String(text[match.range])))
         }
-        let ranked = candidates.sorted { left, right in
-            if left.kind.priority != right.kind.priority { return left.kind.priority < right.kind.priority }
-            let leftLength = text.distance(from: left.range.lowerBound, to: left.range.upperBound)
-            let rightLength = text.distance(from: right.range.lowerBound, to: right.range.upperBound)
-            if leftLength != rightLength { return leftLength > rightLength }
-            return left.range.lowerBound < right.range.lowerBound
-        }
-        var accepted: [PIIMatch] = []
-        for match in ranked where !accepted.contains(where: { $0.range.overlaps(match.range) }) {
-            accepted.append(match)
-        }
-        return accepted.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        return PIIMatchResolver.resolve(candidates, in: text)
     }
 
     private func candidateMatches(in text: String) -> [PIIMatch] {

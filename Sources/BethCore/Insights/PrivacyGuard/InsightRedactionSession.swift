@@ -1,6 +1,8 @@
 import Foundation
 
 public final class InsightRedactionSession {
+    static let maximumReservedNumber = 1_000_000
+
     private var numbers: [PIIEntityKind: [String: Int]] = [:]
     private var highestNumbers: [PIIEntityKind: Int] = [:]
 
@@ -18,7 +20,9 @@ public final class InsightRedactionSession {
 
     func reserveNumbers(in text: String) {
         for match in text.matches(of: /<([A-Z_]+)_(\d+)>/) {
-            guard let kind = PIIEntityKind(rawValue: String(match.output.1)), let number = Int(match.output.2) else { continue }
+            guard let kind = PIIEntityKind(rawValue: String(match.output.1)), let number = Int(match.output.2),
+                number <= Self.maximumReservedNumber
+            else { continue }
             highestNumbers[kind] = max(highestNumbers[kind] ?? 0, number)
         }
     }
