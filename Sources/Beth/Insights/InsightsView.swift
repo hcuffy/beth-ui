@@ -35,7 +35,10 @@ struct InsightsView: View {
             ContentUnavailableView {
                 Label("No folders chosen yet", systemImage: "lightbulb")
             } description: {
-                Text("Choose the folders Beth may look at in Settings, Insights.")
+                Text(
+                    "Beth already reads AI sessions, global skills and apps. "
+                        + "Add folders in Settings, Insights, to include git history and project skills."
+                )
             } actions: {
                 Button("Open Insights settings") {
                     appModel.settingsTab = .insights

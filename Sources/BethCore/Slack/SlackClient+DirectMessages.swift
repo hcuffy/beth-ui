@@ -22,6 +22,7 @@ extension SlackClient: SlackDirectMessaging {
             let request = try makeRequest("auth.test", query: [:])
             let response = try await semaphore.withPermit { [transport] in try await transport.send(request) }
             let auth: SlackAuthWire = try Self.decode(response)
+            users.ownTeamId = auth.teamId
             return SlackAccount(
                 userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "",
                 grantedScopes: Self.scopes(in: response))
@@ -54,11 +55,7 @@ extension SlackClient: SlackDirectMessaging {
         do {
             let listed = try await listConversations(types: "im")
             let direct = listed.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
-            return SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit).map { wire in
-                var channel = SlackDirectChannel(id: wire.id, userId: wire.user, updated: SlackUnreadSelector.seconds(fromUpdated: wire.updated))
-                channel.isExtShared = wire.isExtShared ?? false
-                return channel
-            }
+            return await externalMarked(SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit))
         } catch {
             throw Self.slackError(error)
         }
