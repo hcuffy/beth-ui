@@ -23,6 +23,8 @@ struct SlackChannelWire: Decodable, Equatable, Sendable {
     var name: String?
     var isMpim: Bool?
     var isExtShared: Bool?
+    var isShared: Bool?
+    var contextTeamId: String?
     var updated: Double?
     var unreadCountDisplay: Int?
     var lastRead: String?
@@ -86,6 +88,8 @@ struct SlackUserProfileWire: Decodable, Equatable, Sendable {
 }
 
 struct SlackUserWire: Decodable, Equatable, Sendable {
+    var teamId: String?
+    var isStranger: Bool?
     var name: String?
     var realName: String?
     var profile: SlackUserProfileWire?

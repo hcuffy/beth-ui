@@ -28,18 +28,34 @@ public enum InsightRedactor {
     static func hidingSecrets(_ text: String) -> String {
         let line = ControlCharacterSanitizer.singleLine(text)
         let words = line.split(separator: " ").map(String.init).joined(separator: " ")
-        let withoutSchemes = words.replacing(/\b(?i:(bearer|basic|token))\s+([^\s"'`,;()\[\]{}<>]+)/) { match in
+        let withoutAssignments = words.replacing(/([A-Za-z0-9_.\-]+)([=:])(?!\/\/)("[^"]*"?|'[^']*'?|[^\s"'`,;()\[\]{}<>]+)/) { match in
+            let name = String(match.output.1)
+            let separator = String(match.output.2)
+            let value = String(match.output.3)
+            guard SecretDetector.isSecretLikeName(name), separator == "=" || value.count >= 8 else { return String(match.output.0) }
+            return name + separator + hiddenMarker
+        }
+        let withoutSchemes = withoutAssignments.replacing(/\b(?i:(bearer|basic|token))\s+([^\s"'`,;()\[\]{}<>]+)/) { match in
             let scheme = String(match.output.1)
             let credential = String(match.output.2)
-            return isCredential(credential) ? "\(scheme) \(hiddenMarker)" : String(match.output.0)
+            return isCredential(credential, scheme: scheme) ? "\(scheme) \(hiddenMarker)" : String(match.output.0)
         }
         return withoutSchemes.replacing(/[^\s"'`,;()\[\]{}<>]+/) { redactWord(String($0.output)) }
     }
 
     private static let edgePunctuation = CharacterSet(charactersIn: ".:!?")
 
-    private static func isCredential(_ text: String) -> Bool {
-        SecretDetector.isSecretLikeValue(text) || (text.count >= 8 && text.contains(where: \.isNumber))
+    private static func isCredential(_ text: String, scheme: String) -> Bool {
+        if SecretDetector.isSecretLikeValue(text) || (text.count >= 8 && text.contains(where: \.isNumber)) { return true }
+        if scheme.lowercased() == "basic" { return isBasicPayload(text) }
+        return text.count >= 16 && text.allSatisfy { $0.isLetter || $0.isNumber || "._~+/=-".contains($0) }
+    }
+
+    private static func isBasicPayload(_ text: String) -> Bool {
+        guard text.count >= 8 else { return false }
+        let padded = text + String(repeating: "=", count: (4 - text.count % 4) % 4)
+        guard let data = Data(base64Encoded: padded) else { return false }
+        return data.contains(UInt8(ascii: ":"))
     }
 
     private static func truncated(_ text: String, to length: Int) -> String {
