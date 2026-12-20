@@ -18,6 +18,8 @@ struct PaletteContext {
     let mcpWidgets: McpWidgetsStore
     let pluginsStore: PluginsStore
     let connectionStatus: ConnectionStatus
+    let focus: FocusCoordinator
+    let insightStore: InsightStore
     let openSettings: () -> Void
 
     var services: ConnectedServices { connectionStatus.services }

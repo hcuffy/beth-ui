@@ -5,12 +5,12 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case agents
     case inbox
     case projects
-    case plugins
     case tasks
     case calendar
     case slack
     case time
     case mcp
+    case plugins
     case insights
     case settings
 
@@ -61,6 +61,13 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .plugins: "9"
         case .insights: "0"
         case .settings: ","
+        }
+    }
+
+    var usesSinglePane: Bool {
+        switch self {
+        case .time, .insights: true
+        case .agents, .inbox, .projects, .tasks, .calendar, .slack, .mcp, .plugins, .settings: false
         }
     }
 

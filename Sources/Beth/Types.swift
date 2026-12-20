@@ -2,16 +2,10 @@ import BethCore
 import Foundation
 import Observation
 
-struct WaitingItem: Identifiable {
-    let id: String
-    let title: String
-    let status: AgentStatus
-}
-
 @MainActor
 @Observable
 final class AppModel {
-    var selection: SidebarSection = .agents
+    var selection: SidebarSection = .inbox
     var settingsTab: SettingsTab = .general
     var selectedProjectId: String?
     var selectedSessionId: String?

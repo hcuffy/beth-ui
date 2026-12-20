@@ -18,12 +18,18 @@ struct PaletteEntryBuilder {
     func navigation() -> [PaletteEntry] {
         SidebarSection.visible(with: context.services).map { section in
             let item = PaletteItem(id: "go:\(section.id)", title: "Go to \(section.title)", group: .navigation)
-                .adding(shortcut: "⌘\(section.shortcutKey)", keywords: ["open", "section", "show"])
-            return PaletteEntry(item: item) { context.appModel.selection = section }
+                .adding(shortcut: "⌘\(section.shortcutKey)", keywords: ["open", "section", "show"] + extraKeywords(for: section))
+            return PaletteEntry(item: item) {
+                if section == .settings { context.openSettings() } else { context.appModel.selection = section }
+            }
         }
     }
 
-    private struct ActionSpec {
+    private func extraKeywords(for section: SidebarSection) -> [String] {
+        section == .settings ? ["preferences", "accounts"] : []
+    }
+
+    struct ActionSpec {
         var id: String
         var title: String
         var shortcut: String?
@@ -71,23 +77,13 @@ struct PaletteEntryBuilder {
                 PaletteEntry(item: item) { context.appModel.timerRequest = TimerPaletteEntries.request(forItemId: item.id) }
             }
         }
-        result.append(
-            action(ActionSpec(id: "settings", title: "Open Settings", shortcut: "⌘,", keywords: ["preferences", "accounts"])) {
-                context.openSettings()
-            })
-        result.append(
-            action(ActionSpec(id: "dock-icon", title: "Toggle Dock icon", shortcut: nil, keywords: ["dock", "menu bar"])) { toggleDockIcon() })
+        result += quickActions()
         return result
     }
 
-    private func action(_ spec: ActionSpec, run: @escaping @MainActor () -> Void) -> PaletteEntry {
+    func action(_ spec: ActionSpec, run: @escaping @MainActor () -> Void) -> PaletteEntry {
         PaletteEntry(
             item: PaletteItem(id: "action:\(spec.id)", title: spec.title, group: .action).adding(shortcut: spec.shortcut, keywords: spec.keywords),
             run: run)
-    }
-
-    private func toggleDockIcon() {
-        context.settings.showDockIcon.toggle()
-        ActivationPolicy.apply()
     }
 }

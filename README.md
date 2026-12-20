@@ -1,6 +1,6 @@
 # Beth
 
-Beth is a native macOS app for developers who run Claude Code, in the menu bar and in a full window. It keeps your coding day in one place: which agents work or wait for you, what is assigned to you, your next meeting and your running timer.
+Beth is a personal productivity companion for your Mac, in the menu bar and in a full window. It keeps your working day in one place: which Claude Code agents work or wait for you, what is assigned to you, unread messages, your next meeting and your running timer. It is built for one person's own Mac, not for a team.
 
 Everything Beth connects to is optional. It shows only what you have set up, and each section appears once its service is connected. It is written in Swift and SwiftUI. Secrets stay in the macOS Keychain, and nothing leaves your Mac unless you confirm it.
 
@@ -12,13 +12,14 @@ Status: early development. What works today:
 - A built-in terminal with tabs, and a `beth` command for any terminal
 - A command palette (⌘K), push-to-talk voice input and a global hotkey
 - Tasks from GitHub, GitLab and Linear, with labels, sorting, editing and a Start task flow that creates a branch and opens Claude
-- Unread Slack direct messages and mentions (read-only)
+- Unread Slack direct messages and mentions, marked read in Slack when you open them, and an optional Focus auto-reply that answers new direct messages while you focus
 - Meeting reminders from the calendars in macOS Calendar, with one-click join
 - A time tracker timer through a local MCP server (TMetric today)
 - Any MCP server, added by hand or discovered in Claude Code, Cursor and Claude Desktop configs, with tools in the palette, pinned widgets and login for remote servers (OAuth)
-- Claude Code plugins and skills, productivity insights and a remote connector that lets a remote MCP client read a summary of your day
+- Claude Code plugins and skills, productivity insights with local Privacy Guard masking, and a remote connector that lets a remote MCP client read a summary of your day
+- Voice replies to agents, a full uninstall, and a menu bar icon that follows your menu bar color until something needs you
 
-Planned: voice replies to agents, more connector tools, a list of Linear issues that are ready for you, and a signed and notarized download. See [`docs/PLAN.md`](docs/PLAN.md).
+Planned: more connector tools, a list of Linear issues that are ready for you, and a signed and notarized download. See [`docs/PLAN.md`](docs/PLAN.md).
 
 See the [user manual](docs/MANUAL.md) for how to use what works today.
 
@@ -48,14 +49,19 @@ The first two commands are for contributors: they turn on the git hooks that che
 
 Optional, recommended: run `sh scripts/createDevSigningIdentity.sh` once. It creates a local "Beth Dev" code signing certificate (macOS asks for your password to trust it). Builds then sign with it instead of ad hoc, so macOS keeps calendar and Keychain permissions across rebuilds.
 
-| Command      | What it does                         |
-| ------------ | ------------------------------------ |
-| `make build` | Debug build                          |
-| `make test`  | Run tests                            |
-| `make lint`  | Format check and no-comments check   |
-| `make check` | Lint, build and test                 |
-| `make app`   | Build and sign `build/Beth.app`      |
-| `make install` | Build, install to `~/Applications`, open |
+| Command          | What it does                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| `make build`     | Debug build                                                                                                    |
+| `make test`      | Run tests                                                                                                      |
+| `make lint`      | Format check, no-comments and parameter-count checks, script and workflow checks, manual check, security invariants |
+| `make format`    | Apply `swift format` to the sources, tests and scripts                                                         |
+| `make check`     | Lint, build and test                                                                                           |
+| `make app`       | Build and sign `build/Beth.app`                                                                                |
+| `make universal` | Build an arm64 + x86_64 app for releases                                                                       |
+| `make dmg`       | Build a universal app and pack `dist/Beth-<version>.dmg`                                                       |
+| `make install`   | Build, install to `~/Applications`, open                                                                       |
+| `make icon`      | Regenerate the app icon                                                                                        |
+| `make clean`     | Remove `.build`, `build` and `dist`                                                                            |
 
 ## The `beth` command
 
@@ -93,7 +99,7 @@ When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOT
 
 ## Uninstall
 
-Open Settings → General and click Uninstall…. Beth lists everything it added to this Mac (its data folder, caches, settings, saved window state, launch at login, the `beth` command link, its hooks in Claude Code settings, privacy permissions and the local "Beth Dev" signing certificate), each with a checkbox. It removes the checked items, moves itself to the Trash and quits. It keeps your tokens in the Keychain (service `io.github.hcuffy.beth`), every `.beth-backup-` copy and your shell profile: if you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. See [docs/MANUAL.md](docs/MANUAL.md#uninstall).
+Open Settings → General and click Uninstall…. Beth lists everything it added to this Mac (its data folder, caches, settings, saved window state, launch at login, the `beth` command link, its hooks in Claude Code settings, privacy permissions and the local "Beth Dev" signing certificate), each with a checkbox. It removes the checked items, moves itself to the Trash and quits. It keeps your tokens in the Keychain (service `io.github.hcuffy.beth`, one item named `beth.vault`), every `.beth-backup-` copy and your shell profile: if you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. See [docs/MANUAL.md](docs/MANUAL.md#uninstall).
 
 To remove it by hand instead: quit Beth from its menu, then delete `~/Applications/Beth.app`.
 

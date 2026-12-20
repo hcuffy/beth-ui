@@ -7,7 +7,6 @@ struct InsightsView: View {
     let settings: AppSettings
     @Bindable var appModel: AppModel
     @State private var pendingSend: PendingAsk?
-    @State private var pendingInsightId: String?
 
     var body: some View {
         let overview = store.overview()

@@ -5,6 +5,7 @@ struct RemoteConnectorSettingsView: View {
     let host: ConnectorHost
     @State private var portText: String
     @State private var notificationsAllowed = true
+    @FocusState private var isPortFocused: Bool
 
     init(host: ConnectorHost) {
         self.host = host
@@ -21,6 +22,7 @@ struct RemoteConnectorSettingsView: View {
                         get: { settings.isEnabled },
                         set: { newValue in
                             settings.isEnabled = newValue
+                            _ = storePort()
                             host.apply()
                         }))
                 Text(host.status.text)
@@ -56,7 +58,11 @@ struct RemoteConnectorSettingsView: View {
     private var portField: some View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Port", text: $portText)
+                .focused($isPortFocused)
                 .onSubmit(applyPort)
+                .onChange(of: isPortFocused) { _, isFocused in
+                    if !isFocused { applyPort() }
+                }
             if let message = ConnectorSettings.portMessage(portText) {
                 Text(message).font(.caption).foregroundStyle(.red)
             }
@@ -77,8 +83,13 @@ struct RemoteConnectorSettingsView: View {
     }
 
     private func applyPort() {
-        guard ConnectorSettings.portMessage(portText) == nil, let value = Int(portText.trimmingCharacters(in: .whitespaces)) else { return }
+        if storePort() { host.apply() }
+    }
+
+    private func storePort() -> Bool {
+        guard ConnectorSettings.portMessage(portText) == nil, let value = Int(portText.trimmingCharacters(in: .whitespaces)) else { return false }
+        guard value != host.settings.port else { return false }
         host.settings.port = value
-        host.apply()
+        return true
     }
 }

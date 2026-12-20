@@ -1,22 +1,19 @@
 import BethCore
 import SwiftUI
 
-struct TaskLabelsSettingsView: View {
-    @Bindable var settings: TaskSettings
+struct TasksSettingsView: View {
+    let settings: AppSettings
+    let projectsStore: ProjectsStore
     @State private var newName = ""
     @State private var isConfirmingRestore = false
 
     var body: some View {
-        Form {
-            Section("Task assistant") {
-                Toggle("Show the Ask Claude tab on tasks", isOn: $settings.isAssistantEnabled)
-                Text("Each question shows what is sent and waits for your confirmation.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+        @Bindable var taskSettings = settings.tasks
+        return Form {
+            StartTaskSettingsSection(settings: settings, projectsStore: projectsStore)
             Section {
-                ForEach($settings.labelRules) { $rule in
-                    TaskLabelRuleRow(rule: $rule, settings: settings)
+                ForEach($taskSettings.labelRules) { $rule in
+                    TaskLabelRuleRow(rule: $rule, settings: taskSettings)
                 }
             } header: {
                 Text("Labels")
@@ -35,7 +32,7 @@ struct TaskLabelsSettingsView: View {
                 Button("Restore default labels") { isConfirmingRestore = true }
                     .tooltip("Replaces your label list with Beth's default list")
                     .confirmationDialog("Restore default labels?", isPresented: $isConfirmingRestore) {
-                        Button("Restore", role: .destructive) { settings.resetRules() }
+                        Button("Restore", role: .destructive) { settings.tasks.resetRules() }
                     } message: {
                         Text("This replaces your whole label list, including colors, order and alerts.")
                     }
@@ -45,6 +42,6 @@ struct TaskLabelsSettingsView: View {
     }
 
     private func add() {
-        if settings.addRule(named: newName) { newName = "" }
+        if settings.tasks.addRule(named: newName) { newName = "" }
     }
 }

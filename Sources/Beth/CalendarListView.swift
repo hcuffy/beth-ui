@@ -22,6 +22,7 @@ struct CalendarListView: View {
             } actions: {
                 Button("Open Settings") {
                     ActivationPolicy.bringToFront()
+                    appModel.settingsTab = .calendar
                     appModel.selection = .settings
                 }
             }

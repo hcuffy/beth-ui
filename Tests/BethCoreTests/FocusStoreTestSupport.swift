@@ -26,6 +26,7 @@ struct FocusStoreFixture {
             makeClient: { client }, storage: storing ? FocusPendingStorage(paths: BethSupportPaths(directory: directory)) : nil)
         dependencies.now = { clock.now }
         dependencies.timeZone = TimeZone(identifier: "UTC") ?? .current
+        dependencies.locale = Locale(identifier: "en_GB")
         dependencies.activeInterval = .seconds(3600)
         dependencies.idleInterval = .seconds(3600)
         let store = FocusStore(settings: settings, dependencies: dependencies)

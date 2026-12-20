@@ -27,6 +27,7 @@ struct FocusSettingsSection: View {
             .foregroundStyle(.secondary)
             Toggle("Include task name", isOn: settings.focusIncludesTaskName)
                 .tooltip("Adds your running TMetric task and its start time to the reply.")
+            FocusReplyStyleFields(style: coordinator.settings.focusReply)
             FocusReplyPreviewView(preview: store.replyPreview, includesTaskName: coordinator.settings.focusIncludesTaskName)
             Toggle("Speak Focus reminders", isOn: settings.focusSpeaksReminders)
                 .tooltip("When you switch or stop your timer, Beth says who still waits for your reply.")
@@ -66,5 +67,32 @@ private struct FocusReplyPreviewView: View {
         guard includesTaskName else { return "The reply names no task. It says only that you are focused." }
         let source = preview.usesSampleTask ? "A sample task is shown because no timer runs." : "Your running timer is shown."
         return "The reply includes your running TMetric task name and its start time. " + source
+    }
+}
+
+private struct FocusReplyStyleFields: View {
+    @Bindable var style: FocusReplySettings
+
+    var body: some View {
+        Picker("Pronoun in the reply", selection: $style.pronoun) {
+            ForEach(FocusReplyPronoun.allCases) { pronoun in
+                Text(pronoun.label).tag(pronoun)
+            }
+        }
+        .tooltip("Used when the reply speaks about you and when it says Beth will notify you.")
+        VStack(alignment: .leading, spacing: 4) {
+            TextField(
+                "Reply text", text: $style.template, prompt: Text(FocusReplyTemplate.defaultTemplate), axis: .vertical
+            )
+            .lineLimit(2...5)
+            .textFieldStyle(.roundedBorder)
+            Text("Empty uses the default text. Fill in \(FocusReplyTemplate.placeholders.joined(separator: ", ")) where you want them.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if style.customTemplate != nil {
+                Button("Use the default text") { style.resetTemplate() }
+                    .buttonStyle(.link)
+            }
+        }
     }
 }

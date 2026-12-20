@@ -93,7 +93,7 @@ struct FocusSpamGuardTests {
         fixture.incoming("1800000050.000100")
         await fixture.store.poll()
         let text = try #require(fixture.client.posts.first?.text)
-        #expect(text.contains("Alex's currently focused right now. Working on Write report since 09:00, I will notify him."))
+        #expect(text.contains("Alex is focused right now. Working on Write report since 9:00. I will notify them."))
     }
 
     @Test func aStoppedTimerOrATimerProblemGetsTheGenericReply() async throws {

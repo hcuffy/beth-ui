@@ -7,7 +7,6 @@ struct AccountsSettingsView: View {
     let customAccountsStore: CustomAccountsStore
     let tmetricStore: TMetricStore
     let discoveryStore: McpDiscoveryStore
-    let projectsStore: ProjectsStore
 
     var body: some View {
         Form {
@@ -28,7 +27,6 @@ struct AccountsSettingsView: View {
                     }
                 }
             }
-            StartTaskSettingsSection(settings: settings, projectsStore: projectsStore)
             CustomAccountsSection(store: customAccountsStore, discoveryStore: discoveryStore, tmetricStore: tmetricStore)
         }
         .formStyle(.grouped)
