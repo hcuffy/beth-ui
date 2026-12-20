@@ -9,7 +9,7 @@ let package = Package(
         .executable(name: "BethCLI", targets: ["BethCLI"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.4")
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.5")
     ],
     targets: [
         .target(name: "BethCore"),
