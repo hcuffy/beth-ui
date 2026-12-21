@@ -918,3 +918,12 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - `McpStdioTransport.close` no longer waits without limit for a blocked write. A child that ignores SIGTERM is killed, and if something else still holds the pipe, the write end is left open.
 - The install step replaces the B94 two-move order. The new app is first placed next to the old one as `.Beth-incoming.app`, then both are exchanged with `renamex_np(RENAME_SWAP)`, which is atomic, so the app path is never empty. Volumes without swap support use `FileManager.replaceItemAt`. The old app then moves to `updates/previous`.
 - CI runs `make test-release`. Its first run showed that Focus auto-reply never sent in optimised builds: `fetchMessages` filled a captured array from inside `withTaskGroup` and got it back empty (seen with Swift 6.4.4). The task group now returns its results. `VoiceSessionTests` waits for the state instead of a fixed number of yields.
+
+## B97: Local crash reports
+
+- Beth reads `Beth-*.ips` in `~/Library/Logs/DiagnosticReports` and its `Retired` folder. Nothing is uploaded. Files older than the oldest launch journal record, or 30 days when the journal is empty, are ignored, and a file that cannot be read or parsed is skipped.
+- `IpsParser` sanitizes before it returns, so no unsanitized text reaches a `CrashSummary`. Only named fields are read, which leaves out host, model and reporter identifiers. `SecretDetector` checks symbol paths such as `Type.method` part by part, because whole Swift symbols often look like random tokens.
+- The frames are those of the faulting thread. A report with `lastExceptionBacktrace` uses that instead, because the faulting thread of an uncaught exception only shows the abort.
+- `NSApplicationCrashOnExceptions` is registered as a default, so AppKit ends the app on an Objective-C exception instead of carrying on half broken. The next launch then offers the settings reset, as after any crash.
+- The main window shows the newest unseen report once. `crash-reports-seen.json` keeps the last 200 incident ids.
+

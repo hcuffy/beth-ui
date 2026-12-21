@@ -6,6 +6,7 @@ import SwiftUI
 enum BethMain {
     @MainActor
     static func main() {
+        UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
         if let domain = Bundle.main.bundleIdentifier {
             startSafely(domain: domain)
         }

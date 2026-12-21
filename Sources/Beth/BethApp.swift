@@ -227,6 +227,7 @@ struct BethApp: App {
             )
             .environment(gitActions)
             .environment(settings.preferences.agents)
+            .modifier(CrashReportOnLaunch())
         }
         .defaultSize(width: 1000, height: 680)
         .commands {

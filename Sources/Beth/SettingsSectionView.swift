@@ -69,6 +69,8 @@ struct SettingsDetailView: View {
         case .insights:
             InsightsSettingsView(
                 settings: services.settings.insights, store: services.insightStore, projectsFolderPath: services.settings.projectsFolderPath)
+        case .diagnostics:
+            DiagnosticsSettingsView()
         }
     }
 }

@@ -12,6 +12,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case voice
     case insights
     case remoteConnector
+    case diagnostics
 
     var id: String { rawValue }
 
@@ -28,6 +29,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .voice: "Voice"
         case .remoteConnector: "Remote connector"
         case .insights: "Insights"
+        case .diagnostics: "Diagnostics"
         }
     }
 
@@ -44,6 +46,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .voice: "mic"
         case .remoteConnector: "antenna.radiowaves.left.and.right"
         case .insights: "lightbulb"
+        case .diagnostics: "stethoscope"
         }
     }
 }
