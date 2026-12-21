@@ -16,7 +16,7 @@ You build Beth phase by phase from `docs/PLAN.md`. A human reviews and merges. Y
 ## Toolchain
 
 - Xcode 26 command line tools with Swift 6.2 or newer. No Xcode project: Swift Package Manager only.
-- `make build`, `make test`, `make lint`, `make format`, `make check` (lint + build + test).
+- `make build`, `make test`, `make test-release`, `make lint`, `make format`, `make check` (lint + build + test).
 - `make app` builds and ad-hoc signs `build/Beth.app`. `make install` copies it to `~/Applications` and opens it.
 - `make universal` builds an arm64 + x86_64 app for releases.
 

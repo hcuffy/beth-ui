@@ -7,7 +7,7 @@ enum AppRelaunch {
 
     static func perform() {
         Task {
-            await shutdown?()
+            if let shutdown { await ServerShutdown().run(shutdown) }
             RunMarker().finish()
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.createsNewApplicationInstance = true

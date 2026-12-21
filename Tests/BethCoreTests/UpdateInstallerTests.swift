@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import BethCore
@@ -88,6 +89,43 @@ struct UpdateInstallerTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
         #expect(throws: UpdateError.self) {
             try UpdateInstaller().install(staged: staged, over: target, backupDirectory: root.appendingPathComponent("previous"))
+        }
+        #expect(marker(of: target) == "old")
+    }
+
+    @Test func theAppStaysInPlaceUntilTheSwap() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("Applications/Beth.app", isDirectory: true)
+        let staged = root.appendingPathComponent("staging/Beth.app", isDirectory: true)
+        try makeApp(at: target, marker: "old")
+        try makeApp(at: staged, marker: "new")
+        let seen = Mutex<String?>(nil)
+        let installer = UpdateInstaller { _, destination in
+            seen.withLock { $0 = try? String(contentsOf: destination.appendingPathComponent("marker.txt"), encoding: .utf8) }
+            return false
+        }
+        let backup = root.appendingPathComponent("previous", isDirectory: true)
+        try installer.install(staged: staged, over: target, backupDirectory: backup)
+        #expect(seen.withLock { $0 } == "old")
+        #expect(marker(of: target) == "new")
+        #expect(marker(of: backup.appendingPathComponent("Beth.app")) == "old")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.deletingLastPathComponent().path) == ["Beth.app"])
+    }
+
+    @Test func aFailedSwapKeepsTheOldApp() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("Applications/Beth.app", isDirectory: true)
+        let staged = root.appendingPathComponent("staging/Beth.app", isDirectory: true)
+        try makeApp(at: target, marker: "old")
+        try makeApp(at: staged, marker: "new")
+        let installer = UpdateInstaller { incoming, _ in
+            try? FileManager.default.removeItem(at: incoming)
+            return false
+        }
+        #expect(throws: UpdateError.self) {
+            try installer.install(staged: staged, over: target, backupDirectory: root.appendingPathComponent("previous"))
         }
         #expect(marker(of: target) == "old")
     }
