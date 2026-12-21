@@ -911,3 +911,10 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - `LaunchJournal` keeps the last 8 launches in `launch-journal.json`, written like `custom-accounts.json`. It is diagnostic data, so an unreadable file is replaced at the next launch instead of blocking it.
 - `LaunchVerdict.decide` takes the records from before the current `beginLaunch`. Only crash reports from the last launch count, and none after a clean exit. A longer streak keeps the breadcrumbed feature of every failed start quarantined.
 - `ErrorReport` removes control characters before it looks for secrets, so invisible characters cannot hide one, and empties any field that `SecretDetector` flags. `SecretDetector` does not find short plain passwords, so callers must not put credentials into errors.
+
+## B96: Bounded quit, swap install and release-build tests
+
+- Quit and relaunch give the server shutdown 2.5 seconds (`ServerShutdown`). Then every MCP stdio child still running gets SIGTERM and, after 300 ms, SIGKILL. A hung server cannot keep Beth open. `McpChildProcesses` holds the child process ids, so a server that is still connecting is covered too. Only the direct child is signalled, not its own children.
+- `McpStdioTransport.close` no longer waits without limit for a blocked write. A child that ignores SIGTERM is killed, and if something else still holds the pipe, the write end is left open.
+- The install step replaces the B94 two-move order. The new app is first placed next to the old one as `.Beth-incoming.app`, then both are exchanged with `renamex_np(RENAME_SWAP)`, which is atomic, so the app path is never empty. Volumes without swap support use `FileManager.replaceItemAt`. The old app then moves to `updates/previous`.
+- CI runs `make test-release`. Its first run showed that Focus auto-reply never sent in optimised builds: `fetchMessages` filled a captured array from inside `withTaskGroup` and got it back empty (seen with Swift 6.4.4). The task group now returns its results. `VoiceSessionTests` waits for the state instead of a fixed number of yields.

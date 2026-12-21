@@ -14,7 +14,9 @@ actor McpStdioTransport: McpTransport {
     private var closing: Task<Void, Never>?
     private var pendingWrite: Task<Bool, Never>?
 
-    init(spec: McpLaunchSpec, resolver: ExecutableResolver = ExecutableResolver()) throws(McpTestError) {
+    init(
+        spec: McpLaunchSpec, resolver: ExecutableResolver = ExecutableResolver(), children: McpChildProcesses = .shared
+    ) throws(McpTestError) {
         guard let executable = resolver.resolve(spec.command) else {
             throw .launchFailed("\(spec.command) was not found or is not executable.")
         }
@@ -46,12 +48,15 @@ actor McpStdioTransport: McpTransport {
             }
             collector.consumeError(data)
         }
+        process.terminationHandler = { children.remove($0.processIdentifier) }
         do {
             try process.run()
         } catch {
             Self.closeAll([standardInput, standardOutput, standardError])
             throw .launchFailed(error.localizedDescription)
         }
+        children.insert(process.processIdentifier)
+        if !process.isRunning { children.remove(process.processIdentifier) }
         try? standardOutput.fileHandleForWriting.close()
         try? standardError.fileHandleForWriting.close()
         try? standardInput.fileHandleForReading.close()
@@ -95,23 +100,27 @@ actor McpStdioTransport: McpTransport {
     }
 
     private func shutDown() async {
+        var isWriteBlocked = false
         if let pendingWrite {
-            process.terminate()
-            _ = await pendingWrite.value
+            await terminateThenKill()
+            isWriteBlocked = await !BoundedWait.finishes(within: Self.terminateWait) { _ = await pendingWrite.value }
         }
-        try? standardInput.fileHandleForWriting.close()
+        if !isWriteBlocked { try? standardInput.fileHandleForWriting.close() }
         collector.finishOutput()
-        if await !waitForExit(Self.politeExitWait) {
-            process.terminate()
-            if await !waitForExit(Self.terminateWait) {
-                kill(process.processIdentifier, SIGKILL)
-                _ = await waitForExit(Self.terminateWait)
-            }
-        }
+        if await !waitForExit(Self.politeExitWait) { await terminateThenKill() }
         standardOutput.fileHandleForReading.readabilityHandler = nil
         standardError.fileHandleForReading.readabilityHandler = nil
         try? standardOutput.fileHandleForReading.close()
         try? standardError.fileHandleForReading.close()
+    }
+
+    private func terminateThenKill() async {
+        guard process.isRunning else { return }
+        process.terminate()
+        if await !waitForExit(Self.terminateWait) {
+            kill(process.processIdentifier, SIGKILL)
+            _ = await waitForExit(Self.terminateWait)
+        }
     }
 
     private func waitForExit(_ limit: Duration) async -> Bool {

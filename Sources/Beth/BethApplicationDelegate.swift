@@ -9,7 +9,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let shutdownServers else { return .terminateNow }
         Task {
-            await shutdownServers()
+            await ServerShutdown().run(shutdownServers)
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

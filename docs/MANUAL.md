@@ -40,7 +40,7 @@ That builds the app, copies it to `~/Applications/Beth.app`, and opens it. To ma
 
 ### Quit and remove
 
-To quit, use Quit in the menu bar panel, or the Beth app menu, or press ⌘Q.
+To quit, use Quit in the menu bar panel, or the Beth app menu, or press ⌘Q. Quitting takes a few seconds at most. An MCP server that does not stop in time is force-stopped.
 
 To remove Beth, use Settings → General → Uninstall…, or quit it and delete `Beth.app`. Your tokens stay in Keychain Access, in the single `beth.vault` item, until you delete it. See [Settings, accounts and secrets](#settings-accounts-and-secrets).
 
@@ -555,7 +555,7 @@ Open Settings → General → Updates to change this, or choose Check for Update
 - **Channel:** Stable gets tested releases only. Beta also gets early builds, which may have bugs, and moves to the stable release when it comes out. If you run a beta build, Beth starts on Beta. Switching from Beta to Stable never goes back to an older version; Beth waits for a newer stable release.
 - **Check for updates automatically:** on by default. Turn it off and Beth only checks when you press Check Now.
 - **Download and install updates automatically:** off by default. When on, Beth downloads and checks a new version in the background and installs it when you quit Beth. The next start uses the new version.
-- **Update and Restart:** in the banner or in Settings. Beth downloads the new version, checks it, replaces itself, and opens again. The old version is kept in `~/Library/Application Support/Beth/updates/previous` until the next update.
+- **Update and Restart:** in the banner or in Settings. Beth downloads the new version, checks it, replaces itself, and opens again. The old version is kept in `~/Library/Application Support/Beth/updates/previous` until the next update. If the update is interrupted, Beth is still in its folder, either the old version or the new one.
 - **Later** hides the banner until you check again by hand or open Beth again. **Skip This Version** stops automatic reminders about that version; Check Now still shows it.
 
 Releases that are not signed by Apple (all betas for now) are a new app for macOS each time. After such an update macOS may ask again for Keychain, calendar or microphone access. Allow it again.

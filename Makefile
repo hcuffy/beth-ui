@@ -1,10 +1,13 @@
-.PHONY: build test lint format app install universal dmg clean check icon
+.PHONY: build test test-release lint format app install universal dmg clean check icon
 
 build:
 	swift build
 
 test:
 	swift test
+
+test-release:
+	swift test -c release
 
 lint:
 	swift format lint --strict --recursive Package.swift Sources Tests scripts

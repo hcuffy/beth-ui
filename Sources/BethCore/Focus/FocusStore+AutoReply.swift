@@ -14,6 +14,12 @@ struct FocusReplyRecord {
     var autoReplyTs: String
 }
 
+private struct FocusFetchResult: Sendable {
+    var index: Int
+    var channel: SlackDirectChannel
+    var outcome: Result<[SlackDirectMessage], SlackError>
+}
+
 extension FocusStore {
     static let failureBackoff: TimeInterval = 300
 
@@ -41,28 +47,32 @@ extension FocusStore {
     private func fetchMessages(
         of fetches: [FocusChannelFetch], using client: any SlackDirectMessaging
     ) async -> [(SlackDirectChannel, [SlackDirectMessage])] {
-        var fetched: [(Int, SlackDirectChannel, [SlackDirectMessage])] = []
-        var firstFailure: SlackError?
-        await withTaskGroup(of: (Int, SlackDirectChannel, Result<[SlackDirectMessage], SlackError>).self) { group in
+        let results = await withTaskGroup(of: FocusFetchResult.self, returning: [FocusFetchResult].self) { group in
             for (index, fetch) in fetches.enumerated() {
                 let channel = fetch.channel
                 group.addTask {
                     do throws(SlackError) {
-                        return (index, channel, .success(try await client.messages(in: channel.id, since: fetch.since)))
+                        let messages = try await client.messages(in: channel.id, since: fetch.since)
+                        return FocusFetchResult(index: index, channel: channel, outcome: .success(messages))
                     } catch {
-                        return (index, channel, .failure(error))
+                        return FocusFetchResult(index: index, channel: channel, outcome: .failure(error))
                     }
                 }
             }
-            for await (index, channel, result) in group {
-                switch result {
-                case .success(let messages): fetched.append((index, channel, messages))
-                case .failure(let error): firstFailure = firstFailure ?? error
-                }
+            var collected: [FocusFetchResult] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+        var fetched: [(SlackDirectChannel, [SlackDirectMessage])] = []
+        var firstFailure: SlackError?
+        for result in results.sorted(by: { $0.index < $1.index }) {
+            switch result.outcome {
+            case .success(let messages): fetched.append((result.channel, messages))
+            case .failure(let error): firstFailure = firstFailure ?? error
             }
         }
         if let firstFailure { record(firstFailure) }
-        return fetched.sorted { $0.0 < $1.0 }.map { ($0.1, $0.2) }
+        return fetched
     }
 
     private func handle(_ input: FocusScanInput, context: FocusPollContext, client: any SlackDirectMessaging) async {
