@@ -961,3 +961,12 @@ Supersedes the pronoun part of B93 (Focus reply text).
 
 - Only him and her remain; They / them is removed. A stored value of `they`, `them` or anything unknown falls back to him, and the older `he` and `she` values keep their meaning, so decode never fails.
 - The custom reply text keeps its placeholders. Text that is empty after trimming sends the default sentence.
+
+## B101: Task group children return their result outside `do`/`catch`
+
+Beth 0.1.0-beta.6 aborted (`__cxa_pure_virtual`) or crashed (`TaskGroup::offer`, address 0x20) when Focus auto-reply polled Slack. The cause is a Swift optimizer miscompile, present in Swift 6.3.3 and 6.4.4 with `-O` and absent with `-Onone`. A task group child of the form `do { return (index, channel, .success(try await ...)) } catch { return (index, channel, .failure(error)) }` writes only the `Result` part of the tuple on the success path, so `index` and `channel` stay uninitialized. When the garbage reads as nil, the group's iteration and the runtime's final wait both stop early, the group is destroyed while children still run, and the next child to finish calls `offer` on freed memory. Before the crash, Focus also skipped most channels.
+
+- `FocusStore.fetchMessages` builds the `Result` in the `do`/`catch` and returns its `FocusFetchResult` once, after it (B96 had already replaced the tuple with that struct). It was the only task group child written that way.
+- `FocusStaggeredHistoryTests` answers 12 channels whose histories arrive at different times. It fails only in a release build (`swift test -c release -Xswiftc -enable-testing`); `make test` builds for debug and does not catch the miscompile.
+- A minimal reproduction crashes on the macOS 27 runtime too. It has not been reported upstream yet.
+- A task group child that returns a tuple or struct keeps a single `return` outside any `do`/`catch`.
