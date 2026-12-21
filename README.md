@@ -33,7 +33,8 @@ See the [user manual](docs/MANUAL.md) for how to use what works today.
 1. Download `Beth-<version>.dmg` from the [GitHub Releases](https://github.com/hcuffy/beth-ui/releases) page. Betas are listed as prereleases and named `Beth-<version>-beta.<number>.dmg`. Each release also has a matching `.dmg.sha256` file. To check the download, run `shasum -a 256 -c Beth-<version>.dmg.sha256` in the download folder.
 2. Open the disk image and drag Beth to Applications.
 3. Releases are not signed by Apple yet, so macOS blocks the first start. Right-click Beth in Applications, choose Open, then Open again. On recent macOS, you may instead need System Settings, Privacy & Security, "Open Anyway".
-4. If macOS still says the app is damaged or cannot be opened, remove the download quarantine flag: `xattr -dr com.apple.quarantine /Applications/Beth.app`. Only do this for a disk image you downloaded from the Releases page above.
+4. After the first install Beth checks for new versions itself and can install them. Choose the Stable or Beta channel in Settings → General → Updates.
+5. If macOS still says the app is damaged or cannot be opened, remove the download quarantine flag: `xattr -dr com.apple.quarantine /Applications/Beth.app`. Only do this for a disk image you downloaded from the Releases page above.
 
 ## Build from source
 
@@ -96,6 +97,18 @@ Local builds are signed ad hoc with the hardened runtime. Public releases need a
 `.github/workflows/release.yml` publishes releases from commits on `main`. Push a tag `v<version>` that matches `VERSION` (for example `v0.1.0`), or a beta tag `v<version>-beta.<number>` (for example `v0.1.0-beta.1`). The workflow runs `make dmg`, writes `Beth-<tag without v>.dmg.sha256` and attaches both files to a GitHub Release. A beta tag publishes a prerelease. It fails when the tag does not match `VERSION`. Run it by hand (`workflow_dispatch`) for a dry run: it builds the same files and uploads them as a workflow artifact, without a release.
 
 When the repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and `NOTARY_PASSWORD` are all set, the workflow signs the app with the Developer ID certificate, then signs, notarizes and staples the disk image. Without them a `v<version>` tag fails, while a beta tag and a dry run ship an ad hoc signed image.
+
+### In-app updates
+
+Beth reads the GitHub Releases list, picks the newest release for the chosen channel (Stable skips prereleases, Beta takes any), downloads `Beth-<version>.dmg` and installs it only if it matches `Beth-<version>.dmg.sig`. The signature is an Ed25519 signature of the disk image, so it does not depend on Apple signing. The public key is in `Resources/UpdatePublicKey.txt` and is written into the app by `scripts/buildApp.sh` (key `BethUpdatePublicKey`). The release label (for example `0.1.0-beta.5`) is written as `BethReleaseLabel` from `RELEASE_LABEL`, because `VERSION` does not change between betas.
+
+One-time setup by the maintainer:
+
+1. `swift scripts/updateSigning.swift generate` prints a public and a private key. Keep the private key out of the repository and out of chat.
+2. Put the public key into `Resources/UpdatePublicKey.txt` and commit it.
+3. Add the private key as the secret `UPDATE_SIGNING_KEY` in the `release` environment. The release workflow then signs every disk image after notarization, checks the signature against the public key and attaches `Beth-<version>.dmg.sig`.
+
+A `v<version>` tag fails without `UPDATE_SIGNING_KEY`; beta tags and dry runs may go without. Without the public key a build can check for updates but opens the release page instead of installing. Releases without a `.sig` file behave the same way. Losing the private key means installed apps cannot trust new releases: ship the new public key in a release that people install by hand.
 
 ## Uninstall
 

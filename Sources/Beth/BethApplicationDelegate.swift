@@ -4,6 +4,7 @@ import BethCore
 @MainActor
 final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     var shutdownServers: (@MainActor () async -> Void)?
+    var installPendingUpdate: (@MainActor () -> Void)?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let shutdownServers else { return .terminateNow }
@@ -15,6 +16,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        installPendingUpdate?()
         RunMarker().finish()
     }
 

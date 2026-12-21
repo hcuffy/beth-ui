@@ -32,7 +32,7 @@ struct MainWindowView: View {
             VStack(spacing: 0) {
                 MainWindowBanners(
                     commandInstall: commandInstall, discoveryStore: discoveryStore, tmetricStore: tmetricStore,
-                    focusCoordinator: inboxContext.focus, appModel: appModel)
+                    focusCoordinator: inboxContext.focus, appModel: appModel, updateStore: settingsServices.updateStore)
                 splitView
                 if opener.terminalStore.isDrawerVisible {
                     TerminalDrawerView(opener: opener, registry: registry, maximumHeight: max(proxy.size.height - 220, 140))

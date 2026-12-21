@@ -17,6 +17,7 @@ jobs:
     runs-on: macos-26
     environment: release
     env:
+      HAS_UPDATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
       HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.MACOS_CERT_PASSWORD != '' && secrets.NOTARY_APPLE_ID != '' && secrets.NOTARY_TEAM_ID != '' && secrets.NOTARY_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,6 +126,21 @@ jobs:
           xcrun notarytool submit "dist/$DMG_NAME" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
           xcrun stapler staple "dist/$DMG_NAME"
           xcrun stapler validate "dist/$DMG_NAME"
+      - name: Refuse a release that Beth cannot install by itself
+        if: env.HAS_UPDATE_KEY != 'true' && github.event_name == 'push' && env.IS_PRERELEASE != 'true'
+        run: |
+          echo "UPDATE_SIGNING_KEY is not set. A release tag must carry an update signature. Beta tags may go without." >&2
+          exit 1
+      - name: Sign the disk image for in-app updates
+        if: env.HAS_UPDATE_KEY == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          swift scripts/updateSigning.swift sign "dist/$DMG_NAME"
+          swift scripts/updateSigning.swift verify "dist/$DMG_NAME" "$(tr -d '[:space:]' < Resources/UpdatePublicKey.txt)"
+      - name: Report a missing update signing key
+        if: env.HAS_UPDATE_KEY != 'true'
+        run: echo "UPDATE_SIGNING_KEY is not set. This release has no update signature, so Beth cannot install it by itself."
       - name: Check the disk image
         run: |
           mountPoint="$RUNNER_TEMP/beth-dmg-mount"
@@ -144,9 +160,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: beth-dmg-dry-run
-          path: |
-            dist/${{ env.DMG_NAME }}
-            dist/${{ env.DMG_NAME }}.sha256
+          path: dist/${{ env.DMG_NAME }}*
           if-no-files-found: error
       - name: Create the GitHub Release
         if: github.event_name == 'push'
@@ -154,8 +168,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          set --
           if [ "$IS_PRERELEASE" = "true" ]; then
-            set -- --prerelease
+            set -- "$@" --prerelease
+          fi
+          if [ -f "dist/$DMG_NAME.sig" ]; then
+            set -- "$@" "dist/$DMG_NAME.sig"
           fi
           gh release create "$TAG_NAME" "dist/$DMG_NAME" "dist/$DMG_NAME.sha256" \
             --repo "$GITHUB_REPOSITORY" \

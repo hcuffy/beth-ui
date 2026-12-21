@@ -7,9 +7,11 @@ struct MainWindowBanners: View {
     let tmetricStore: TMetricStore
     let focusCoordinator: FocusCoordinator
     let appModel: AppModel
+    let updateStore: UpdateStore
 
     var body: some View {
         VStack(spacing: 0) {
+            UpdateBanner(store: updateStore)
             BethCommandInstallBanner(model: commandInstall)
             McpDiscoveryBanner(store: discoveryStore, tmetricStore: tmetricStore)
             FocusPendingBanner(coordinator: focusCoordinator)

@@ -26,6 +26,7 @@ public struct BethSupportPaths: Sendable, Equatable {
     public var rotatedEvents: String { directory + "/events.1.tsv" }
     public var taskFirstSeen: String { directory + "/task-first-seen.json" }
     public var runMarker: String { directory + "/running" }
+    public var updates: String { directory + "/updates" }
 
     public var hookCommand: String {
         HookCommand.quoted(hookScript)

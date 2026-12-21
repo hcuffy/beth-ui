@@ -5,6 +5,7 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @Bindable var settings: AppSettings
     let hotkeyHost: GlobalHotkeyHost
+    let updateStore: UpdateStore
     @AppStorage(TooltipSettings.key) private var showsTooltips = true
 
     var body: some View {
@@ -22,6 +23,7 @@ struct GeneralSettingsView: View {
                 Toggle("Show tooltips when the pointer rests on a control", isOn: $showsTooltips)
                     .tooltip("Short hints like this one. Turn off once you know your way around.")
             }
+            UpdatesSettingsSection(store: updateStore)
             GlobalHotkeySettingsSection(host: hotkeyHost)
             BethCommandInstallSection()
             UninstallSection()

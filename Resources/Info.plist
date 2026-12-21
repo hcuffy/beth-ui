@@ -16,6 +16,12 @@
 	<string>__VERSION__</string>
 	<key>CFBundleVersion</key>
 	<string>__BUILD__</string>
+	<key>BethReleaseLabel</key>
+	<string>__RELEASE_LABEL__</string>
+	<key>BethUpdatePublicKey</key>
+	<string>__UPDATE_PUBLIC_KEY__</string>
+	<key>BethUpdateRepository</key>
+	<string>hcuffy/beth-ui</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
