@@ -72,8 +72,8 @@ struct InboxSeenTests {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let entry = InboxFixtures.entry()
-        InboxStore(storage: storage, now: { now }).markSeen(entry)
-        let reloaded = InboxStore(storage: storage, now: { now })
+        InboxStore(storage: storage, now: { now }).loaded().markSeen(entry)
+        let reloaded = InboxStore(storage: storage, now: { now }).loaded()
         #expect(reloaded.isSeen(entry))
         #expect(!reloaded.isSeen(InboxFixtures.entry(revision: "r2")))
     }
@@ -82,9 +82,9 @@ struct InboxSeenTests {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let entry = InboxFixtures.entry()
-        InboxStore(storage: storage, now: { now }).markSeen(entry)
+        InboxStore(storage: storage, now: { now }).loaded().markSeen(entry)
         let later = now.addingTimeInterval(InboxTriageStorage.retention + 60)
-        #expect(!InboxStore(storage: storage, now: { later }).isSeen(entry))
+        #expect(!InboxStore(storage: storage, now: { later }).loaded().isSeen(entry))
     }
 
     @Test func aFileWithoutSeenMarksStillLoads() throws {

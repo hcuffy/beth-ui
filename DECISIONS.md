@@ -918,3 +918,15 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - `McpStdioTransport.close` no longer waits without limit for a blocked write. A child that ignores SIGTERM is killed, and if something else still holds the pipe, the write end is left open.
 - The install step replaces the B94 two-move order. The new app is first placed next to the old one as `.Beth-incoming.app`, then both are exchanged with `renamex_np(RENAME_SWAP)`, which is atomic, so the app path is never empty. Volumes without swap support use `FileManager.replaceItemAt`. The old app then moves to `updates/previous`.
 - CI runs `make test-release`. Its first run showed that Focus auto-reply never sent in optimised builds: `fetchMessages` filled a captured array from inside `withTaskGroup` and got it back empty (seen with Swift 6.4.4). The task group now returns its results. `VoiceSessionTests` waits for the state instead of a fixed number of yields.
+
+## B97: Safe Mode and startup crash-loop guard
+
+- `LaunchJournal` replaces the run marker. A leftover `running` file becomes one unclean record, then is deleted. The blocking question before the menu bar is gone, so a crash loop can never hide the app.
+- Safe Mode keeps updates, sessions, projects, helper, terminal and hotkey. Minimal Mode keeps updates and terminal. Updates stay on in both, so a fixed build can still arrive. A quarantined feature is paused in every mode. `--safe-mode` or Shift raises a normal start to Safe Mode and never weakens Minimal Mode.
+- `StartupSequence` lives in `BethCore` so it can be tested. It writes the breadcrumb before each step. The app lists the steps in `StartupSequence+Beth.swift`.
+- Store `init`s no longer read files or the Keychain. Each store has `load()`, and every write loads first, so a paused feature cannot overwrite saved data. Local data (accounts, inbox triage, local tasks) loads before the steps and is never paused.
+- Paused Slack, Focus, Tasks and TMetric also get no client, because open views start polling on their own.
+- A second running copy writes nothing to the journal, unless the other copy has already marked a clean exit (relaunch).
+- Logout and shutdown count as a clean exit. If the user cancels the logout, a later crash of that run is not counted.
+- No crash reports are read yet, so quarantine relies on the breadcrumb alone.
+

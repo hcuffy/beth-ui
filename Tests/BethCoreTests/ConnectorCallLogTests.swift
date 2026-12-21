@@ -17,11 +17,11 @@ struct ConnectorCallLogTests {
     @Test func recordsPersistsAndReloads() async throws {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
-        let log = ConnectorCallLog(storage: storage)
+        let log = ConnectorCallLog(storage: storage).loaded()
         log.record(tool: "list_today", outcome: .allowed)
         log.record(tool: "-", outcome: .rejectedAuth)
         await log.flush()
-        #expect(ConnectorCallLog(storage: storage).entries.map(\.outcome) == [.allowed, .rejectedAuth])
+        #expect(ConnectorCallLog(storage: storage).loaded().entries.map(\.outcome) == [.allowed, .rejectedAuth])
         #expect(try permissions(directory) == 0o700)
         #expect(try permissions(directory + "/connector-log.json") == 0o600)
     }
@@ -29,7 +29,7 @@ struct ConnectorCallLogTests {
     @Test func keepsOnlyTheLastFiveHundred() async throws {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
-        let log = ConnectorCallLog(storage: storage)
+        let log = ConnectorCallLog(storage: storage).loaded()
         for index in 0..<520 { log.record(tool: "tool-\(index)", outcome: .allowed) }
         await log.flush()
         #expect(log.entries.count == 500)
@@ -40,7 +40,7 @@ struct ConnectorCallLogTests {
     @Test func fileHoldsOnlyVersionTimeToolAndOutcome() async throws {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
-        let log = ConnectorCallLog(storage: storage)
+        let log = ConnectorCallLog(storage: storage).loaded()
         log.record(tool: "get_agent_status", outcome: .error)
         await log.flush()
         let data = try #require(FileManager.default.contents(atPath: directory + "/connector-log.json"))
@@ -55,7 +55,7 @@ struct ConnectorCallLogTests {
     @Test func clearEmptiesTheFileAndNewerVersionsAreIgnored() async throws {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
-        let log = ConnectorCallLog(storage: storage)
+        let log = ConnectorCallLog(storage: storage).loaded()
         log.record(tool: "list_today", outcome: .allowed)
         log.clear()
         await log.flush()

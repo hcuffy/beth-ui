@@ -12,7 +12,6 @@ extension BethApp {
     }
 
     static func startUpdates(_ store: UpdateStore, delegate: BethApplicationDelegate) {
-        AppRelaunch.shutdown = delegate.shutdownServers
         delegate.installPendingUpdate = { [store] in store.installPendingUpdateOnQuit() }
         store.startAutomaticChecks()
     }
@@ -33,10 +32,10 @@ extension BethApp {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let configuration = McpClientConfiguration.polling(every: TMetricStoreDependencies.defaultPollInterval, clientVersion: version)
         let tester = CustomAccountTester(secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version))
-        return TMetricStore(
-            settings: settings, accounts: accounts,
-            dependencies: TMetricStoreDependencies(
-                tester: tester, makeClient: { [configuration] launch in McpClient(launch: launch, configuration: configuration) }))
+        var dependencies = TMetricStoreDependencies(
+            tester: tester, makeClient: { [configuration] launch in McpClient(launch: launch, configuration: configuration) })
+        dependencies.isAllowed = { AppLaunch.sequence.allows(.tmetric) }
+        return TMetricStore(settings: settings, accounts: accounts, dependencies: dependencies)
     }
 
     static func makeMcpServersStore(accounts: CustomAccountsStore, secretStore: VaultSecretStore, oauth: McpOAuthServices) -> McpServersStore {

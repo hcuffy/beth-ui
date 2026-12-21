@@ -15,7 +15,7 @@ struct CustomAccountsStoreTests {
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)),
             secretStore: secrets,
             tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
-        )
+        ).loaded()
     }
 
     private func serviceSubmission(name: String = "Example") throws -> CustomAccountSubmission {

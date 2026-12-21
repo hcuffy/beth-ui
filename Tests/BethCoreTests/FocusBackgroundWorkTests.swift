@@ -78,6 +78,7 @@ struct FocusBackgroundWorkTests {
             $0.channels = [FocusFixtures.channel()]
             $0.histories = ["D000A": [FocusFixtures.message("1800000050.000100"), FocusFixtures.message("1800000070.000100")]]
         }
+        restarted.store.load()
         #expect(restarted.store.pendingEntries.count == 1)
         #expect(restarted.store.isEnabled)
         await restarted.store.poll()

@@ -20,7 +20,8 @@ struct McpLoginCoordinatorTests {
             let secrets = InMemorySecretStore()
             let tester = CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
             accounts = CustomAccountsStore(
-                storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester)
+                storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester
+            ).loaded()
             let records = McpOAuthRecordStore(secretStore: secrets)
             self.records = records
             let id = accountId

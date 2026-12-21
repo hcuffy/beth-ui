@@ -23,7 +23,8 @@ struct TMetricStoreTests {
         let secrets = InMemorySecretStore()
         let tester = CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
         let accounts = CustomAccountsStore(
-            storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester)
+            storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester
+        ).loaded()
         let client = RecordingToolClient(answer: answer)
         let dependencies = TMetricStoreDependencies(tester: tester, makeClient: { _ in client }, pollInterval: pollInterval)
         let store = TMetricStore(settings: settings, accounts: accounts, dependencies: dependencies)

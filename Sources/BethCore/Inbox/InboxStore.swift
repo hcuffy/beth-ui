@@ -26,15 +26,21 @@ public struct InboxIssueObservation: Sendable {
 @MainActor
 @Observable
 public final class InboxStore {
-    public private(set) var memory: InboxMemory
+    public private(set) var memory: InboxMemory = .empty
 
     @ObservationIgnored private let storage: InboxTriageStorage?
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var isLoaded = false
     private static let refreshAge: TimeInterval = 24 * 60 * 60
 
     public init(storage: InboxTriageStorage? = nil, now: @escaping () -> Date = { Date() }) {
         self.storage = storage
         self.now = now
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         memory = storage?.load(now: now()) ?? .empty
     }
 
@@ -65,6 +71,7 @@ public final class InboxStore {
     }
 
     public func markSeen(_ entries: [InboxEntry]) {
+        load()
         let current = now()
         var updated = memory.seen
         for entry in entries where entry.reason != .focusPending && updated[entry.id]?.revision != entry.revision {
@@ -82,6 +89,7 @@ public final class InboxStore {
     }
 
     public func observe(_ observation: InboxIssueObservation) {
+        load()
         let current = now()
         var updated = memory
         for source in observation.loadedSources where source != .linear && !updated.baselinedSources.contains(source.rawValue) {
@@ -98,6 +106,7 @@ public final class InboxStore {
     }
 
     public func markDone(_ entry: InboxEntry) {
+        load()
         guard entry.reason != .focusPending else { return }
         if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
             memory.knownIssues[item.id] = now()
@@ -108,11 +117,13 @@ public final class InboxStore {
     }
 
     public func snooze(_ entry: InboxEntry, until date: Date) {
+        load()
         guard entry.reason != .focusPending else { return }
         record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
     }
 
     public func restore(id: String) {
+        load()
         guard memory.records.removeValue(forKey: id) != nil else { return }
         persist()
     }

@@ -58,11 +58,11 @@ struct LocalTasksTests {
     @Test func storeAddsNewestFirstPersistsAndCompletes() throws {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
-        let store = LocalTasksStore(storage: storage)
+        let store = LocalTasksStore(storage: storage).loaded()
         let first = try store.add(LocalTaskDraft(title: "First", origin: .remoteConnector), now: now)
         let second = try store.add(LocalTaskDraft(title: "Second", origin: .remoteConnector), now: now.addingTimeInterval(60))
         #expect(store.tasks.map(\.id) == [second.id, first.id])
-        #expect(LocalTasksStore(storage: storage).tasks.map(\.id) == [second.id, first.id])
+        #expect(LocalTasksStore(storage: storage).loaded().tasks.map(\.id) == [second.id, first.id])
         store.complete(id: second.id)
         #expect(store.tasks.map(\.id) == [first.id])
         #expect(storage.load().map(\.id) == [first.id])

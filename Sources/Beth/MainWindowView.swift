@@ -21,6 +21,7 @@ struct MainWindowView: View {
     let connectionStatus: ConnectionStatus
     let settingsServices: SettingsServices
     @Environment(GitActionsStore.self) private var gitActions
+    @Environment(StartupSequence.self) private var startup
     @State private var commandInstall = BethCommandInstallModel()
     @State private var paletteFocus = PaletteFocusMemory()
     @State var columnVisibility: NavigationSplitViewVisibility = .all
@@ -97,7 +98,7 @@ struct MainWindowView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             connectionStatus.refreshTokens()
-            Task { await projectsStore.refreshIfStale() }
+            if startup.allows(.projects) { Task { await projectsStore.refreshIfStale() } }
         }
         .onChange(of: appModel.pendingVoiceCommand, initial: true) {
             guard let text = appModel.pendingVoiceCommand else { return }

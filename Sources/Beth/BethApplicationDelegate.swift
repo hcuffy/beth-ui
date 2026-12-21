@@ -5,6 +5,15 @@ import BethCore
 final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     var shutdownServers: (@MainActor () async -> Void)?
     var installPendingUpdate: (@MainActor () -> Void)?
+    private var stabilityTask: Task<Void, Never>?
+
+    func startupFinished() {
+        stabilityTask = Task {
+            try? await Task.sleep(for: LaunchSession.stabilityDelay)
+            guard !Task.isCancelled else { return }
+            AppLaunch.session.markStable()
+        }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let shutdownServers else { return .terminateNow }
@@ -17,11 +26,22 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         installPendingUpdate?()
-        RunMarker().finish()
+        markCleanExit()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ActivationPolicy.apply()
         NotificationService.shared.installDelegate()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(powerWillTurnOff), name: NSWorkspace.willPowerOffNotification, object: nil)
+    }
+
+    @objc private func powerWillTurnOff(_ notification: Notification) {
+        markCleanExit()
+    }
+
+    private func markCleanExit() {
+        stabilityTask?.cancel()
+        AppLaunch.session.markCleanExit()
     }
 }

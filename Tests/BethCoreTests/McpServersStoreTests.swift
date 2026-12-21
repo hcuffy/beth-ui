@@ -32,7 +32,8 @@ struct McpServersStoreTests {
         let secrets = InMemorySecretStore()
         let tester = CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
         let accounts = CustomAccountsStore(
-            storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester)
+            storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets, tester: tester
+        ).loaded()
         let clients = Box<[FakeMcpToolClient]>([])
         let endpoints = Box<[McpEndpoint]>([])
         let dependencies = McpServersDependencies(

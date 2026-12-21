@@ -36,9 +36,10 @@ public final class TasksStore {
     @ObservationIgnored public var onNewComments: (([WorkItem]) -> Void)?
     @ObservationIgnored public var onItemsChanged: (([WorkItemChange]) -> Void)?
     @ObservationIgnored private var firstSeen: TaskFirstSeenLedger
-    @ObservationIgnored private let seenStorage: TaskSeenStorage?
-    private var seenIds: [String: Date] = [:]
-    @ObservationIgnored private let dependencies: TasksStoreDependencies
+    @ObservationIgnored let seenStorage: TaskSeenStorage?
+    var seenIds: [String: Date] = [:]
+    @ObservationIgnored var isLoaded = false
+    @ObservationIgnored let dependencies: TasksStoreDependencies
     @ObservationIgnored private var itemsBySource: [TaskSource: [WorkItem]] = [:]
     @ObservationIgnored private var reconcilers: [TaskSource: TaskReconciler] = [:]
     public static let incompleteRetention = TaskReconciler.retention
@@ -51,7 +52,6 @@ public final class TasksStore {
         self.dependencies = dependencies
         firstSeen = TaskFirstSeenLedger(storage: firstSeenStorage)
         self.seenStorage = seenStorage
-        seenIds = seenStorage?.load(now: dependencies.now()) ?? [:]
         sourceStates = Dictionary(uniqueKeysWithValues: TaskSource.allCases.map { ($0, TaskSourceState.notConfigured) })
     }
 
@@ -128,6 +128,7 @@ public final class TasksStore {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        load()
         var clients: [TaskSource: any TaskClient] = [:]
         for source in TaskSource.allCases {
             if let client = dependencies.makeClient(source) {

@@ -3,29 +3,38 @@ import BethCore
 
 @MainActor
 enum AppRelaunch {
+    struct Failure {
+        var title: String
+        var text: String
+
+        static let afterUpdate = Failure(
+            title: "Beth was updated but could not open again.",
+            text: "Quit Beth, then open it from the Applications folder. "
+                + "The previous version is in ~/Library/Application Support/Beth/updates/previous.")
+    }
+
     static var shutdown: (@MainActor () async -> Void)?
 
-    static func perform() {
+    static func perform(failure: Failure = .afterUpdate) {
         Task {
             if let shutdown { await ServerShutdown().run(shutdown) }
-            RunMarker().finish()
+            AppLaunch.session.markCleanExit()
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.createsNewApplicationInstance = true
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
                 exit(0)
             } catch {
-                RunMarker().start()
-                reportFailure()
+                AppLaunch.session.reopen()
+                report(failure)
             }
         }
     }
 
-    private static func reportFailure() {
+    private static func report(_ failure: Failure) {
         let alert = NSAlert()
-        alert.messageText = "Beth was updated but could not open again."
-        alert.informativeText =
-            "Quit Beth, then open it from the Applications folder. The previous version is in ~/Library/Application Support/Beth/updates/previous."
+        alert.messageText = failure.title
+        alert.informativeText = failure.text
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }
