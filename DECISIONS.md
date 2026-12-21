@@ -902,3 +902,12 @@ How it works:
 - Relaunch: shut down the servers, finish the run marker, start a new instance with `NSWorkspace.openApplication`, exit. With "Download and install updates automatically" the verified app waits in the staging folder and is moved in during `applicationWillTerminate`. Staging is cleared at every start.
 - Defaults: checking is on and installing is off. A check sends no personal data (only the address and `Beth-Updater/<version>` as User-Agent), unlike the content that B-decisions keep behind a confirmation. Installing replaces the app, so the user opts in. The notification for a new version is sent once per version and honors quiet hours.
 - Not done: delta updates, rollback in the UI (the previous app stays in `updates/previous`), checks on a schedule while Beth is closed, and release notes inside the banner. The signing key cannot be rotated from inside an old build.
+
+## B95: Task group children return their result outside `do`/`catch`
+
+Beth 0.1.0-beta.6 aborted (`__cxa_pure_virtual`) or crashed (`TaskGroup::offer`, address 0x20) when Focus auto-reply polled Slack. The cause is a Swift optimizer miscompile, present in Swift 6.3.3 and 6.4.4 with `-O` and absent with `-Onone`. A task group child of the form `do { return (index, channel, .success(try await ...)) } catch { return (index, channel, .failure(error)) }` writes only the `Result` part of the tuple on the success path, so `index` and `channel` stay uninitialized. When the garbage reads as nil, the group's iteration and the runtime's final wait both stop early, the group is destroyed while children still run, and the next child to finish calls `offer` on freed memory. Before the crash, Focus also skipped most channels.
+
+- `FocusStore.fetchMessages` builds the `Result` in the `do`/`catch` and returns the tuple once, after it. It was the only task group child written that way.
+- `FocusStaggeredHistoryTests` answers 12 channels whose histories arrive at different times. It fails only in a release build (`swift test -c release -Xswiftc -enable-testing`); `make test` builds for debug and does not catch the miscompile.
+- A minimal reproduction crashes on the macOS 27 runtime too. It has not been reported upstream yet.
+- A task group child that returns a tuple keeps a single `return` outside any `do`/`catch`.

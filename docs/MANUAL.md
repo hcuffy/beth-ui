@@ -614,6 +614,8 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 
 **TMetric says it is not connected, or asks for confirmation.** Open Settings → Accounts → TMetric. Confirm the command if Beth shows it, then Test. Check that the server path is correct and that the token is saved as a secret.
 
+**Beth quits when Focus auto-reply checks Slack.** Versions up to 0.1.0-beta.6 could quit a few seconds after start or when you opened the menu, and some people got no auto-reply. Update to the newest version. If Beth quits before you can update, turn off Wi-Fi, open Beth, turn Focus auto-reply off, then update.
+
 **Tasks or Slack are empty.** Add the matching token in Settings → Accounts. For GitHub or GitLab on your own server, also set the base URL. For Linear issues, map the team key to a repository if Start task cannot suggest a folder.
 
 **GitHub comments do not show on tasks.** Fine-grained GitHub tokens cannot read notifications. Use a classic token with the `notifications` scope, or check the task in GitHub.
