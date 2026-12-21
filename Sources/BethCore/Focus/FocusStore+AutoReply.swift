@@ -51,12 +51,13 @@ extension FocusStore {
             for (index, fetch) in fetches.enumerated() {
                 let channel = fetch.channel
                 group.addTask {
+                    let outcome: Result<[SlackDirectMessage], SlackError>
                     do throws(SlackError) {
-                        let messages = try await client.messages(in: channel.id, since: fetch.since)
-                        return FocusFetchResult(index: index, channel: channel, outcome: .success(messages))
+                        outcome = .success(try await client.messages(in: channel.id, since: fetch.since))
                     } catch {
-                        return FocusFetchResult(index: index, channel: channel, outcome: .failure(error))
+                        outcome = .failure(error)
                     }
+                    return FocusFetchResult(index: index, channel: channel, outcome: outcome)
                 }
             }
             var collected: [FocusFetchResult] = []
