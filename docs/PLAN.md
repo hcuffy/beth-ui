@@ -142,7 +142,7 @@ Beth adds no `--model` and uses the user's Claude Code default (DECISIONS B71). 
 6. **Helper + MCP**: `beth` CLI, ⌘K palette, MCP client, OAuth, pinned widgets.
 6a. **Plugins and skills.**
 6b. **Voice.**
-7. **Polish**: global hotkey, badge counts, signing, `make dmg`. Not built: a Homebrew cask.
+7. **Polish**: global hotkey, badge counts, signing, `make dmg`. In-app updates with a Stable and a Beta channel (B94). Not built: a Homebrew cask.
 8. **Remote connector.**
 9. **Insights, Privacy Guard and Uninstall.**
 

@@ -29,6 +29,7 @@ struct BethApp: App {
     @State private var hotkeyHost = GlobalHotkeyHost(settings: GlobalHotkeySettings())
     @State private var insightStore: InsightStore
     @State private var insightSchedule: InsightScheduleCoordinator
+    @State private var updateStore = BethApp.makeUpdateStore()
     @Environment(\.openWindow) private var openWindow
     private let secretStore: VaultSecretStore
 
@@ -94,7 +95,7 @@ struct BethApp: App {
             settings: settings, projectsStore: projectsStore, secretStore: settingsSecretStore,
             customAccountsStore: customAccountsStore, tmetricStore: tmetricStore, discoveryStore: discoveryStore,
             coordinator: coordinator, calendarCoordinator: calendarCoordinator, connectorHost: connectorHost, hotkeyHost: hotkeyHost,
-            insightStore: insightStore, focusCoordinator: focusCoordinator)
+            insightStore: insightStore, focusCoordinator: focusCoordinator, updateStore: updateStore)
     }
 
     private var settingsSecretStore: NotifyingSecretStore {
@@ -179,6 +180,7 @@ struct BethApp: App {
                         await mcpStore.shutdownAll()
                     }
                     wireMainWindowOpening()
+                    Self.startUpdates(updateStore, delegate: applicationDelegate)
                     mcpWidgets.start()
                     insightStore.load()
                     insightSchedule.start()
@@ -229,6 +231,7 @@ struct BethApp: App {
         .defaultSize(width: 1000, height: 680)
         .commands {
             NavigationCommands(appModel: appModel, connectionStatus: connectionStatus)
+            UpdateCommands(store: updateStore, appModel: appModel)
             TerminalCommands(opener: opener, registry: terminalRegistry)
         }
 

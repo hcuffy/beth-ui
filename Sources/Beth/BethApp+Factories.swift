@@ -2,6 +2,21 @@ import BethCore
 import Foundation
 
 extension BethApp {
+    static func makeUpdateStore() -> UpdateStore {
+        let dependencies = UpdateDependencies.live(support: BethSupportPaths())
+        let store = UpdateStore(settings: UpdateSettings(), dependencies: dependencies)
+        store.onReleaseFound = { release in
+            Task { await NotificationService.shared.postUpdateAvailable(release) }
+        }
+        return store
+    }
+
+    static func startUpdates(_ store: UpdateStore, delegate: BethApplicationDelegate) {
+        AppRelaunch.shutdown = delegate.shutdownServers
+        delegate.installPendingUpdate = { [store] in store.installPendingUpdateOnQuit() }
+        store.startAutomaticChecks()
+    }
+
     static func makeCustomAccountsStore(secretStore: VaultSecretStore, oauth: McpOAuthServices) -> CustomAccountsStore {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let store = CustomAccountsStore(

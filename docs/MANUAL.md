@@ -18,6 +18,8 @@ Beth needs macOS 26 or newer. It is not in the App Store yet.
 
 A Beth icon appears in the menu bar, near the clock.
 
+Beth can update itself after that. See [Updates](#updates).
+
 ### First run checklist
 
 1. Open Beth from the menu bar icon. The window opens on the Inbox.
@@ -514,7 +516,7 @@ Turning the connector on asks for notification permission, and Settings shows a 
 
 Settings is a section in the main window. Open it from the sidebar, the menu bar panel, the window toolbar, or with ⌘,.
 
-- General: launch at login, Dock icon, tooltips, global hotkey, the `beth` command, and Uninstall at the bottom in red.
+- General: launch at login, Dock icon, tooltips, updates, global hotkey, the `beth` command, and Uninstall at the bottom in red.
 - Accounts: GitHub, GitLab, Linear, Slack and TMetric, with the token scopes each one needs, plus custom servers.
 - Tasks: Start task options (worktree, herdr tab, label, Linear state, team to repository, branch names), your task labels with their colors and order, and an alert switch for each label.
 - Workspace: terminal appearance and font size, projects folder and how deep to look, protected branches, and the editor Beth opens projects in.
@@ -544,6 +546,24 @@ Do not delete the `beth.vault` item unless you want to lose every saved token at
 
 Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) are saved under `~/Library/Application Support/Beth/`.
 
+## Updates
+
+Beth checks GitHub for a new version about once a day, and says so in a banner at the top of the window and in a notification. The check asks GitHub for the list of Beth releases. It sends nothing about you or your Mac, only the usual network address and the Beth version in the request.
+
+Open Settings → General → Updates to change this, or choose Check for Updates… in the Beth menu.
+
+- **Channel:** Stable gets tested releases only. Beta also gets early builds, which may have bugs, and moves to the stable release when it comes out. If you run a beta build, Beth starts on Beta. Switching from Beta to Stable never goes back to an older version; Beth waits for a newer stable release.
+- **Check for updates automatically:** on by default. Turn it off and Beth only checks when you press Check Now.
+- **Download and install updates automatically:** off by default. When on, Beth downloads and checks a new version in the background and installs it when you quit Beth. The next start uses the new version.
+- **Update and Restart:** in the banner or in Settings. Beth downloads the new version, checks it, replaces itself, and opens again. The old version is kept in `~/Library/Application Support/Beth/updates/previous` until the next update.
+- **Later** hides the banner until you check again by hand or open Beth again. **Skip This Version** stops automatic reminders about that version; Check Now still shows it.
+
+Releases that are not signed by Apple (all betas for now) are a new app for macOS each time. After such an update macOS may ask again for Keychain, calendar or microphone access. Allow it again.
+
+Beth installs an update only when the download matches the signature that came with the release. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
+
+Beth cannot replace itself when it runs from a folder it cannot write to, or straight from the disk image. Move it to Applications first. A build without an update key, and a development run, show the release page instead of installing.
+
 ## Uninstall
 
 Settings → General → Uninstall… removes Beth from this Mac.
@@ -566,9 +586,11 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 
 **Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. Beth asks whether to reset its settings, because it did not close properly. Choose the red Reset settings button, or Keep settings to change nothing. The same question appears after a crash or a power cut. You can also hold ⌥ Option while you open Beth to reset without the question, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`). Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
 
+**Beth says an update cannot be installed.** Read the message in Settings → General → Updates. If Beth runs from the disk image or a folder it cannot write to, move it to Applications and open it from there. If the signature is missing, download the release from the GitHub Releases page yourself. If GitHub says it is limiting requests, try again later.
+
 **I do not see Beth in the menu bar.** Check that Beth is running. Open it from the folder where you installed it if needed. If you just rebuilt the app, `make install` quits the old one and opens the new one.
 
-**macOS keeps asking for calendar or Keychain permission after every rebuild.** This only happens when you build Beth yourself. macOS sees each new build as a different app. The README explains how to create a local signing certificate once, so that rebuilds keep your permissions.
+**macOS keeps asking for calendar or Keychain permission after every rebuild.** This happens when you build Beth yourself, and after an update to a release that is not signed by Apple. macOS sees each new build as a different app. The README explains how to create a local signing certificate once, so that rebuilds keep your permissions.
 
 **Notifications never appear.** In Settings → Notifications, look at the notice at the top. Click Allow notifications, or Open Notifications settings if macOS blocks Beth, and allow Beth there. Also check that quiet hours are not on.
 

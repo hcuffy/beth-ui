@@ -883,3 +883,22 @@ Insights titles, keys and examples go through `InsightRedactor`. Secret hiding (
 - The menu bar icon is a monochrome template image when nothing needs the user. Attention levels stay coloured and get their own center shape (check, diamond, triangle), so colour is never the only cue.
 - Voice and the other coordinators get their "open main window" action once at startup, so voice works before the menu bar panel is first opened.
 - The `Process()` allowlist in the security invariants no longer lists `ProjectActionsView.swift`, which starts no process.
+
+## B94: In-app updates with Stable and Beta channels
+
+Beth checks GitHub Releases for a newer version and can install it. The user picks the Stable or the Beta channel.
+
+Research (December 2026) and the options:
+
+- Sparkle 2 is the standard answer. Rejected for now: it is a binary framework that must be embedded and re-signed inside-out by `buildApp.sh` (no Xcode project here); with the hardened runtime, library validation stops an ad-hoc signed app from loading it unless `disable-library-validation` is added, and local and beta builds are ad hoc signed; it needs an appcast file generated and hosted (channels are `sparkle:channel` tags in it); and a new dependency needs an entry here. A custom updater needs none of that.
+- Releases already live on GitHub Releases, and beta tags are already prereleases. The REST list (`/repos/<owner>/<repo>/releases`) carries the prerelease flag, so the channel needs no extra file: Stable keeps non-prereleases, Beta keeps all, and the highest version above the running one wins. Unauthenticated calls are limited to 60 per hour per address; Beth makes one a day.
+- Authenticity: a checksum next to the file proves nothing if the release is replaced. Apple signing cannot be the check either, because ad hoc builds have no team. So each disk image gets an Ed25519 signature (`.dmg.sig`, base64) made in the release workflow with a private key kept as the secret `UPDATE_SIGNING_KEY`. The public key is built into the app (`BethUpdatePublicKey`). CryptoKit is part of macOS, so there is no dependency. A build without a public key, or a release without `.sig`, can only open the release page.
+
+How it works:
+
+- Version: `AppVersion` follows Semantic Versioning order (`0.1.0-beta.2 < 0.1.0-beta.10 < 0.1.0`). `VERSION` does not change between betas, so the build gets `BethReleaseLabel` (from `RELEASE_LABEL`, the tag without `v`) and the updater reads that first. Beta users start on the Beta channel. A switch to Stable never downgrades.
+- Asset names and URLs are fixed: `Beth-<version>.dmg` and `Beth-<version>.dmg.sig` under `https://github.com/<repository>/releases/download/<tag>/`. Anything else is ignored. Requests and redirects may only go to the GitHub hosts in `UpdateHostPolicy` over HTTPS; downloads stop at 300 MB; the release list is read from `api.github.com` only.
+- Install: verify the signature, mount the image read-only with `hdiutil` (through `CommandRunner`, argument arrays), copy `Beth.app` with `ditto`, run `codesign --verify --strict --deep`, check bundle identifier and release label, detach. Then move the running app to `Application Support/Beth/updates/previous` and the new app into its place; if the second move fails the old app moves back. A move keeps the running process valid. No shell and no new process type are needed. A target in a read-only folder or in App Translocation is refused with a message.
+- Relaunch: shut down the servers, finish the run marker, start a new instance with `NSWorkspace.openApplication`, exit. With "Download and install updates automatically" the verified app waits in the staging folder and is moved in during `applicationWillTerminate`. Staging is cleared at every start.
+- Defaults: checking is on and installing is off. A check sends no personal data (only the address and `Beth-Updater/<version>` as User-Agent), unlike the content that B-decisions keep behind a confirmation. Installing replaces the app, so the user opts in. The notification for a new version is sent once per version and honors quiet hours.
+- Not done: delta updates, rollback in the UI (the previous app stays in `updates/previous`), checks on a schedule while Beth is closed, and release notes inside the banner. The signing key cannot be rotated from inside an old build.

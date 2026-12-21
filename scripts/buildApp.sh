@@ -15,6 +15,17 @@ if [ -z "$signingIdentity" ]; then
 fi
 version=$(tr -d '[:space:]' < VERSION)
 buildNumber=$(git rev-list --count HEAD 2>/dev/null || echo 0)
+releaseLabel="${RELEASE_LABEL:-$version}"
+case "$releaseLabel" in
+  '' | *[!0-9A-Za-z.-]*)
+    echo "RELEASE_LABEL may contain only letters, digits, dots and dashes." >&2
+    exit 1
+    ;;
+esac
+updatePublicKey="${UPDATE_PUBLIC_KEY:-}"
+if [ -z "$updatePublicKey" ] && [ -f Resources/UpdatePublicKey.txt ]; then
+  updatePublicKey=$(tr -d '[:space:]' < Resources/UpdatePublicKey.txt)
+fi
 
 if [ "${UNIVERSAL:-0}" = "1" ]; then
   set -- --build-system swiftbuild --arch arm64 --arch x86_64
@@ -36,7 +47,7 @@ mkdir -p "$appBundle/Contents/MacOS" "$appBundle/Contents/Resources" "$appBundle
 
 cp "$binaryDirectory/Beth" "$appBundle/Contents/MacOS/Beth"
 cp "$binaryDirectory/BethCLI" "$appBundle/Contents/Helpers/beth"
-sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$buildNumber/" Resources/Info.plist > "$appBundle/Contents/Info.plist"
+sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$buildNumber/" -e "s/__RELEASE_LABEL__/$releaseLabel/" -e "s|__UPDATE_PUBLIC_KEY__|$updatePublicKey|" Resources/Info.plist > "$appBundle/Contents/Info.plist"
 if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$appBundle/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$appBundle/Contents/Info.plist"
