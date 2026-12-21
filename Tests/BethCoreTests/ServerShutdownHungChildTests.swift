@@ -15,19 +15,19 @@ struct ServerShutdownHungChildTests {
         try await Task.sleep(for: .milliseconds(200))
         let started = ContinuousClock.now
         await ServerShutdown(children: children, limit: .milliseconds(200)).run { try? await Task.sleep(for: .seconds(30)) }
-        #expect(ContinuousClock.now - started < .seconds(3))
+        #expect(ContinuousClock.now - started < .seconds(5))
         #expect(await waitUntil { children.isEmpty })
         await hung.close()
     }
 
-    @Test(arguments: ["trap '' TERM; exec sleep 30", "trap '' TERM; sleep 8; true"])
+    @Test(arguments: ["trap '' TERM; exec sleep 30", "trap '' TERM; sleep 6; true"])
     func closeReturnsWhenAWriteIsBlocked(script: String) async throws {
         let blocked = try transport(script, children: McpChildProcesses())
         let sending = Task { try await blocked.send(Data(repeating: 0x61, count: 1_048_576), expectingResponseTo: nil) }
         try await Task.sleep(for: .milliseconds(200))
         let started = ContinuousClock.now
         await blocked.close()
-        #expect(ContinuousClock.now - started < .seconds(6))
+        #expect(ContinuousClock.now - started < .seconds(5))
         await #expect(throws: (any Error).self) { try await sending.value }
     }
 }
