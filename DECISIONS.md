@@ -902,3 +902,12 @@ How it works:
 - Relaunch: shut down the servers, finish the run marker, start a new instance with `NSWorkspace.openApplication`, exit. With "Download and install updates automatically" the verified app waits in the staging folder and is moved in during `applicationWillTerminate`. Staging is cleared at every start.
 - Defaults: checking is on and installing is off. A check sends no personal data (only the address and `Beth-Updater/<version>` as User-Agent), unlike the content that B-decisions keep behind a confirmation. Installing replaces the app, so the user opts in. The notification for a new version is sent once per version and honors quiet hours.
 - Not done: delta updates, rollback in the UI (the previous app stays in `updates/previous`), checks on a schedule while Beth is closed, and release notes inside the banner. The signing key cannot be rotated from inside an old build.
+
+## B95: Resilience core types
+
+First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothing in the app uses them yet.
+
+- `CircuitBreaker` waits 30 seconds, 2, 10 and 30 minutes. Five transient failures open it, a permanent one opens it at once, and only a success closes it. A rate limit moves up the ladder but does not count towards the five, because the server is up and said when to return.
+- `LaunchJournal` keeps the last 8 launches in `launch-journal.json`, written like `custom-accounts.json`. It is diagnostic data, so an unreadable file is replaced at the next launch instead of blocking it.
+- `LaunchVerdict.decide` takes the records from before the current `beginLaunch`. Only crash reports from the last launch count, and none after a clean exit. A longer streak keeps the breadcrumbed feature of every failed start quarantined.
+- `ErrorReport` removes control characters before it looks for secrets, so invisible characters cannot hide one, and empties any field that `SecretDetector` flags. `SecretDetector` does not find short plain passwords, so callers must not put credentials into errors.
