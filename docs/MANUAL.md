@@ -632,6 +632,7 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
+- Recovery after startup crashes: Beth will pause the part that keeps failing. The groundwork is in place, but nothing changes in the app yet.
 - More tools for the remote connector
 - A list of Linear issues that are ready for you
 - A signed download or Homebrew install, so macOS does not warn the first time
