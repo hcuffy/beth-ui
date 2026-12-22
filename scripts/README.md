@@ -8,6 +8,8 @@
 | `createDevSigningIdentity.sh` | Creates a self-signed "Beth Dev" code signing certificate in the login keychain and trusts it for code signing, so local builds keep macOS permissions. |
 | `createStarterLeakcheck.sh` | Creates a starter `.leakcheck` (mode 600) when it is missing and the checkout is the git root. It never reads or overwrites an existing one. Until the marker line is deleted, the hooks also run `gitleaks`. |
 | `checkParameterCount.swift` | Fails on `func` declarations in `Sources` with more than 3 parameters (system delegate requirements such as `urlSession` excepted). Initializers and tests are not checked. |
+| `checkTaskGroupReturns.swift` | Fails when a task group child closure (`addTask` and its variants, including closures nested in it) has a `return` inside a `do` or `catch` block. Swift 6.3 and 6.4 miscompile that shape with `-O` (DECISIONS.md B95). |
+| `checkTaskGroupReturns.test.sh` | Self-test for the task group return check, using temporary fixtures. |
 | `checkNoComments.swift` | Fails on comments in Swift files (directives excepted) and on files over 250 lines. |
 | `checkScriptComments.sh` | Fails on full-line comments in shell scripts, hooks, workflows and the Makefile. It skips shebangs and heredoc bodies. |
 | `checkSecurityInvariants.sh` | Enforces the rules in AGENTS.md, "Security invariants". |

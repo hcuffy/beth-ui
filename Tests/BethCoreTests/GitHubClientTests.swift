@@ -34,6 +34,7 @@ struct GitHubClientTests {
             urls == [
                 "https://api.github.com/issues?filter=assigned&state=open&per_page=50",
                 "https://api.github.com/graphql",
+                "https://api.github.com/notifications?participating=true&per_page=50",
                 "https://api.github.com/notifications?per_page=50",
                 "https://api.github.com/graphql",
             ])
@@ -145,7 +146,7 @@ struct GitHubClientTests {
             """
         let transport = RecordingTaskTransport { request in
             if request.url?.path == "/notifications" { return jsonResponse("[]") }
-            return jsonResponse(request.url?.path == "/graphql" ? #"{"data":{}}"# : json)
+            return jsonResponse(request.url?.path == "/graphql" ? #"{"data":{"assigned":{"nodes":[]},"reviews":{"nodes":[]}}}"# : json)
         }
         let items = try await makeClient(transport: transport).assignedItems()
         #expect(items.first?.body.count == 4000)

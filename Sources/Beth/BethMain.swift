@@ -18,13 +18,15 @@ enum BethMain {
         let isOnlyCopy = NSRunningApplication.runningApplications(withBundleIdentifier: domain).count < 2
         let isRequested = SettingsReset.isRequested(
             arguments: CommandLine.arguments, isOptionHeld: NSEvent.modifierFlags.contains(.option))
-        if isRequested || (marker.isPresent && isOnlyCopy && SafeStartAlert.askToReset()) {
+        let choice = marker.isPresent && isOnlyCopy && !isRequested ? SafeStartAlert.ask() : .keepSettings
+        if isRequested || choice == .resetSettings {
             do {
                 try SettingsReset(domain: domain).run()
             } catch {
                 SafeStartAlert.reportFailedReset()
             }
         }
+        if choice == .pauseBackgroundChecks { BackgroundChecksGate.shared.pause() }
         marker.start()
     }
 }

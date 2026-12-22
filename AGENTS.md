@@ -17,6 +17,7 @@ You build Beth phase by phase from `docs/PLAN.md`. A human reviews and merges. Y
 
 - Xcode 26 command line tools with Swift 6.2 or newer. No Xcode project: Swift Package Manager only.
 - `make build`, `make test`, `make lint`, `make format`, `make check` (lint + build + test).
+- `make test-release` runs the tests in a release build. Some compiler bugs only show with `-O` (DECISIONS.md B95). CI runs both.
 - `make app` builds and ad-hoc signs `build/Beth.app`. `make install` copies it to `~/Applications` and opens it.
 - `make universal` builds an arm64 + x86_64 app for releases.
 
@@ -37,7 +38,7 @@ Every change that a person can see in the app also updates [`docs/MANUAL.md`](do
 
 ## Checks before review
 
-1. `make check` passes.
+1. `make check` and `make test-release` pass.
 2. `make app` builds and the app starts.
 3. Every acceptance item of the phase is shown working (screenshot or steps in the handoff, not in the PR).
 

@@ -2,12 +2,27 @@ import Foundation
 
 extension LinearClient {
     static let notificationLimit = 100
+    static let notificationPageLimit = 3
 
     func unreadAttention() async throws(TaskClientError) -> [String: WorkItemAttention] {
-        let data: LinearNotificationsData = try await execute(
-            query: LinearQueries.unreadNotifications, variables: ["first": Self.notificationLimit])
-        let unread = LinearNotificationParser.unread(from: data.notifications.nodes, now: now())
-        return LinearNotificationParser.attention(from: unread)
+        var nodes: [LinearNotificationNode] = []
+        var after: String?
+        for _ in 0..<Self.notificationPageLimit {
+            var variables: [String: Any] = ["first": Self.notificationLimit]
+            if let after { variables["after"] = after }
+            let connection: LinearNotificationsData.Connection
+            do {
+                let data: LinearNotificationsData = try await execute(query: LinearQueries.unreadNotifications, variables: variables)
+                connection = data.notifications
+            } catch {
+                guard !nodes.isEmpty else { throw error }
+                break
+            }
+            nodes += connection.nodes
+            guard let next = connection.nextCursor else { break }
+            after = next
+        }
+        return LinearNotificationParser.attention(from: LinearNotificationParser.unread(from: nodes, now: now()))
     }
 
     public func markNotificationsRead(for item: WorkItem) async throws(TaskClientError) {

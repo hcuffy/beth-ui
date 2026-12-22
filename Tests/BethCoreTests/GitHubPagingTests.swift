@@ -110,7 +110,7 @@ struct GitHubPagingTests {
             if request.url?.path == "/notifications" { return jsonResponse("[]") }
             guard Self.isGraphQl(request) else { return jsonResponse("[]") }
             let count = Self.nextNumber(after: Self.variables(of: request)["assignedAfter"] as? String)
-            return jsonResponse(PagingFixtures.githubGraphQl(assigned: [count], assignedNext: "cursor-\(count)"))
+            return jsonResponse(PagingFixtures.githubGraphQl(assigned: [count], assignedNext: "cursor-\(count)", reviews: count == 1 ? [] : nil))
         }
         let result = try await makeClient(transport: transport).fetchAssigned()
         #expect(transport.recorded.filter(Self.isGraphQl).count == TaskPaging.maxPages)
@@ -122,7 +122,7 @@ struct GitHubPagingTests {
             if request.url?.path == "/notifications" { return jsonResponse("[]") }
             guard Self.isGraphQl(request) else { return jsonResponse("[]") }
             if Self.variables(of: request)["assignedAfter"] == nil {
-                return jsonResponse(PagingFixtures.githubGraphQl(assigned: [1, 2], assignedNext: "cursor-a"))
+                return jsonResponse(PagingFixtures.githubGraphQl(assigned: [1, 2], assignedNext: "cursor-a", reviews: []))
             }
             return jsonResponse("{}", status: 502)
         }

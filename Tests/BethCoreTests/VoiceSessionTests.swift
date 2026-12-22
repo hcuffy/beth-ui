@@ -74,8 +74,8 @@ struct VoiceSessionTests {
         await voice.waitUntilSettled()
     }
 
-    private func settle() async {
-        for _ in 0..<5 { await Task.yield() }
+    private func settle(_ voice: VoiceSession, transcript: String) async {
+        _ = await waitUntil { voice.transcript == transcript }
     }
 
     @Test func announceShowsANoticeOnlyWhenIdle() async {
@@ -96,12 +96,12 @@ struct VoiceSessionTests {
         #expect(voice.phase == .listening)
         capture.send(.level(0.4))
         capture.send(.transcript("open the", isFinal: false))
-        await settle()
+        await settle(voice, transcript: "open the")
         #expect(voice.transcript == "open the")
         #expect(voice.level == 0.4)
         capture.send(.transcript("open the inbox", isFinal: true))
         capture.send(.transcript("please", isFinal: false))
-        await settle()
+        await settle(voice, transcript: "open the inbox please")
         #expect(voice.transcript == "open the inbox please")
         await letGo(voice)
         #expect(voice.phase == .review("open the inbox please"))
@@ -197,7 +197,7 @@ struct VoiceSessionTests {
         let voice = session(FakePermissions(granted), capture)
         await hold(voice)
         capture.send(.transcript("secret", isFinal: false))
-        await settle()
+        await settle(voice, transcript: "secret")
         await voice.cancel()
         #expect(voice.phase == .idle)
         #expect(voice.transcript.isEmpty)
@@ -220,7 +220,7 @@ struct VoiceSessionTests {
         voice.dismiss()
         #expect(voice.phase == .listening)
         capture.send(.transcript("hello", isFinal: true))
-        await settle()
+        await settle(voice, transcript: "hello")
         await letGo(voice)
         voice.dismiss()
         #expect(voice.phase == .idle)

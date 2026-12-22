@@ -29,8 +29,12 @@ jobs:
       - name: Test
         id: test
         run: make test
+      - name: Test in release
+        id: testRelease
+        if: success() || steps.test.outcome == 'failure'
+        run: make test-release
       - name: Print the crash report
-        if: failure() && steps.test.outcome == 'failure'
+        if: failure() && (steps.test.outcome == 'failure' || steps.testRelease.outcome == 'failure')
         run: sh scripts/printTestCrashReport.sh
       - name: Universal app bundle
         run: make universal

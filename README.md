@@ -54,7 +54,8 @@ Optional, recommended: run `sh scripts/createDevSigningIdentity.sh` once. It cre
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
 | `make build`     | Debug build                                                                                                    |
 | `make test`      | Run tests                                                                                                      |
-| `make lint`      | Format check, no-comments and parameter-count checks, script and workflow checks, manual check, security invariants |
+| `make test-release` | Run the tests in a release (`-O`) build, which catches optimizer bugs that debug builds hide                |
+| `make lint`      | Format check, no-comments, parameter-count and task group return checks, script and workflow checks, manual check, security invariants |
 | `make format`    | Apply `swift format` to the sources, tests and scripts                                                         |
 | `make check`     | Lint, build and test                                                                                           |
 | `make app`       | Build and sign `build/Beth.app`                                                                                |

@@ -41,8 +41,8 @@ enum LinearQueries {
         """
 
     static let unreadNotifications = """
-        query UnreadNotifications($first: Int) {
-          notifications(first: $first) {
+        query UnreadNotifications($first: Int, $after: String) {
+          notifications(first: $first, after: $after) {
             nodes {
               ... on IssueNotification {
                 id
@@ -56,6 +56,7 @@ enum LinearQueries {
                 comment { id }
               }
             }
+            pageInfo { hasNextPage endCursor }
           }
         }
         """

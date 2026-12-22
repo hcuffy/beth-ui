@@ -301,7 +301,7 @@ Pull requests show whether they are drafts, how many approvals they have and whe
 
 Switch the list to "Waiting for my merge" to see your GitHub pull requests that are approved and have green checks. The menu bar counts them too. Beth never merges for you.
 
-New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear.
+New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear. Beth reads the 50 newest GitHub notifications that involve you (mentions, assignments, review requests, your own threads) and, separately, the 50 newest of all your notifications, so many notifications from watched repositories cannot hide a mention. For Linear, Beth reads up to 300 of your newest notifications. If GitHub sends back only part of the pull request list, the GitHub source shows an error instead of an empty review list.
 
 **Change a task:** open it to work on it without leaving Beth.
 
@@ -585,6 +585,8 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 ## Troubleshooting
 
 **Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. Beth asks whether to reset its settings, because it did not close properly. Choose the red Reset settings button, or Keep settings to change nothing. The same question appears after a crash or a power cut. You can also hold ⌥ Option while you open Beth to reset without the question, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`). Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
+
+**Beth keeps closing right after it opens.** Open it again. Beth asks what to do because it did not close properly. Choose Pause background checks. Beth then starts without the background checks for Slack, Focus auto-reply, Tasks, TMetric, MCP widgets and updates, and a banner at the top of the window says so. Your settings stay as they are. Change what you need in Settings, then click Resume Checks in the banner, or quit and open Beth again to start everything as usual.
 
 **Beth says an update cannot be installed.** Read the message in Settings → General → Updates. If Beth runs from the disk image or a folder it cannot write to, move it to Applications and open it from there. If the signature is missing, download the release from the GitHub Releases page yourself. If GitHub says it is limiting requests, try again later.
 

@@ -911,3 +911,31 @@ Beth 0.1.0-beta.6 aborted (`__cxa_pure_virtual`) or crashed (`TaskGroup::offer`,
 - `FocusStaggeredHistoryTests` answers 12 channels whose histories arrive at different times. It fails only in a release build (`swift test -c release -Xswiftc -enable-testing`); `make test` builds for debug and does not catch the miscompile.
 - A minimal reproduction crashes on the macOS 27 runtime too. It has not been reported upstream yet.
 - A task group child that returns a tuple keeps a single `return` outside any `do`/`catch`.
+
+## B96: Release-mode tests and a lint check for task group returns
+
+The B95 miscompile only shows with `-O`, so debug tests cannot catch it.
+
+- `make test-release` runs `swift test -c release -Xswiftc -enable-testing`. CI runs it after the debug tests, also when they fail, and prints the crash report when either fails.
+- `scripts/checkTaskGroupReturns.swift` (in `make lint`, for `Sources` and `Tests`, with a self-test) fails when a `return` sits inside a `do` or `catch` block within a closure passed to `addTask` or its variants, including closures nested in it. It is a text scanner, not a parser: it skips strings and comments and tracks braces. It is stricter than the bug on purpose, because the rule "assign in the `do`/`catch`, return once after it" is cheap and easy to check.
+- Release-build experiments with Swift 6.4.4 (`-O -wmo`, 10 children with staggered delays) mapped the shape. It crashes when the child returns a tuple literal holding a `try await` expression inside `do`, also when nothing throws, with untyped `do`, and when the `do` sits in a closure passed to `withTaskCancellationHandler` or any generic function inside the child. It does not crash when the value is bound with `let` first, when the child calls a function that has the `do`/`catch`, when the child returns a struct, a `Result` or an optional instead of a tuple, with `return` only in `catch`, with a tuple child that has `try await` and no `do`, with `async let`, or outside a task group.
+- Audit of `Sources`: `FocusStore.fetchMessages` (fixed in B95) was the only child of the crashing shape. `SlackClient.states(for:)` returned an optional struct from `do`/`catch` in a child, which the experiments show is safe; its body moved to `state(of:)` so the lint rule holds. `GitRepositoryReader`, `TasksStore`, `SlackClient+ExternalDirect`, `SlackClient+ReadState`, `ProjectScanner`, the `async let` pairs in Git and Slack, and the continuation wrappers (`ProcessCommandRunner`, `McpAuthBodyReader`, `McpWebAuthPresenter`) do not match. They pass the full release test suite.
+- `SlackStaggeredSnapshotTests` answers 12 conversations at different times, so the Slack task groups are covered in release builds.
+- Two tests failed in release. `VoiceSessionTests` waited a fixed 5 scheduler turns for transcript events; it now waits for the transcript itself (`waitUntil`). `McpOAuthSessionTests.aFinishedRefreshDoesNotDropARunningRefreshEntry` failed now and then with `CancellationError`: `endSession` cancels running refreshes in a separate task, and that task could run after a new refresh had started and cancel it. A refresh entry now records the session generation it started in, and the deferred cancel only stops refreshes from before the session ended. The test failed after about 8 of 40 repetitions before the fix and passed 40 of 40 after.
+
+## B97: Notification readers keep separate budgets and treat missing parts as errors
+
+Same class as B99: a capped list where one kind crowds out another, and a missing field read as "nothing".
+
+- GitHub notifications: Beth read one page of 50 unread notifications of every kind. Watched repositories and CI easily fill 50, so a mention on an assigned task was not shown. Beth now reads `participating=true` (50) and the general list (50) and joins them by id, participating first. The closed-state query, limited to 50 subjects per request, now runs once per 50 subjects instead of checking only the first 50.
+- GitHub pull requests: the GraphQL answer can hold `data` with one of `assigned` or `reviews` set to null (partial errors). A missing list was read as empty, so review requests silently disappeared. A list that was requested and is missing is now an error: on the first page the GitHub source fails with "GitHub returned only part of the pull request list.", on later pages it becomes the partial failure of the paged list.
+- Linear notifications: one query for the 100 newest notifications, read or not and of any type; unread ones were filtered on the Mac. A hundred read notifications hid an older unread comment. Beth now follows `pageInfo` for up to 3 pages of 100. If a later page fails, the pages already read are used.
+- Not changed: Slack `users.conversations` for direct messages still reads at most 3 pages of 200 and does not sort by activity, so a person with more than 600 direct message channels can miss one; there is no public API that lists them by activity. `SlackClient+ExternalDirect` treats a missing `team_id` as not external (B91 accepts that when the lookup fails). GitHub `/issues` mixes pull requests into the 10 × 50 issue pages; that limit is already shown as "Showing the first N tasks". MCP tool lists (500), plugins (500) and session readers have caps that do not hide one kind behind another.
+
+## B98: Start with background checks paused after a launch that did not end
+
+A check that crashes Beth soon after launch (B95) leaves the person in a loop: the safe start question (B64) only offers a settings reset, which loses every choice.
+
+- The question has a third button, "Pause background checks". `BackgroundChecksGate` holds the start of the update checks, MCP widget refreshes, Tasks, Slack and Focus auto-reply (which also starts the TMetric background poll). A banner says the checks are paused and offers "Resume Checks" and "Open Settings".
+- The pause lasts for this run only and changes no setting. The person turns off what causes the trouble with the switches that already exist (Focus auto-reply, update checks, tokens), then resumes or restarts. Persisting the pause would leave checks off after the cause is gone.
+- The existing start functions are reused unchanged; the gate only delays the calls. Calendar, sessions, the helper and the connector start as before, because they do not poll remote services.

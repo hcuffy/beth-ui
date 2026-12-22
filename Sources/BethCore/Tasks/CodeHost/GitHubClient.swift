@@ -59,7 +59,7 @@ public struct GitHubClient: CodeHost {
     private func fetchPullRequests() async throws(TaskClientError) -> PagedItems<WorkItem> {
         try await TaskPaging.collect(from: GitHubPullRequestCursor()) { (cursor) throws(TaskClientError) in
             let call = CodeHostRequest(method: "POST", target: "/graphql", body: try GitHubPullRequestQuery.body(cursor: cursor))
-            let page = try GitHubPullRequestQuery.page(from: try await graphQlRequester.perform(call))
+            let page = try GitHubPullRequestQuery.page(from: try await graphQlRequester.perform(call), cursor: cursor)
             return PageOutcome(items: page.assigned + page.reviews, next: page.next)
         }
     }

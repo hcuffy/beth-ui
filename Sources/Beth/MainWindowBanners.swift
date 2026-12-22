@@ -11,6 +11,7 @@ struct MainWindowBanners: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            BackgroundChecksBanner(gate: .shared, appModel: appModel)
             UpdateBanner(store: updateStore)
             BethCommandInstallBanner(model: commandInstall)
             McpDiscoveryBanner(store: discoveryStore, tmetricStore: tmetricStore)

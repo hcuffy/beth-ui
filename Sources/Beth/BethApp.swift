@@ -180,8 +180,6 @@ struct BethApp: App {
                         await mcpStore.shutdownAll()
                     }
                     wireMainWindowOpening()
-                    Self.startUpdates(updateStore, delegate: applicationDelegate)
-                    mcpWidgets.start()
                     insightStore.load()
                     insightSchedule.start()
                     NotificationService.shared.delegate.setMcpWidgetResponseHandler { [appModel] _ in
@@ -192,9 +190,13 @@ struct BethApp: App {
                     helperHost.start(responder: AppHelperResponder(dependencies: helperDependencies))
                     connectorHost.start(data: connectorData)
                     coordinator.start()
-                    tasksCoordinator.start()
-                    slackCoordinator.start()
-                    focusCoordinator.start()
+                    BackgroundChecksGate.shared.run {
+                        Self.startUpdates(updateStore, delegate: applicationDelegate)
+                        mcpWidgets.start()
+                        tasksCoordinator.start()
+                        slackCoordinator.start()
+                        focusCoordinator.start()
+                    }
                     calendarCoordinator.start()
                     await pluginsStore.refresh()
                     pluginsStore.startWatching()

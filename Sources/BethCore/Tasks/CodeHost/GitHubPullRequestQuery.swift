@@ -55,9 +55,12 @@ enum GitHubPullRequestQuery {
         return data
     }
 
-    static func page(from data: Data) throws(TaskClientError) -> GitHubPullRequestPage {
+    static func page(from data: Data, cursor: GitHubPullRequestCursor = GitHubPullRequestCursor()) throws(TaskClientError) -> GitHubPullRequestPage {
         let answer = try CodeHostJson.decode(GitHubGraphQlAnswer.self, from: data)
         guard let content = answer.data else { throw .remote(message: "GitHub rejected the pull request query.") }
+        let isMissingAssigned = cursor.includesAssigned && content.assigned == nil
+        let isMissingReviews = cursor.includesReviews && content.reviews == nil
+        guard !isMissingAssigned, !isMissingReviews else { throw .remote(message: "GitHub returned only part of the pull request list.") }
         let assignedAfter = content.assigned?.nextCursor
         let reviewsAfter = content.reviews?.nextCursor
         let next =
