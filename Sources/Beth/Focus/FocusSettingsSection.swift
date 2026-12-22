@@ -83,9 +83,11 @@ private struct FocusReplyStyleFields: View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Reply text", text: $style.template, prompt: Text(FocusReplyTemplate.defaultTemplate))
                 .textFieldStyle(.roundedBorder)
-            Text("One line. Empty uses the default text. Fill in \(FocusReplyTemplate.placeholders.joined(separator: ", ")) where you want them.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                "One line. Leave it empty to send the default text. Fill in \(FocusReplyTemplate.placeholders.joined(separator: ", ")) where you want them."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
             if style.customTemplate != nil {
                 Button("Use the default text") { style.resetTemplate() }
                     .buttonStyle(.link)

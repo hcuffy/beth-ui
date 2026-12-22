@@ -10,7 +10,7 @@ struct FocusReplyTemplateTests {
     private func text(_ timer: FocusTimerState, owner: String? = "Alex", zone: TimeZone? = nil) -> String {
         var context = FocusReplyContext(timer: timer, ownerName: owner, timeZone: zone ?? utc)
         context.locale = Locale(identifier: "en_GB")
-        context.pronoun = .he
+        context.pronoun = .him
         context.includesTaskName = true
         return FocusReplyTemplate.text(for: context)
     }
@@ -42,7 +42,7 @@ struct FocusReplyTemplateTests {
     }
 
     @Test func eachPronounFillsSubjectAndObject() {
-        for (pronoun, subject, object) in [(FocusReplyPronoun.they, "they're", "them"), (.he, "he's", "him"), (.she, "she's", "her")] {
+        for (pronoun, subject, object) in [(FocusReplyPronoun.him, "he's", "him"), (.her, "she's", "her")] {
             var context = FocusReplyContext(timer: .stopped)
             context.pronoun = pronoun
             #expect(
@@ -50,9 +50,9 @@ struct FocusReplyTemplateTests {
         }
     }
 
-    @Test func theDefaultPronounIsNeutral() {
+    @Test func theDefaultPronounIsHim() {
         let reply = FocusReplyTemplate.text(for: FocusReplyContext(timer: .stopped))
-        #expect(reply.contains("they're") && reply.contains("notify them"))
+        #expect(reply.contains("he's") && reply.contains("notify him"))
     }
 
     @Test func aCustomTemplateFillsPlaceholdersInOnePass() {
@@ -60,7 +60,7 @@ struct FocusReplyTemplateTests {
         context.includesTaskName = true
         context.customTemplate = "{subject} busy.{activity} Ping {object} later & <soon>."
         let reply = FocusReplyTemplate.text(for: context)
-        #expect(reply == "{object} is busy. Working on Task. Ping them later &amp; &lt;soon&gt;.")
+        #expect(reply == "{object} is busy. Working on Task. Ping him later &amp; &lt;soon&gt;.")
     }
 
     @Test func aBlankCustomTemplateFallsBackToTheDefault() {

@@ -5,7 +5,7 @@ public struct FocusReplyContext: Sendable {
     public var ownerName: String?
     public var timeZone: TimeZone
     public var locale = Locale.current
-    public var pronoun = FocusReplyPronoun.they
+    public var pronoun = FocusReplyPronoun.him
     public var customTemplate: String?
     public var includesTaskName = false
 
