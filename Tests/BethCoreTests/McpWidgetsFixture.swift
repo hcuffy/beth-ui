@@ -35,7 +35,7 @@ final class McpWidgetsFixture {
         let secrets = InMemorySecretStore()
         let tester = CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
         let paths = BethSupportPaths(directory: directory)
-        accounts = CustomAccountsStore(storage: CustomAccountsStorage(paths: paths), secretStore: secrets, tester: tester)
+        accounts = CustomAccountsStore(storage: CustomAccountsStorage(paths: paths), secretStore: secrets, tester: tester).loaded()
         let shared = client
         let counter = createdClients
         servers = McpServersStore(
@@ -52,7 +52,8 @@ final class McpWidgetsFixture {
             servers: servers,
             dependencies: McpWidgetsDependencies(
                 storage: McpWidgetsStorage(paths: paths), now: { clockBox.withLock { $0 } },
-                notifyChange: { widget in notifiedBox.withLock { $0.append(widget.id) } }))
+                notifyChange: { widget in notifiedBox.withLock { $0.append(widget.id) } })
+        ).loaded()
     }
 
     deinit {

@@ -19,9 +19,6 @@ struct DiagnosticsSettingsView: View {
                     ProgressView()
                 }
             }
-            Section("Feature health") {
-                Text("Beth does not track the health of single features yet.").foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
         .task { reports = await Self.recentReports() }

@@ -100,7 +100,7 @@ private struct UninstallFailureView: View {
             HStack {
                 Spacer()
                 Button("Quit Beth") {
-                    RunMarker().finish()
+                    AppLaunch.session.markCleanExit()
                     exit(0)
                 }
                 .keyboardShortcut(.defaultAction)

@@ -14,6 +14,11 @@ struct CrashAttributionTests {
         ("Beth", "static ConnectorSocket.accept()", .connector),
         ("Beth", "partial apply for FileSystemWatcher.handle(_:)", .projects),
         ("Beth", "PathChangeWatcher.fire()", .sessions),
+        ("Beth", "TerminalView.draw(_:)", .terminal),
+        ("Beth", "TerminalSessionStore.close(_:)", .terminal),
+        ("Beth", "TerminalViewRegistry.view(for:)", .terminal),
+        ("Beth", "ConnectorServer.accept()", .connector),
+        ("Beth", "ConnectorHost.shutdown()", .connector),
     ])
     func mapsFrameToFeature(image: String, symbol: String, feature: FeatureId) {
         #expect(CrashAttribution.feature(for: [CrashFrame(image: image, symbol: symbol)]) == feature)

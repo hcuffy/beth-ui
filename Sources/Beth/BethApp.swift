@@ -3,47 +3,46 @@ import BethCore
 import SwiftUI
 
 struct BethApp: App {
-    @NSApplicationDelegateAdaptor(BethApplicationDelegate.self) private var applicationDelegate
-    @State private var appModel: AppModel
-    @State private var settings: AppSettings
-    @State private var projectsStore: ProjectsStore
-    @State private var terminalStore: TerminalSessionStore
-    @State private var terminalRegistry: TerminalViewRegistry
-    @State private var coordinator: AgentCoordinator
-    @State private var gitActions: GitActionsStore
-    @State private var customAccountsStore: CustomAccountsStore
-    @State private var calendarCoordinator: CalendarCoordinator
-    @State private var tmetricStore: TMetricStore
-    @State private var tasksCoordinator: TasksCoordinator
-    @State private var slackCoordinator: SlackCoordinator
-    @State private var focusCoordinator: FocusCoordinator
-    @State private var discoveryStore: McpDiscoveryStore
-    @State private var mcpStore: McpServersStore
-    @State private var mcpWidgets: McpWidgetsStore
-    @State private var pluginsStore = PluginsStore()
-    @State private var connectionStatus: ConnectionStatus
-    @State private var inboxStore = InboxStore(storage: InboxTriageStorage())
-    @State private var localTasksStore = LocalTasksStore(storage: LocalTaskStorage())
-    @State private var helperHost = HelperServerHost()
-    @State private var connectorHost: ConnectorHost
-    @State private var hotkeyHost = GlobalHotkeyHost(settings: GlobalHotkeySettings())
-    @State private var insightStore: InsightStore
-    @State private var insightSchedule: InsightScheduleCoordinator
-    @State private var updateStore = BethApp.makeUpdateStore()
+    @NSApplicationDelegateAdaptor(BethApplicationDelegate.self) var applicationDelegate
+    @State var appModel: AppModel
+    @State var settings: AppSettings
+    @State var projectsStore: ProjectsStore
+    @State var terminalStore: TerminalSessionStore
+    @State var terminalRegistry: TerminalViewRegistry
+    @State var coordinator: AgentCoordinator
+    @State var gitActions: GitActionsStore
+    @State var customAccountsStore: CustomAccountsStore
+    @State var calendarCoordinator: CalendarCoordinator
+    @State var tmetricStore: TMetricStore
+    @State var tasksCoordinator: TasksCoordinator
+    @State var slackCoordinator: SlackCoordinator
+    @State var focusCoordinator: FocusCoordinator
+    @State var discoveryStore: McpDiscoveryStore
+    @State var mcpStore: McpServersStore
+    @State var mcpWidgets: McpWidgetsStore
+    @State var pluginsStore = PluginsStore()
+    @State var connectionStatus: ConnectionStatus
+    @State var inboxStore = InboxStore(storage: InboxTriageStorage())
+    @State var localTasksStore = LocalTasksStore(storage: LocalTaskStorage())
+    @State var helperHost = HelperServerHost()
+    @State var connectorHost: ConnectorHost
+    @State var hotkeyHost = GlobalHotkeyHost(settings: GlobalHotkeySettings())
+    @State var insightStore: InsightStore
+    @State var insightSchedule: InsightScheduleCoordinator
+    @State var updateStore = BethApp.makeUpdateStore()
     @Environment(\.openWindow) private var openWindow
-    private let secretStore: VaultSecretStore
+    let secretStore: VaultSecretStore
+    let startup = AppLaunch.sequence
 
     init() {
         let keychain = VaultSecretStore(backing: KeychainSecretStore())
         secretStore = keychain
-        LegacyKeychainCleanup.removeNotionToken(secretStore: keychain)
         let oauth = McpOAuthServices(secretStore: keychain)
         let accountsStore = Self.makeCustomAccountsStore(secretStore: keychain, oauth: oauth)
         _customAccountsStore = State(initialValue: accountsStore)
         let servers = Self.makeMcpServersStore(accounts: accountsStore, secretStore: keychain, oauth: oauth)
         _mcpStore = State(initialValue: servers)
         let loadedSettings = AppSettings()
-        VoiceCoordinator.shared.configure(settings: loadedSettings)
         NotificationService.shared.quietHours = { [loadedSettings] in loadedSettings.quietHours }
         NotificationService.shared.allowsNotifications = { [loadedSettings] in loadedSettings.alerts.allowsNotifications(from: $0) }
         _mcpWidgets = State(initialValue: McpWidgetsFactory.make(servers: servers, settings: loadedSettings))
@@ -79,10 +78,11 @@ struct BethApp: App {
         let model = AppModel()
         _appModel = State(initialValue: model)
         VoiceCoordinator.shared.attach(appModel: model)
-        _tasksCoordinator = State(
-            initialValue: TasksCoordinator(
-                factory: TaskClientFactory(secrets: keychain, settings: loadedSettings), appModel: model, settings: loadedSettings))
+        var taskFactory = TaskClientFactory(secrets: keychain, settings: loadedSettings)
+        taskFactory.isPollingAllowed = { [startup] in startup.allows(.tasks) }
+        _tasksCoordinator = State(initialValue: TasksCoordinator(factory: taskFactory, appModel: model, settings: loadedSettings))
         let slackFactory = SlackClientFactory(secrets: keychain)
+        slackFactory.allows = { [startup] feature in startup.allows(feature) }
         _slackCoordinator = State(initialValue: SlackCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings))
         _focusCoordinator = State(
             initialValue: FocusCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings, tmetricStore: loadedTMetricStore))
@@ -133,13 +133,13 @@ struct BethApp: App {
             focus: focusCoordinator, tmetric: tmetricStore, widgets: mcpWidgets, localTasks: localTasksStore)
     }
 
-    private var helperDependencies: HelperAppDependencies {
+    var helperDependencies: HelperAppDependencies {
         HelperAppDependencies(
             coordinator: coordinator, tasksCoordinator: tasksCoordinator, slackCoordinator: slackCoordinator, tmetricStore: tmetricStore,
             projectsStore: projectsStore, opener: opener, settings: settings, connectionStatus: connectionStatus)
     }
 
-    private var connectorData: ConnectorDataSource {
+    var connectorData: ConnectorDataSource {
         ConnectorDataSource(
             ConnectorDependencies(
                 sessions: coordinator.sessionsStore, calendar: calendarCoordinator.store, inbox: inboxContext, tmetric: tmetricStore,
@@ -154,14 +154,17 @@ struct BethApp: App {
         ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
     }
 
-    private func wireMainWindowOpening() {
-        let open: @MainActor @Sendable () -> Void = { [openWindow] in openWindow(id: "main") }
+    var openMainWindow: @MainActor @Sendable () -> Void {
+        { [openWindow] in openWindow(id: "main") }
+    }
+
+    func wireMainWindowOpening() {
+        let open = openMainWindow
         coordinator.openMainWindow = open
         tasksCoordinator.openMainWindow = open
         slackCoordinator.openMainWindow = open
         focusCoordinator.openMainWindow = open
         VoiceCoordinator.shared.openMainWindow = open
-        hotkeyHost.start(openMainWindow: open)
     }
 
     var body: some Scene {
@@ -169,39 +172,12 @@ struct BethApp: App {
             MenuBarPanel(
                 coordinator: coordinator, opener: opener, calendarCoordinator: calendarCoordinator, tmetricStore: tmetricStore,
                 tasksCoordinator: tasksCoordinator, slackCoordinator: slackCoordinator,
-                inboxContext: inboxContext, connectionStatus: connectionStatus)
+                inboxContext: inboxContext, connectionStatus: connectionStatus
+            )
+            .environment(startup)
         } label: {
             MenuBarLabel(severity: coordinator.sessionsStore.severity, inboxContext: inboxContext)
-                .task {
-                    applicationDelegate.shutdownServers = { [mcpStore, mcpWidgets, helperHost, connectorHost] in
-                        mcpWidgets.stop()
-                        helperHost.stop()
-                        await connectorHost.shutdown()
-                        await mcpStore.shutdownAll()
-                    }
-                    wireMainWindowOpening()
-                    Self.startUpdates(updateStore, delegate: applicationDelegate)
-                    mcpWidgets.start()
-                    insightStore.load()
-                    insightSchedule.start()
-                    NotificationService.shared.delegate.setMcpWidgetResponseHandler { [appModel] _ in
-                        appModel.selection = .inbox
-                        openWindow(id: "main")
-                        ActivationPolicy.bringToFront()
-                    }
-                    helperHost.start(responder: AppHelperResponder(dependencies: helperDependencies))
-                    connectorHost.start(data: connectorData)
-                    coordinator.start()
-                    tasksCoordinator.start()
-                    slackCoordinator.start()
-                    focusCoordinator.start()
-                    calendarCoordinator.start()
-                    await pluginsStore.refresh()
-                    pluginsStore.startWatching()
-                    await projectsStore.refresh()
-                    projectsStore.startWatching()
-                    discoveryStore.offerFirstLaunchScanIfNeeded()
-                }
+                .task { await startUp() }
         }
         .menuBarExtraStyle(.window)
 
@@ -227,6 +203,7 @@ struct BethApp: App {
             )
             .environment(gitActions)
             .environment(settings.preferences.agents)
+            .environment(startup)
             .modifier(CrashReportOnLaunch())
         }
         .defaultSize(width: 1000, height: 680)

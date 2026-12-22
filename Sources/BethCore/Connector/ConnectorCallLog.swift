@@ -88,7 +88,7 @@ actor ConnectorLogWriter {
 @MainActor
 @Observable
 public final class ConnectorCallLog {
-    public private(set) var entries: [ConnectorLogEntry]
+    public private(set) var entries: [ConnectorLogEntry] = []
 
     @ObservationIgnored private let writer: ConnectorLogWriter
     @ObservationIgnored private let now: @MainActor () -> Date
@@ -97,6 +97,8 @@ public final class ConnectorCallLog {
     @ObservationIgnored private var hasUnsavedChanges = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var sequence = 0
+    @ObservationIgnored private let storage: ConnectorCallLogStorage
+    @ObservationIgnored private var isLoaded = false
 
     public init(
         storage: ConnectorCallLogStorage = ConnectorCallLogStorage(), saveInterval: Duration = .seconds(2),
@@ -105,10 +107,17 @@ public final class ConnectorCallLog {
         writer = ConnectorLogWriter(storage: storage)
         self.now = now
         self.saveInterval = saveInterval
+        self.storage = storage
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         entries = storage.load()
     }
 
     public func record(tool: String, outcome: ConnectorCallOutcome) {
+        load()
         if Self.coalescedOutcomes.contains(outcome) {
             pendingRejections[outcome, default: 0] += 1
         } else {
@@ -120,6 +129,7 @@ public final class ConnectorCallLog {
     }
 
     public func clear() {
+        load()
         entries = []
         pendingRejections = [:]
         hasUnsavedChanges = true

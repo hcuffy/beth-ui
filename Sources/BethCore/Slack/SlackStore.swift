@@ -30,7 +30,8 @@ public final class SlackStore {
     @ObservationIgnored public var onNewMessages: (([SlackNewMessage]) -> Void)?
     @ObservationIgnored let dependencies: SlackStoreDependencies
     @ObservationIgnored private let seenStorage: SlackSeenStorage?
-    private var seen: [String: SlackSeenEntry]
+    private var seen: [String: SlackSeenEntry] = [:]
+    @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var loadedSnapshot: SlackSnapshot?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var pollsInBackground = false
@@ -39,6 +40,11 @@ public final class SlackStore {
     public init(dependencies: SlackStoreDependencies, seenStorage: SlackSeenStorage? = nil) {
         self.dependencies = dependencies
         self.seenStorage = seenStorage
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         seen = seenStorage?.load(now: dependencies.now()) ?? [:]
     }
 
@@ -68,6 +74,7 @@ public final class SlackStore {
     }
 
     public func markSeen(_ mention: SlackMention) {
+        load()
         guard isUnread(mention) else { return }
         let now = dependencies.now()
         seen[mention.channelId] = SlackSeenEntry(timestamp: mention.timestamp, recordedAt: now)
@@ -79,6 +86,7 @@ public final class SlackStore {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        load()
         guard let client = dependencies.makeClient() else {
             state = .notConfigured
             conversations = []

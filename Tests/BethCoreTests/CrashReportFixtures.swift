@@ -13,6 +13,7 @@ enum CrashReportFixtures {
         var faultingSymbol = "SlackStore.refresh()"
         var indicator = "Abort trap: 6"
         var frameCount = 2
+        var deepSymbol: String?
     }
 
     static func data(_ report: Report = Report()) -> Data {
@@ -20,7 +21,9 @@ enum CrashReportFixtures {
             {"app_name":"Beth","app_version":"1.2.3","timestamp":"\(report.timestamp)","incident_id":"\(report.incidentId)","bug_type":"309"}
             """
         let extra = (1..<max(report.frameCount, 1)).map { #"{"imageIndex":0,"imageOffset":\#($0),"symbol":"Caller.step\#($0)()"}"# }
-        let frames = ([#"{"imageIndex":1,"imageOffset":8,"symbol":"\#(report.faultingSymbol)"}"#] + extra).joined(separator: ",")
+        let deep = report.deepSymbol.map { #"{"imageIndex":0,"symbol":"\#($0)"}"# }
+        let frames = ([#"{"imageIndex":1,"imageOffset":8,"symbol":"\#(report.faultingSymbol)"}"#] + extra + [deep].compactMap { $0 })
+            .joined(separator: ",")
         let body = """
             {
               "crashReporterKey": "\(reporterKey)",

@@ -25,6 +25,18 @@ struct CrashReportReaderTests {
         #expect(reports.map(\.id) == ["newer", "older"])
     }
 
+    @Test func usesFileDateWhenTimestampIsUnreadable() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try write(CrashReportFixtures.data(.init(timestamp: "yesterday")), to: "Beth-a.ips")
+        let modified = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: modified], ofItemAtPath: directory.appendingPathComponent("Beth-a.ips").path)
+
+        let reports = CrashReportReader(directory: directory).reports(since: .distantPast)
+
+        #expect(reports.map(\.summary.timestamp) == [modified])
+    }
+
     @Test func ignoresFilesOlderThanCutoff() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         try write(CrashReportFixtures.data(), to: "Beth-a.ips")

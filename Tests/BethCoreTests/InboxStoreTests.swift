@@ -38,8 +38,8 @@ struct InboxStoreTests {
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let storage = InboxTriageStorage(paths: BethSupportPaths(directory: directory))
         let entry = InboxFixtures.entry()
-        InboxStore(storage: storage, now: { now }).markDone(entry)
-        #expect(InboxStore(storage: storage, now: { now }).visible([entry]).isEmpty)
+        InboxStore(storage: storage, now: { now }).loaded().markDone(entry)
+        #expect(InboxStore(storage: storage, now: { now }).loaded().visible([entry]).isEmpty)
     }
 
     @Test func oneHourAddsSixtyMinutes() {

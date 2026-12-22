@@ -26,7 +26,8 @@ struct McpWidgetsStoreTests {
         let widget = try fixture.pin(serverId: id)
         let reloaded = McpWidgetsStore(
             servers: fixture.servers,
-            dependencies: McpWidgetsDependencies(storage: McpWidgetsStorage(paths: BethSupportPaths(directory: fixture.directory))))
+            dependencies: McpWidgetsDependencies(storage: McpWidgetsStorage(paths: BethSupportPaths(directory: fixture.directory)))
+        ).loaded()
         #expect(reloaded.widgets == [widget])
         try fixture.widgets.unpin(id: widget.id)
         #expect(fixture.widgets.widgets.isEmpty)
@@ -38,7 +39,8 @@ struct McpWidgetsStoreTests {
         try "{\"version\": 9, \"widgets\": []}".write(toFile: path, atomically: true, encoding: .utf8)
         let store = McpWidgetsStore(
             servers: fixture.servers,
-            dependencies: McpWidgetsDependencies(storage: McpWidgetsStorage(paths: BethSupportPaths(directory: fixture.directory))))
+            dependencies: McpWidgetsDependencies(storage: McpWidgetsStorage(paths: BethSupportPaths(directory: fixture.directory)))
+        ).loaded()
         #expect(store.isPinningDisabled)
         let widget = McpWidget(serverId: UUID(), toolName: "echo", arguments: [:], title: "x")
         #expect(throws: McpWidgetError.self) {

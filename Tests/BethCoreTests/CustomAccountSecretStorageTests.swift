@@ -53,7 +53,8 @@ struct CustomAccountSecretStorageTests {
         let secrets = InMemorySecretStore()
         let store = CustomAccountsStore(
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: makeDirectory())), secretStore: secrets,
-            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester()))
+            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
+        ).loaded()
         let account = mcpAccount(environment: [CustomEntry(name: "SECRET", value: .plain(value: "abc"))])
         #expect(throws: CustomAccountsError.self) {
             try store.save(CustomAccountSubmission(account: account, secrets: ["custom.x": "abc"]))
@@ -75,7 +76,8 @@ struct CustomAccountSecretStorageTests {
         let secrets = InMemorySecretStore()
         let store = CustomAccountsStore(
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets,
-            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester()))
+            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
+        ).loaded()
         #expect(store.loadError == nil)
         let text = try String(contentsOfFile: directory + "/custom-accounts.json", encoding: .utf8)
         #expect(!text.contains("abc123"))
@@ -108,7 +110,8 @@ struct CustomAccountSecretStorageTests {
         let secrets = InMemorySecretStore()
         let store = CustomAccountsStore(
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: makeDirectory())), secretStore: secrets,
-            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester()))
+            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
+        ).loaded()
         let account = mcpAccount(arguments: [.plain("server.js"), .secret(reference: "custom.x.arg.1")])
         let line = try #require(store.commandLineNeedingConfirmation(for: account))
         #expect(line.contains(McpSecretClassifier.maskedPreview))

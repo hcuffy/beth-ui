@@ -5,6 +5,7 @@ public final class SlackClientFactory {
     private let secrets: any SecretStore
     private let transport: any TaskHttpTransport
     private var cached: SlackClient?
+    public var allows: @MainActor @Sendable (FeatureId) -> Bool = { _ in true }
 
     public init(secrets: any SecretStore, transport: any TaskHttpTransport = HardenedTaskHttpTransport()) {
         self.secrets = secrets
@@ -20,11 +21,12 @@ public final class SlackClientFactory {
     }
 
     public var dependencies: SlackStoreDependencies {
-        SlackStoreDependencies(makeClient: { self.client() })
+        SlackStoreDependencies(makeClient: { self.allows(.slack) ? self.client() : nil })
     }
 
     public var focusDependencies: FocusStoreDependencies {
-        FocusStoreDependencies(makeClient: { self.directMessaging() }, storage: FocusPendingStorage())
+        FocusStoreDependencies(
+            makeClient: { self.allows(.focus) ? self.directMessaging() : nil }, storage: FocusPendingStorage())
     }
 
     private func slackClient() -> SlackClient? {

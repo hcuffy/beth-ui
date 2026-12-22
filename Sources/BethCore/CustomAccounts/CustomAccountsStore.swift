@@ -13,12 +13,18 @@ public final class CustomAccountsStore {
     @ObservationIgnored private let secretStore: any SecretStore
     @ObservationIgnored private let tester: CustomAccountTester
     @ObservationIgnored public var oauthSessions: (any McpOAuthSessionEnding)?
+    @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var confirmedCommandLines: Set<String> = []
 
     public init(storage: CustomAccountsStorage, secretStore: any SecretStore, tester: CustomAccountTester) {
         self.storage = storage
         self.secretStore = secretStore
         self.tester = tester
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         do {
             accounts = try migratingSecrets(try storage.load())
         } catch CustomAccountsError.secretFailed {
@@ -52,6 +58,7 @@ public final class CustomAccountsStore {
     }
 
     public func save(_ submission: CustomAccountSubmission) throws {
+        load()
         guard loadError == nil else { throw CustomAccountsError.blockedByUnreadableFile }
         if let field = CustomSecretPolicy.plainViolation(in: submission.account) {
             throw CustomAccountsError.secretInPlainText(account: submission.account.name, field: field)
@@ -79,6 +86,7 @@ public final class CustomAccountsStore {
     }
 
     public func remove(id: UUID) throws {
+        load()
         guard loadError == nil else { throw CustomAccountsError.blockedByUnreadableFile }
         guard let account = accounts.first(where: { $0.id == id }) else { return }
         var failure: CustomAccountsError?

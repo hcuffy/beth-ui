@@ -7,25 +7,30 @@ enum BethMain {
     @MainActor
     static func main() {
         UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
+        var request = LaunchRequest(
+            isSafeModeRequested: LaunchContext.isSafeModeRequested(
+                arguments: CommandLine.arguments, isShiftHeld: NSEvent.modifierFlags.contains(.shift)),
+            didResetFail: false)
         if let domain = Bundle.main.bundleIdentifier {
-            startSafely(domain: domain)
+            request.didResetFail = !resetSettingsIfRequested(domain: domain)
+            request.environment = LaunchEnvironment(
+                appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
+                isOnlyCopy: NSRunningApplication.runningApplications(withBundleIdentifier: domain).count < 2)
         }
+        AppLaunch.begin(request)
         BethApp.main()
     }
 
     @MainActor
-    private static func startSafely(domain: String) {
-        let marker = RunMarker()
-        let isOnlyCopy = NSRunningApplication.runningApplications(withBundleIdentifier: domain).count < 2
+    private static func resetSettingsIfRequested(domain: String) -> Bool {
         let isRequested = SettingsReset.isRequested(
             arguments: CommandLine.arguments, isOptionHeld: NSEvent.modifierFlags.contains(.option))
-        if isRequested || (marker.isPresent && isOnlyCopy && SafeStartAlert.askToReset()) {
-            do {
-                try SettingsReset(domain: domain).run()
-            } catch {
-                SafeStartAlert.reportFailedReset()
-            }
+        guard isRequested else { return true }
+        do {
+            try SettingsReset(domain: domain).run()
+            return true
+        } catch {
+            return false
         }
-        marker.start()
     }
 }

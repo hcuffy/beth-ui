@@ -43,4 +43,27 @@ struct IpsParserTests {
     func rejectsMalformedInput(_ text: String) {
         #expect(parser.parse(Data(text.utf8)) == nil)
     }
+
+    @Test func attributesFromFramesBeyondTheDisplayedTwelve() throws {
+        let report = CrashReportFixtures.Report(faultingSymbol: "abort", frameCount: 30, deepSymbol: "GlobalHotkeyHost.press()")
+        let summary = try #require(parser.parse(CrashReportFixtures.data(report)))
+
+        #expect(summary.frames.count == 12)
+        #expect(summary.attributedFeature == .hotkey)
+    }
+
+    @Test(arguments: ["2026-12-20 14:03:22.000 +0100", "2026-12-20 14:03:22.0000 +0100", "2026-12-20 14:03:22 +0100"])
+    func readsOtherFractionalDigits(_ timestamp: String) throws {
+        let summary = try #require(parser.parse(CrashReportFixtures.data(.init(timestamp: timestamp))))
+
+        #expect(summary.timestamp == Date(timeIntervalSince1970: 1_797_771_802))
+    }
+
+    @Test func fallsBackToGivenDateForUnreadableTimestamp() throws {
+        let data = CrashReportFixtures.data(.init(timestamp: "yesterday"))
+        let fallback = Date(timeIntervalSince1970: 1_000)
+
+        #expect(try #require(parser.parse(data, fallbackDate: fallback)).timestamp == fallback)
+        #expect(parser.parse(data) == nil)
+    }
 }

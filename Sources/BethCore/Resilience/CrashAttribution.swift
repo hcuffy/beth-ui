@@ -12,11 +12,12 @@ public enum CrashAttribution {
     private static let rules: [(prefix: String, feature: FeatureId)] = [
         ("Slack", .slack),
         ("SwiftTerm", .terminal),
+        ("Terminal", .terminal),
         ("LocalProcess", .terminal),
         ("InsightT3SessionReader", .insights),
         ("libsqlite3", .insights),
         ("GlobalHotkeyHost", .hotkey),
-        ("ConnectorSocket", .connector),
+        ("Connector", .connector),
         ("FileSystemWatcher", .projects),
         ("PathChangeWatcher", .sessions),
     ]

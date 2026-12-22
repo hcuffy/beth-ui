@@ -53,6 +53,15 @@ public struct LaunchJournal: Sendable {
         try save(((try? load()) ?? []) + [record])
     }
 
+    public func migrateRunMarker(path: String, appVersion: String) throws {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: path) else { return }
+        let startedAt = (try? manager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        let record = LaunchRecord(startedAt: startedAt ?? now(), appVersion: appVersion, phase: .starting(nil))
+        try save(((try? load()) ?? []) + [record])
+        try manager.removeItem(atPath: path)
+    }
+
     public func enter(_ feature: FeatureId) throws {
         try updateCurrent { phase in
             if case .starting = phase { phase = .starting(feature) }

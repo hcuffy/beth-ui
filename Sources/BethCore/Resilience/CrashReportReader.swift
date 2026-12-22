@@ -50,7 +50,9 @@ public struct CrashReportReader: Sendable {
     }
 
     private func report(at file: URL) -> CrashReport? {
-        guard let data = try? Data(contentsOf: file), let summary = parser.parse(data) else { return nil }
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        guard let summary = parser.parse(data, fallbackDate: modified) else { return nil }
         return CrashReport(summary: summary, fileURL: file)
     }
 }

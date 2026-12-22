@@ -2,6 +2,7 @@ import Foundation
 
 extension FocusStore {
     public func poll() async {
+        load()
         guard isActive, !isPolling else { return }
         isPolling = true
         pollProblem = nil

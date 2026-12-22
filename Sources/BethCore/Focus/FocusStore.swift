@@ -30,7 +30,7 @@ struct FocusSendAttempt {
 @MainActor
 @Observable
 public final class FocusStore {
-    public internal(set) var pendingEntries: [FocusPendingEntry]
+    public internal(set) var pendingEntries: [FocusPendingEntry] = []
     public internal(set) var isReminderActive = false
     public internal(set) var timerState = FocusTimerState.stopped
     public internal(set) var timerProblem: String?
@@ -51,16 +51,22 @@ public final class FocusStore {
     @ObservationIgnored var channelBackoff: [String: Date] = [:]
     @ObservationIgnored var rateLimitedUntil: Date?
     @ObservationIgnored var channelScans: [String: FocusChannelScan] = [:]
-    @ObservationIgnored var dismissedThrough: [String: String]
+    @ObservationIgnored var dismissedThrough: [String: String] = [:]
     @ObservationIgnored var attempts: [String: FocusSendAttempt] = [:]
     @ObservationIgnored var isPolling = false
     @ObservationIgnored var hasStarted = false
+    @ObservationIgnored var isLoaded = false
     @ObservationIgnored var needsBackgroundWork = false
     @ObservationIgnored var pollTask: Task<Void, Never>?
 
     public init(settings: AppSettings, dependencies: FocusStoreDependencies) {
         self.settings = settings
         self.dependencies = dependencies
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         let saved = dependencies.storage?.load() ?? FocusPendingState()
         pendingEntries = Array(saved.entries.suffix(Self.maximumPendingEntries))
         focusStartedAt = saved.focusStartedAt
@@ -85,6 +91,7 @@ public final class FocusStore {
     public func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        load()
         if isEnabled, focusStartedAt == nil {
             focusStartedAt = dependencies.now()
             persist()
@@ -94,6 +101,7 @@ public final class FocusStore {
 
     public func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
+        load()
         settings.focusAutoReplyEnabled = enabled
         resetProblems()
         if enabled {

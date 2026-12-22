@@ -130,7 +130,8 @@ struct McpOAuthSessionTests {
         let secrets = InMemorySecretStore()
         let accounts = CustomAccountsStore(
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: directory)), secretStore: secrets,
-            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester()))
+            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
+        ).loaded()
         var draft = CustomAccountDraft(kind: .mcpHttp)
         draft.name = "Remote"
         draft.url = "https://mcp.example.com/mcp"
