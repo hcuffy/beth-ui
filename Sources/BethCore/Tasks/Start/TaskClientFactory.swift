@@ -5,6 +5,7 @@ public struct TaskClientFactory {
     private let secrets: any SecretStore
     private let settings: AppSettings
     private let transport: any TaskHttpTransport
+    public var isPollingAllowed: @MainActor @Sendable () -> Bool = { true }
 
     public init(secrets: any SecretStore, settings: AppSettings, transport: any TaskHttpTransport = HardenedTaskHttpTransport()) {
         self.secrets = secrets
@@ -27,6 +28,6 @@ public struct TaskClientFactory {
     }
 
     public var dependencies: TasksStoreDependencies {
-        TasksStoreDependencies(makeClient: { source in self.client(for: source) })
+        TasksStoreDependencies(makeClient: { source in self.isPollingAllowed() ? self.client(for: source) : nil })
     }
 }

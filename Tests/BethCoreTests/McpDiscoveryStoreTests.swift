@@ -27,7 +27,8 @@ struct McpDiscoveryStoreTests {
         let secrets = InMemorySecretStore()
         let accounts = CustomAccountsStore(
             storage: CustomAccountsStorage(paths: BethSupportPaths(directory: home + "/support")), secretStore: secrets,
-            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester()))
+            tester: CustomAccountTester(secretStore: secrets, mcp: McpConnectionTester())
+        ).loaded()
         let store = McpDiscoveryStore(accounts: accounts, dependencies: McpDiscoveryDependencies(homeDirectory: home, userDefaults: defaults))
         return Fixture(store: store, accounts: accounts, secrets: secrets, defaults: defaults, home: home, suite: suite)
     }

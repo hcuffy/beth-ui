@@ -23,7 +23,8 @@ struct ConnectionStatusTests {
         let status = ConnectionStatus(
             sources: ConnectionSources(
                 secretStore: InMemorySecretStore(), settings: settings,
-                probes: ConnectionProbes(mcpServerIds: { [] }, calendarAccessGranted: { granted.withLock { $0 } })))
+                probes: ConnectionProbes(mcpServerIds: { [] }, calendarAccessGranted: { granted.withLock { $0 } }))
+        ).loaded()
         settings.calendarRemindersEnabled = true
         #expect(!status.services.hasCalendar)
         granted.withLock { $0 = true }
@@ -34,12 +35,13 @@ struct ConnectionStatusTests {
 
     @Test func nothingSetUpMeansNothingConnected() throws {
         let status = ConnectionStatus(sources: ConnectionSources(secretStore: InMemorySecretStore(), settings: try makeSettings(), probes: probes()))
+            .loaded()
         #expect(status.services == .none)
     }
 
     @Test func insightsAreConnectedOnlyWhenEnabled() throws {
         let settings = try makeSettings()
-        let status = ConnectionStatus(sources: ConnectionSources(secretStore: InMemorySecretStore(), settings: settings, probes: probes()))
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: InMemorySecretStore(), settings: settings, probes: probes())).loaded()
         #expect(!status.services.isInsightsEnabled)
         settings.insights.isEnabled = true
         #expect(status.services.isInsightsEnabled)
@@ -50,7 +52,7 @@ struct ConnectionStatusTests {
     @Test func anyTaskTokenConnectsTasks() throws {
         let secrets = InMemorySecretStore()
         try secrets.saveToken("test-token", for: .gitlab)
-        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes())).loaded()
         #expect(status.services.hasTaskSource)
         #expect(!status.services.hasSlack)
     }
@@ -61,6 +63,7 @@ struct ConnectionStatusTests {
         let settings = try makeSettings()
         settings.calendarRemindersEnabled = true
         let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: settings, probes: probes([UUID()], calendar: true)))
+            .loaded()
         #expect(status.services.hasSlack)
         #expect(status.services.hasCalendar)
         #expect(status.services.hasMcpServers)
@@ -75,7 +78,8 @@ struct ConnectionStatusTests {
         let status = ConnectionStatus(
             sources: ConnectionSources(
                 secretStore: InMemorySecretStore(), settings: settings,
-                probes: ConnectionProbes(mcpServerIds: { serverIds.withLock { $0 } }, calendarAccessGranted: { false })))
+                probes: ConnectionProbes(mcpServerIds: { serverIds.withLock { $0 } }, calendarAccessGranted: { false }))
+        ).loaded()
         #expect(!status.services.hasTMetric)
         serverIds.withLock { $0 = [serverId] }
         #expect(status.services.hasTMetric)
@@ -84,7 +88,7 @@ struct ConnectionStatusTests {
     @Test func removedTokenDisconnectsOnRefresh() throws {
         let secrets = InMemorySecretStore()
         try secrets.saveToken("test-token", for: .github)
-        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes())).loaded()
         #expect(status.services.hasTaskSource)
         try secrets.deleteToken(for: .github)
         status.refreshTokens()

@@ -584,7 +584,7 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 
 ## Troubleshooting
 
-**Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. Beth asks whether to reset its settings, because it did not close properly. Choose the red Reset settings button, or Keep settings to change nothing. The same question appears after a crash or a power cut. You can also hold ⌥ Option while you open Beth to reset without the question, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`). Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
+**Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. If it keeps quitting while it starts, Beth uses [Safe Mode](#safe-mode). To reset your settings, hold ⌥ Option while you open Beth, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`), or click **Reset settings…** in the Safe Mode notice. Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
 
 **Beth says an update cannot be installed.** Read the message in Settings → General → Updates. If Beth runs from the disk image or a folder it cannot write to, move it to Applications and open it from there. If the signature is missing, download the release from the GitHub Releases page yourself. If GitHub says it is limiting requests, try again later.
 
@@ -627,6 +627,28 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 **`beth` says Beth is not running.** Open Beth first. If the command is not found, use Install `beth` command… in Settings → General.
 
 **A token I saved is missing after a rebuild.** See the note about permissions after a rebuild above. You can also look in Keychain Access under `io.github.hcuffy.beth`.
+
+## Safe Mode
+
+Beth always opens to the menu bar, also after a crash. It never stops at a question first. It notes how far each start got. A start counts as failed when Beth quits before it has run for 45 seconds after starting everything. Quitting Beth, restarting it for an update, logging out and shutting down do not count.
+
+| What happened | What Beth does |
+| --- | --- |
+| One failed start | Pauses only the part that was starting, if Beth knows which one |
+| Two failed starts in a row | Safe Mode: pauses Slack, tasks, TMetric, calendar, MCP servers and widgets, the remote connector, Focus, Insights, plugins and voice |
+| Three failed starts in a row | Pauses more: only updates and the terminal start by themselves |
+| Four or more | The same, and Beth suggests resetting your settings. It never resets them by itself |
+
+To start in Safe Mode yourself, hold ⇧ Shift while you open Beth, or run `open /Applications/Beth.app --args --safe-mode`.
+
+While something is paused, a notice shows at the top of the main window and of the menu bar panel:
+
+- **Resume all** starts everything that is paused.
+- **Resume** followed by a name starts only that part.
+- **Copy report** copies the mode, the number of failed starts, the paused parts and your Beth and macOS versions.
+- **Reset settings…** asks first, saves a copy of your settings, then opens Beth again with the default ones.
+
+A paused part does not fetch or check anything by itself. Your saved data stays as it is. The next start that runs for 45 seconds ends Safe Mode.
 
 ## Coming later
 

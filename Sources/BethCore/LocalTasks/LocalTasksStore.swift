@@ -18,17 +18,25 @@ public enum LocalTaskError: Error, Equatable, Sendable {
 @MainActor
 @Observable
 public final class LocalTasksStore {
-    public private(set) var tasks: [LocalTask]
+    public private(set) var tasks: [LocalTask] = []
 
     @ObservationIgnored private let storage: LocalTaskStorage?
 
+    @ObservationIgnored private var isLoaded = false
+
     public init(storage: LocalTaskStorage? = nil) {
         self.storage = storage
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         tasks = Self.sorted(storage?.load() ?? [])
     }
 
     @discardableResult
     public func add(_ draft: LocalTaskDraft, now: Date = Date()) throws(LocalTaskError) -> LocalTask {
+        load()
         let cleaned: LocalTaskDraft
         do {
             cleaned = try LocalTaskValidator.validated(draft)
@@ -44,6 +52,7 @@ public final class LocalTasksStore {
     }
 
     public func complete(id: String) {
+        load()
         guard tasks.contains(where: { $0.id == id }) else { return }
         try? persist(tasks.filter { $0.id != id })
     }

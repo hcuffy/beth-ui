@@ -54,8 +54,8 @@ struct InboxNewAssignmentTests {
         let directory = NSTemporaryDirectory() + "beth-inbox-memory-" + UUID().uuidString
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let storage = InboxTriageStorage(paths: BethSupportPaths(directory: directory))
-        InboxStore(storage: storage, now: { Fixtures.base }).observe(InboxIssueObservation(issues: [issue(1)], loadedSources: [.github]))
-        let reloaded = InboxStore(storage: storage, now: { Fixtures.base })
+        InboxStore(storage: storage, now: { Fixtures.base }).loaded().observe(InboxIssueObservation(issues: [issue(1)], loadedSources: [.github]))
+        let reloaded = InboxStore(storage: storage, now: { Fixtures.base }).loaded()
         #expect(reloaded.newIssueIds(in: [issue(1), issue(2)]) == [issue(2).id])
     }
 

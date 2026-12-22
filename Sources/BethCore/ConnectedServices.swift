@@ -53,7 +53,6 @@ public final class ConnectionStatus {
 
     public init(sources: ConnectionSources) {
         self.sources = sources
-        refreshTokens()
     }
 
     public var services: ConnectedServices {

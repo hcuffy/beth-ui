@@ -18,6 +18,7 @@ extension McpWidgetsStore {
     }
 
     public func start() {
+        load()
         guard schedulerTask == nil else { return }
         let interval = dependencies.tickInterval
         schedulerTask = Task { [weak self] in

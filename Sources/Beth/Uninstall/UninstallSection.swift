@@ -32,7 +32,7 @@ struct UninstallSection: View {
         }
         .onChange(of: model.phase) { _, phase in
             guard case .finished(let report) = phase, report.failures.isEmpty else { return }
-            RunMarker().finish()
+            AppLaunch.session.markCleanExit()
             exit(0)
         }
     }

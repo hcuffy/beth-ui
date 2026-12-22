@@ -15,6 +15,7 @@ public struct TMetricStoreDependencies: Sendable {
     public var tester: CustomAccountTester
     public var makeClient: @Sendable (McpLaunchSpec) -> any McpToolClient
     public var pollInterval: Duration
+    public var isAllowed: @MainActor @Sendable () -> Bool = { true }
 
     public static let defaultPollInterval: Duration = .seconds(60)
 
@@ -180,7 +181,16 @@ public final class TMetricStore {
         }
     }
 
+    public func accountsDidLoad() {
+        guard case .serverMissing = state else { return }
+        updateIdleState()
+    }
+
     private func prepareService() -> TMetricService? {
+        guard dependencies.isAllowed() else {
+            updateIdleState()
+            return nil
+        }
         guard settings.tmetricMcpServerId != nil else {
             state = .notLinked
             return nil

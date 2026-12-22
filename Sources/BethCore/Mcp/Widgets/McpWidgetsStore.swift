@@ -35,10 +35,16 @@ public final class McpWidgetsStore {
     @ObservationIgnored var visibleCounts: [McpWidgetPlacement: Int] = [:]
     @ObservationIgnored var schedulerTask: Task<Void, Never>?
     @ObservationIgnored var isRefreshingDue = false
+    @ObservationIgnored private var isLoaded = false
 
     public init(servers: McpServersStore, dependencies: McpWidgetsDependencies) {
         self.servers = servers
         self.dependencies = dependencies
+    }
+
+    public func load() {
+        guard !isLoaded else { return }
+        isLoaded = true
         do {
             widgets = try dependencies.storage.load()
         } catch {
@@ -108,6 +114,7 @@ public final class McpWidgetsStore {
     }
 
     private func ensureStorageAvailable() throws(McpWidgetError) {
+        load()
         if let storageProblem { throw .storageUnavailable(storageProblem) }
     }
 
