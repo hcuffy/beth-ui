@@ -13,6 +13,8 @@ lint:
 	swift format lint --strict --recursive Package.swift Sources Tests scripts
 	swift scripts/checkNoComments.swift
 	swift scripts/checkParameterCount.swift Sources
+	swift scripts/checkTaskGroupReturns.swift Sources Tests
+	sh scripts/checkTaskGroupReturns.test.sh >/dev/null
 	for script in scripts/*.sh .githooks/*; do sh -n "$$script" || exit 1; done
 	sh scripts/checkScriptComments.sh scripts/*.sh .githooks/* .github/workflows/*.yml .github/dependabot.yml Makefile
 	sh scripts/checkWorkflowPins.sh .github/workflows

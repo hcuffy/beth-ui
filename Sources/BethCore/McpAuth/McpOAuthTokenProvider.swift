@@ -7,6 +7,7 @@ public protocol McpOAuthSessionEnding: Sendable {
 
 private struct McpRefreshEntry {
     let token: UUID
+    let generation: Int
     let task: Task<McpOAuthRecord, any Error>
 }
 
@@ -38,20 +39,22 @@ public actor McpOAuthTokenProvider: McpOAuthSessionEnding {
     }
 
     public func logOut(accountId: UUID) throws(McpAuthError) {
-        cancelRefresh(accountId)
+        cancelRefresh(accountId, startedBefore: Int.max)
         try endSession(for: accountId)
     }
 
     public nonisolated func endSession(for accountId: UUID) throws(McpAuthError) {
-        try generations.withLock { (values) throws(McpAuthError) in
+        let ended = try generations.withLock { (values) throws(McpAuthError) -> Int in
             values[accountId, default: 0] += 1
             try store.delete(for: accountId)
+            return values[accountId, default: 0]
         }
-        Task { await self.cancelRefresh(accountId) }
+        Task { await self.cancelRefresh(accountId, startedBefore: ended) }
     }
 
-    private func cancelRefresh(_ accountId: UUID) {
-        refreshes[accountId]?.task.cancel()
+    private func cancelRefresh(_ accountId: UUID, startedBefore generation: Int) {
+        guard let entry = refreshes[accountId], entry.generation < generation else { return }
+        entry.task.cancel()
         refreshes[accountId] = nil
     }
 
@@ -77,7 +80,7 @@ public actor McpOAuthTokenProvider: McpOAuthSessionEnding {
         if let running = refreshes[accountId] { return try await running.task.value }
         let token = UUID()
         let task = Task { try await self.performRefresh(accountId) }
-        refreshes[accountId] = McpRefreshEntry(token: token, task: task)
+        refreshes[accountId] = McpRefreshEntry(token: token, generation: generation(of: accountId), task: task)
         defer { if refreshes[accountId]?.token == token { refreshes[accountId] = nil } }
         return try await task.value
     }

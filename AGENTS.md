@@ -17,6 +17,7 @@ You build Beth phase by phase from `docs/PLAN.md`. A human reviews and merges. Y
 
 - Xcode 26 command line tools with Swift 6.2 or newer. No Xcode project: Swift Package Manager only.
 - `make build`, `make test`, `make test-release`, `make lint`, `make format`, `make check` (lint + build + test).
+- `make lint` also fails on a `return` inside `do`/`catch` in a task group child (`scripts/checkTaskGroupReturns.swift`, DECISIONS.md B102): Swift 6.3 and 6.4 miscompile it with `-O`.
 - `make app` builds and ad-hoc signs `build/Beth.app`. `make install` copies it to `~/Applications` and opens it.
 - `make universal` builds an arm64 + x86_64 app for releases.
 

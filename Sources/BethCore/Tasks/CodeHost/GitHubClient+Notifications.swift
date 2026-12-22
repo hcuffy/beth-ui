@@ -9,11 +9,18 @@ extension GitHubClient: TaskNotificationClient {
     static let threadPrefix = "github-thread:"
 
     func notificationNotes() async -> GitHubNotificationNotes {
-        guard let data = try? await requester.get("/notifications?per_page=50"),
-            let notifications = try? CodeHostJson.decode([GitHubNotification].self, from: data)
+        guard let participating = await notifications(at: "/notifications?participating=true&per_page=50"),
+            let general = await notifications(at: "/notifications?per_page=50")
         else { return GitHubNotificationNotes(notes: [], didFail: true) }
+        let participatingIds = Set(participating.map(\.id))
+        let notifications = participating + general.filter { !participatingIds.contains($0.id) }
         let closed = await closedNotificationIds(in: notifications)
         return GitHubNotificationNotes(notes: notifications.filter { !closed.contains($0.id) }.compactMap { $0.note() }, didFail: false)
+    }
+
+    private func notifications(at target: String) async -> [GitHubNotification]? {
+        guard let data = try? await requester.get(target) else { return nil }
+        return try? CodeHostJson.decode([GitHubNotification].self, from: data)
     }
 
     public func markNotificationsRead(for item: WorkItem) async throws(TaskClientError) {
@@ -39,8 +46,16 @@ extension GitHubClient: TaskNotificationClient {
     private func closedNotificationIds(in notifications: [GitHubNotification]) async -> Set<String> {
         let subjects = notifications.compactMap { notification in
             notification.subjectReference.map { (notification.id, $0) }
-        }.prefix(GitHubSubjectStateQuery.maximumSubjects)
-        guard !subjects.isEmpty else { return [] }
+        }
+        var closed = Set<String>()
+        for start in stride(from: 0, to: subjects.count, by: GitHubSubjectStateQuery.maximumSubjects) {
+            let end = min(start + GitHubSubjectStateQuery.maximumSubjects, subjects.count)
+            closed.formUnion(await closedIds(among: Array(subjects[start..<end])))
+        }
+        return closed
+    }
+
+    private func closedIds(among subjects: [(String, GitHubSubjectReference)]) async -> Set<String> {
         do {
             let body = try GitHubSubjectStateQuery.body(for: subjects.map(\.1))
             let answer = try await graphQlRequester.perform(CodeHostRequest(method: "POST", target: "/graphql", body: body))

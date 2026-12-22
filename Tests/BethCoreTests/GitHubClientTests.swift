@@ -34,6 +34,7 @@ struct GitHubClientTests {
             urls == [
                 "https://api.github.com/issues?filter=assigned&state=open&per_page=50",
                 "https://api.github.com/graphql",
+                "https://api.github.com/notifications?participating=true&per_page=50",
                 "https://api.github.com/notifications?per_page=50",
                 "https://api.github.com/graphql",
             ])
