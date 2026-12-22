@@ -16,6 +16,17 @@ enum SlackUnreadSelector {
         return Array(sorted.prefix(limit))
     }
 
+    static func candidates(_ channels: [SlackChannelWire], directLimit: Int, groupLimit: Int) -> [SlackChannelWire] {
+        let groups = channels.filter { $0.isMpim == true }
+        let direct = channels.filter { $0.isMpim != true }
+        return mostRecent(direct, limit: directLimit) + mostRecent(groups, limit: groupLimit)
+    }
+
+    static func readCursor(_ lastRead: String?) -> String {
+        guard let lastRead, SlackTimestamp.value(lastRead) > 0 else { return "0" }
+        return lastRead
+    }
+
     static func unread(_ states: [SlackChannelState]) -> [SlackChannelState] {
         states.filter { $0.unreadCount > 0 }
     }

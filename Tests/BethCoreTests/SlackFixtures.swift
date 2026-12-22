@@ -35,13 +35,17 @@ enum SlackFixtures {
 
     static let auth = #"{"ok":true,"user_id":"U000ME","team_id":"T000","team":"Example Team","url":"https://example.slack.com/"}"#
 
-    static let conversations = """
-        {"ok":true,"channels":[
-        {"id":"D000B","is_im":true,"user":"U000B","updated":1700000200000},
-        {"id":"D000A","is_im":true,"user":"U000A","updated":1700000300000},
-        {"id":"G000C","is_mpim":true,"name":"mpdm-ann--bo--me-1","updated":1700000100000}],
-        "response_metadata":{"next_cursor":""}}
-        """
+    static let directChannels = [
+        #"{"id":"D000B","is_im":true,"user":"U000B","updated":1700000200000}"#,
+        #"{"id":"D000A","is_im":true,"user":"U000A","updated":1700000300000}"#,
+    ]
+
+    static let groupChannels = [#"{"id":"G000C","is_mpim":true,"name":"mpdm-ann--bo--me-1","updated":1700000100000}"#]
+
+    static func conversations(types: String) -> String {
+        let channels = types.split(separator: ",").flatMap { $0 == "im" ? directChannels : $0 == "mpim" ? groupChannels : [] }
+        return #"{"ok":true,"channels":[\#(channels.joined(separator: ","))],"response_metadata":{"next_cursor":""}}"#
+    }
 
     static func info(_ channel: String) -> String {
         switch channel {
@@ -76,7 +80,7 @@ enum SlackFixtures {
     static func respond(_ method: String, _ query: [String: String]) -> TaskHttpResponse {
         switch method {
         case "auth.test": json(auth)
-        case "users.conversations": json(conversations)
+        case "users.conversations": json(conversations(types: query["types"] ?? ""))
         case "conversations.info": json(info(query["channel"] ?? ""))
         case "conversations.history": json(history(query["channel"] ?? ""))
         case "users.info": json(user(query["user"] ?? ""))
