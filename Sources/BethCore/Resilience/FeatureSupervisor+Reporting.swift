@@ -3,7 +3,7 @@ import Foundation
 extension FeatureSupervisor {
     @discardableResult
     public func report(_ error: Error, for feature: FeatureId) -> BreakerDecision {
-        guard !(error is CancellationError) else { return .retry(after: .zero) }
+        guard !(error is CancellationError), !(error is OperationSkipped) else { return .retry(after: .zero) }
         let kind = (error as? any ClassifiedError)?.failureKind ?? .transient
         var breaker = breakers[feature] ?? CircuitBreaker()
         let decision = breaker.recordFailure(kind)

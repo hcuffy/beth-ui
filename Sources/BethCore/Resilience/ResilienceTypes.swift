@@ -35,3 +35,7 @@ public protocol ClassifiedError: Error {
     var failureKind: FailureKind { get }
     var message: String { get }
 }
+
+public struct OperationSkipped: Error, Equatable, Sendable {
+    public init() {}
+}

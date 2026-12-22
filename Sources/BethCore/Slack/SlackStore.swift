@@ -21,8 +21,8 @@ public struct SlackStoreDependencies {
 @MainActor
 @Observable
 public final class SlackStore {
-    public private(set) var conversations: [SlackUnreadConversation] = []
-    public private(set) var mentions: [SlackMention] = []
+    private var storedConversations: [SlackUnreadConversation] = []
+    private var storedMentions: [SlackMention] = []
     public private(set) var problems: [String] = []
     public internal(set) var readMarkNotice: String?
     public private(set) var state = SlackState.notConfigured
@@ -49,6 +49,19 @@ public final class SlackStore {
         self.dependencies = dependencies
         self.seenStorage = seenStorage
         supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.slack)
+    }
+
+    public var conversations: [SlackUnreadConversation] {
+        isFaulted ? [] : storedConversations
+    }
+
+    public var mentions: [SlackMention] {
+        isFaulted ? [] : storedMentions
+    }
+
+    private var isFaulted: Bool {
+        supervisor.health(of: .slack).isFaulted
     }
 
     public func load() {
@@ -97,14 +110,14 @@ public final class SlackStore {
     }
 
     public func refreshOnce() async throws {
-        guard !isRefreshing else { return }
+        guard !isRefreshing else { throw OperationSkipped() }
         isRefreshing = true
         defer { isRefreshing = false }
         load()
         guard let client = dependencies.makeClient() else {
             state = .notConfigured
-            conversations = []
-            mentions = []
+            storedConversations = []
+            storedMentions = []
             problems = []
             loadedSnapshot = nil
             return
@@ -122,8 +135,8 @@ public final class SlackStore {
         let unread = snapshot.mentions.filter(isUnread)
         let changes = SlackChanges.newMessages(conversations: snapshot.conversations, mentions: unread, previous: loadedSnapshot)
         loadedSnapshot = snapshot
-        conversations = snapshot.conversations
-        mentions = snapshot.mentions
+        storedConversations = snapshot.conversations
+        storedMentions = snapshot.mentions
         problems = snapshot.problems
         state = .loaded
         lastRefresh = dependencies.now()
@@ -133,7 +146,7 @@ public final class SlackStore {
     public func viewerAppeared() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
-        poller.restart()
+        startPolling()
     }
 
     public func viewerDisappeared() {
@@ -145,12 +158,20 @@ public final class SlackStore {
     public func startBackgroundPolling() {
         guard !pollsInBackground else { return }
         pollsInBackground = true
-        poller.restart()
+        startPolling()
     }
 
     public func stopBackgroundPolling() {
         pollsInBackground = false
         guard viewerCount == 0 else { return }
         poller.stop()
+    }
+
+    private func startPolling() {
+        guard supervisor.health(of: .slack) == .running else {
+            poller.start()
+            return
+        }
+        poller.restart()
     }
 }

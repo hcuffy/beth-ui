@@ -175,4 +175,45 @@ struct FeatureSupervisorTests {
         #expect(report?.message.isEmpty == true)
         #expect(report?.copyText.contains(secret) == false)
     }
+
+    @Test func performDoesNothingWhileTheUserPausedTheFeature() async {
+        let supervisor = makeSupervisor()
+        supervisor.pause(.slack, reason: .user)
+        var didRun = false
+        await supervisor.perform(.slack) {
+            didRun = true
+            throw SupervisionTestError.permanent
+        }
+        #expect(!didRun)
+        #expect(supervisor.health(of: .slack) == .paused(.user))
+        #expect(supervisor.report(SupervisionTestError.transient, for: .tasks) == .retry(after: .seconds(30)))
+    }
+
+    @Test func performDoesNothingWhileSafeModePausedTheFeature() async {
+        let supervisor = makeSupervisor(isSafeModeRequested: true)
+        var didRun = false
+        await supervisor.perform(.slack) { didRun = true }
+        #expect(!didRun)
+        #expect(supervisor.health(of: .slack) == .paused(.safeMode))
+    }
+
+    @Test func aSkippedActionChangesNothing() async {
+        let supervisor = makeSupervisor()
+        supervisor.report(SupervisionTestError.transient, for: .slack)
+        await supervisor.perform(.slack) { throw OperationSkipped() }
+        #expect(supervisor.health(of: .slack).report?.repeatCount == 1)
+        if case .retrying = supervisor.health(of: .slack) {} else { Issue.record("expected retrying") }
+        #expect(supervisor.report(SupervisionTestError.transient, for: .slack) == .retry(after: .seconds(120)))
+    }
+
+    @Test func diagnosticsListsSupervisedAndNonRunningFeaturesOnly() {
+        let supervisor = makeSupervisor(isSafeModeRequested: true)
+        #expect(supervisor.visibleFeatures.contains(.slack))
+        #expect(!supervisor.visibleFeatures.contains(.updates))
+        let normal = makeSupervisor()
+        #expect(normal.visibleFeatures.isEmpty)
+        normal.markSupervised(.slack)
+        normal.report(SupervisionTestError.permanent, for: .tasks)
+        #expect(normal.visibleFeatures == [.slack, .tasks])
+    }
 }

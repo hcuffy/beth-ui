@@ -20,6 +20,7 @@ public struct SupervisorEnvironment: Sendable {
 @Observable
 public final class FeatureSupervisor {
     public internal(set) var faults: [FeatureId: FeatureHealth] = [:]
+    public private(set) var supervisedFeatures: Set<FeatureId> = []
     @ObservationIgnored let startup: StartupSequence
     @ObservationIgnored let environment: SupervisorEnvironment
     @ObservationIgnored var breakers: [FeatureId: CircuitBreaker] = [:]
@@ -59,7 +60,16 @@ public final class FeatureSupervisor {
         faults[feature] = .paused(reason)
     }
 
+    public func markSupervised(_ feature: FeatureId) {
+        supervisedFeatures.insert(feature)
+    }
+
+    public var visibleFeatures: [FeatureId] {
+        FeatureId.allCases.filter { supervisedFeatures.contains($0) || health(of: $0) != .running }
+    }
+
     public func setResumeHandler(for feature: FeatureId, _ handler: @escaping @MainActor () -> Void) {
+        markSupervised(feature)
         resumeHandlers[feature] = handler
     }
 
@@ -78,9 +88,12 @@ public final class FeatureSupervisor {
     }
 
     public func perform(_ feature: FeatureId, action: @MainActor () async throws -> Void) async {
+        if case .paused = health(of: feature) { return }
         do {
             try await action()
             reportSuccess(for: feature)
+        } catch is OperationSkipped {
+            return
         } catch {
             report(error, for: feature)
         }

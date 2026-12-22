@@ -9,7 +9,7 @@ struct DiagnosticsSettingsView: View {
     var body: some View {
         Form {
             Section("Feature health") {
-                ForEach(FeatureId.allCases, id: \.self) { feature in
+                ForEach(supervisor.visibleFeatures, id: \.self) { feature in
                     FeatureHealthRow(feature: feature, health: supervisor.health(of: feature))
                 }
             }

@@ -173,4 +173,33 @@ struct SupervisedPollerTests {
         await settle()
         #expect(operation.callCount == 1)
     }
+
+    @Test func aSkippedRunNeitherResetsTheBreakerNorCountsAsAFailure() async {
+        let operation = ScriptedOperation([
+            .failure(SupervisionTestError.transient), .failure(OperationSkipped()), .failure(SupervisionTestError.transient),
+        ])
+        let poller = poller(operation, interval: .seconds(7))
+        poller.start()
+        #expect(await eventually { sleeper.durations.count == 1 })
+        sleeper.wake()
+        #expect(await eventually { sleeper.durations.count == 2 })
+        if case .retrying = supervisor.health(of: .slack) {} else { Issue.record("skip must keep the retrying state") }
+        sleeper.wake()
+        #expect(await eventually { sleeper.durations.count == 3 })
+        #expect(sleeper.durations == [.seconds(30), .seconds(7), .seconds(120)])
+        poller.stop()
+    }
+
+    @Test func aPollerStartedDuringARetryWaitsForTheScheduledTime() async {
+        supervisor.report(SupervisionTestError.transient, for: .slack)
+        let operation = ScriptedOperation([.success(())])
+        let poller = poller(operation)
+        poller.start()
+        #expect(await eventually { sleeper.durations.count == 1 })
+        #expect(sleeper.durations == [.seconds(30)])
+        #expect(operation.callCount == 0)
+        sleeper.wake()
+        #expect(await eventually { operation.callCount == 1 })
+        poller.stop()
+    }
 }

@@ -74,12 +74,15 @@ public final class SupervisedPoller {
 
     private static func run(_ loop: Loop) async {
         let feature = loop.configuration.feature
+        guard await waitForScheduledRetry(loop) else { return }
         while !Task.isCancelled {
             guard loop.supervisor.isAllowed(feature) else { return }
             var delay = loop.configuration.interval
             do {
                 try await loop.operation()
                 loop.supervisor.reportSuccess(for: feature)
+            } catch is OperationSkipped {
+                delay = loop.configuration.interval
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 guard case .retry(let retryDelay) = loop.supervisor.report(error, for: feature) else { return }
@@ -87,6 +90,13 @@ public final class SupervisedPoller {
             }
             guard await sleep(delay, with: loop.configuration) else { return }
         }
+    }
+
+    private static func waitForScheduledRetry(_ loop: Loop) async -> Bool {
+        guard case .retrying(_, let nextAttemptAt) = loop.supervisor.health(of: loop.configuration.feature) else { return true }
+        let remaining = nextAttemptAt.timeIntervalSince(loop.supervisor.environment.now())
+        guard remaining > 0 else { return true }
+        return await sleep(.seconds(remaining), with: loop.configuration)
     }
 
     private static func sleep(_ duration: Duration, with configuration: PollerConfiguration) async -> Bool {

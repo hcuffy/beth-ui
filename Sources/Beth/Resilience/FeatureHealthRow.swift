@@ -24,6 +24,6 @@ struct FeatureHealthRow: View {
                     .tooltip("Start \(feature.title) again now")
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
