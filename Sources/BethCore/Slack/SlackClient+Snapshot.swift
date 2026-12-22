@@ -4,7 +4,7 @@ extension SlackClient {
     func load() async throws -> SlackSnapshot {
         let auth: SlackAuthWire = try await call("auth.test")
         let account = SlackAccount(userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "")
-        let channels = try await listConversations()
+        let channels = try await listConversations(types: "im") + listConversations(types: "mpim")
         async let conversationPart = unreadConversations(from: channels, account: account)
         async let mentionPart = mentions(account: account)
         let (conversations, conversationProblems) = try await conversationPart
@@ -18,7 +18,7 @@ extension SlackClient {
             problems: problems)
     }
 
-    func listConversations(types: String = "im,mpim") async throws -> [SlackChannelWire] {
+    func listConversations(types: String) async throws -> [SlackChannelWire] {
         var channels: [SlackChannelWire] = []
         var cursor: String?
         for _ in 0..<Self.pageLimit {
@@ -33,8 +33,8 @@ extension SlackClient {
     }
 
     func unreadConversations(from channels: [SlackChannelWire], account: SlackAccount) async throws -> ([SlackUnreadConversation], [String]) {
-        let recent = SlackUnreadSelector.mostRecent(channels, limit: Self.infoLimit)
-        let unread = SlackUnreadSelector.unread(try await states(for: recent))
+        let recent = SlackUnreadSelector.candidates(channels, directLimit: Self.infoLimit, groupLimit: Self.groupInfoLimit)
+        let unread = SlackUnreadSelector.unread(try await states(for: recent, ownUserId: account.userId))
         var problems: [String] = []
         var result: [SlackUnreadConversation] = []
         try await withThrowingTaskGroup(of: (SlackUnreadConversation, String?).self) { group in
@@ -49,10 +49,10 @@ extension SlackClient {
         return (result, problems)
     }
 
-    private func states(for channels: [SlackChannelWire]) async throws -> [SlackChannelState] {
+    private func states(for channels: [SlackChannelWire], ownUserId: String) async throws -> [SlackChannelState] {
         try await withThrowingTaskGroup(of: SlackChannelState?.self) { group in
             for channel in channels {
-                group.addTask { try await self.state(of: channel) }
+                group.addTask { try await self.state(of: channel, ownUserId: ownUserId) }
             }
             var states: [SlackChannelState] = []
             for try await state in group {
@@ -62,14 +62,28 @@ extension SlackClient {
         }
     }
 
-    private func state(of channel: SlackChannelWire) async throws -> SlackChannelState? {
+    private func state(of channel: SlackChannelWire, ownUserId: String) async throws -> SlackChannelState? {
         let info: SlackChannelInfoWire
         do {
             info = try await call("conversations.info", query: ["channel": channel.id])
         } catch let error as SlackError where !error.isFatalForBatch && !Self.isScopeProblem(error) {
             return nil
         }
-        return SlackChannelState(listed: channel, unreadCount: info.channel.unreadCountDisplay ?? 0, lastRead: info.channel.lastRead ?? "0")
+        let lastRead = SlackUnreadSelector.readCursor(info.channel.lastRead)
+        let unreadCount: Int
+        if let count = info.channel.unreadCountDisplay {
+            unreadCount = count
+        } else {
+            unreadCount = await groupUnreadCount(channelId: channel.id, since: lastRead, ownUserId: ownUserId)
+        }
+        return SlackChannelState(listed: channel, unreadCount: unreadCount, lastRead: lastRead)
+    }
+
+    private func groupUnreadCount(channelId: String, since lastRead: String, ownUserId: String) async -> Int {
+        guard SlackTimestamp.value(lastRead) > 0 else { return 0 }
+        let query = ["channel": channelId, "oldest": lastRead, "limit": String(Self.groupUnreadProbeLimit)]
+        let history: SlackHistoryWire? = try? await call("conversations.history", query: query)
+        return (history?.messages ?? []).filter { $0.user != nil && $0.user != ownUserId && $0.subtype == nil }.count
     }
 
     static func isScopeProblem(_ error: SlackError) -> Bool {

@@ -939,3 +939,13 @@ A check that crashes Beth soon after launch (B95) leaves the person in a loop: t
 - The question has a third button, "Pause background checks". `BackgroundChecksGate` holds the start of the update checks, MCP widget refreshes, Tasks, Slack and Focus auto-reply (which also starts the TMetric background poll). A banner says the checks are paused and offers "Resume Checks" and "Open Settings".
 - The pause lasts for this run only and changes no setting. The person turns off what causes the trouble with the switches that already exist (Focus auto-reply, update checks, tokens), then resumes or restarts. Persisting the pause would leave checks off after the cause is gone.
 - The existing start functions are reused unchanged; the gate only delays the calls. Calendar, sessions, the helper and the connector start as before, because they do not poll remote services.
+
+## B99: Slack unread checks keep separate budgets for direct and group messages
+
+With a Slack account that has hundreds of group messages, Beth showed no unread messages at all. Four causes, seen with a real account (read-only, counts only):
+
+- `users.conversations` with `types=im,mpim` lists group messages first. With over 600 group messages, the 3 pages Beth reads held no direct message at all. Direct and group messages are now listed with separate calls, each up to 3 pages.
+- `conversations.info` ran for the 30 most recently updated conversations of direct and group messages together. Recent group messages filled all 30 places, so a direct message that was 25th among direct messages was never checked. Now the 30 most recent direct messages and the 10 most recent group messages are checked separately (`SlackUnreadSelector.candidates`).
+- `conversations.info` returns no `unread_count_display` for group messages, and a missing count read as 0. When the count is missing, Beth now reads `conversations.history` since `last_read` (up to 20 messages) and counts plain messages from other people. This adds at most 10 history calls per check.
+- A conversation that was never read has `last_read` `0000000000.000000`, which `conversations.history` rejects as `oldest` (`invalid_ts_oldest`). Beth sends `0` instead. A group message that was never read and has no unread count stays hidden, so old group chats one was only added to do not flood the list.
+- Still out of scope: a direct message outside the 30 most recent (for example an old one marked unread by hand) is not checked. `users.counts`, which would avoid this, is not a public API.

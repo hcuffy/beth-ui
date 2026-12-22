@@ -4,6 +4,8 @@ public final class SlackClient: SlackReading, SlackReadMarking {
     public static let baseUrl = "https://slack.com/api/"
     static let pageLimit = 3
     static let infoLimit = 30
+    static let groupInfoLimit = 10
+    static let groupUnreadProbeLimit = 20
     static let concurrency = 4
     static let historyLimit = 5
     static let mentionCount = 20
