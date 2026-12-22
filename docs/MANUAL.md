@@ -527,7 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
-- Diagnostics: the health of each part of Beth, and recent crash reports.
+- Diagnostics: the health of the parts Beth watches (Slack for now) and any part that is paused or stopped, and recent crash reports.
 
 ### Models
 
@@ -591,7 +591,7 @@ When Slack has stopped:
 - **Copy report** copies what happened. Text that looks like a secret is removed.
 - **Open settings** opens Settings → Accounts, where you can fix the token.
 
-Settings → Diagnostics → Feature health lists every part of Beth and says if it is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
+Settings → Diagnostics → Feature health lists the parts Beth watches (Slack for now) and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
 
 Beth starts again by itself the next time it opens.
 
