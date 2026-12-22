@@ -52,15 +52,7 @@ extension SlackClient {
     private func states(for channels: [SlackChannelWire]) async throws -> [SlackChannelState] {
         try await withThrowingTaskGroup(of: SlackChannelState?.self) { group in
             for channel in channels {
-                group.addTask {
-                    do {
-                        let info: SlackChannelInfoWire = try await self.call("conversations.info", query: ["channel": channel.id])
-                        return SlackChannelState(
-                            listed: channel, unreadCount: info.channel.unreadCountDisplay ?? 0, lastRead: info.channel.lastRead ?? "0")
-                    } catch let error as SlackError where !error.isFatalForBatch && !Self.isScopeProblem(error) {
-                        return nil
-                    }
-                }
+                group.addTask { try await self.state(of: channel) }
             }
             var states: [SlackChannelState] = []
             for try await state in group {
@@ -68,6 +60,16 @@ extension SlackClient {
             }
             return states
         }
+    }
+
+    private func state(of channel: SlackChannelWire) async throws -> SlackChannelState? {
+        let info: SlackChannelInfoWire
+        do {
+            info = try await call("conversations.info", query: ["channel": channel.id])
+        } catch let error as SlackError where !error.isFatalForBatch && !Self.isScopeProblem(error) {
+            return nil
+        }
+        return SlackChannelState(listed: channel, unreadCount: info.channel.unreadCountDisplay ?? 0, lastRead: info.channel.lastRead ?? "0")
     }
 
     static func isScopeProblem(_ error: SlackError) -> Bool {

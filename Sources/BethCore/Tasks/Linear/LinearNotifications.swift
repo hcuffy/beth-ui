@@ -3,6 +3,12 @@ import Foundation
 struct LinearNotificationsData: Decodable {
     struct Connection: Decodable {
         var nodes: [LinearNotificationNode]
+        var pageInfo: LinearIssuesData.PageInfo?
+
+        var nextCursor: String? {
+            guard pageInfo?.hasNextPage == true, let cursor = pageInfo?.endCursor, !cursor.isEmpty else { return nil }
+            return cursor
+        }
     }
 
     var notifications: Connection

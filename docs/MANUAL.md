@@ -301,7 +301,7 @@ Pull requests show whether they are drafts, how many approvals they have and whe
 
 Switch the list to "Waiting for my merge" to see your GitHub pull requests that are approved and have green checks. The menu bar counts them too. Beth never merges for you.
 
-New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear.
+New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear. Beth reads the 50 newest GitHub notifications that involve you (mentions, assignments, review requests, your own threads) and, separately, the 50 newest of all your notifications, so many notifications from watched repositories cannot hide a mention. For Linear, Beth reads up to 300 of your newest notifications.
 
 **Change a task:** open it to work on it without leaving Beth.
 
