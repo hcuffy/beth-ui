@@ -930,3 +930,12 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - Logout and shutdown count as a clean exit. If the user cancels the logout, a later crash of that run is not counted.
 - No crash reports are read yet, so quarantine relies on the breadcrumb alone.
 
+## B98: Local crash reports
+
+- Beth reads `Beth-*.ips` in `~/Library/Logs/DiagnosticReports` and its `Retired` folder. Nothing is uploaded. Files older than the oldest launch journal record, or 30 days when the journal is empty, are ignored, and a file that cannot be read or parsed is skipped.
+- `IpsParser` sanitizes before it returns, so no unsanitized text reaches a `CrashSummary`. Only named fields are read, which leaves out host, model and reporter identifiers. `SecretDetector` checks symbol paths such as `Type.method` part by part, because whole Swift symbols often look like random tokens.
+- The frames are those of the faulting thread. A report with `lastExceptionBacktrace` uses that instead, because the faulting thread of an uncaught exception only shows the abort. The feature is found in the whole backtrace (up to 512 frames), and only the first 12 frames are kept for display.
+- A timestamp that does not parse (other fractional digits, none, or missing) falls back to the file's modification time, so a valid report is not lost. A report is still skipped when its body has no exception.
+- Quarantine in `LaunchVerdict` still does not read these reports. Wiring them in is a later step.
+- `NSApplicationCrashOnExceptions` is registered as a default, so AppKit ends the app on an Objective-C exception instead of carrying on half broken. The next launch counts as a failed start (B97).
+- The main window shows the newest unseen report once. `crash-reports-seen.json` keeps the last 200 incident ids.

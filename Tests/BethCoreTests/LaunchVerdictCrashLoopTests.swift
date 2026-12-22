@@ -12,8 +12,8 @@ struct LaunchVerdictCrashLoopTests {
 
     private func crash(_ feature: FeatureId?, offset: TimeInterval = 1) -> CrashSummary {
         CrashSummary(
-            incidentId: "incident-\(offset)", timestamp: start.addingTimeInterval(offset), appVersion: "1.0.0", exceptionType: "EXC_CRASH",
-            signal: "SIGABRT", frames: [], attributedFeature: feature)
+            identity: .init(incidentId: "incident-\(offset)", timestamp: start.addingTimeInterval(offset), appVersion: "1.0.0"),
+            failure: .init(exceptionType: "EXC_CRASH", signal: "SIGABRT"), trace: .init(frames: [], attributedFeature: feature))
     }
 
     @Test(arguments: [

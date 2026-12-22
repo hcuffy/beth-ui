@@ -527,6 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
+- Diagnostics: recent crash reports.
 
 ### Models
 
@@ -564,6 +565,18 @@ Beth installs an update only when the download matches the signature that came w
 
 Beth cannot replace itself when it runs from a folder it cannot write to, or straight from the disk image. Move it to Applications first. A build without an update key, and a development run, show the release page instead of installing.
 
+## Diagnostics and crash reports
+
+macOS writes a crash report when Beth crashes. It keeps them in `~/Library/Logs/DiagnosticReports`. Beth reads its own reports there, so you can see what went wrong.
+
+- The next time you open the main window after a crash, Beth shows the newest report once.
+- Settings → Diagnostics lists up to 20 recent reports, from about the last 30 days. Choose Show to open one.
+- A report shows the Beth version, the time, the likely feature, the error and the first 12 steps that led to it.
+- Copy report puts a cleaned text on the clipboard. Your home folder is written as `~`, and IDs and text that looks like a secret are removed.
+- Open in Console opens the original file from macOS. That file is not cleaned, so check it before you share it.
+- Beth never sends a report anywhere. Sharing it is up to you.
+- If macOS hits an internal error inside Beth, Beth now quits instead of carrying on half broken.
+
 ## Uninstall
 
 Settings → General → Uninstall… removes Beth from this Mac.
@@ -583,6 +596,8 @@ Settings → General → Uninstall… removes Beth from this Mac.
 Beth always keeps: your tokens and other Keychain items (the `beth.vault` item described under Secrets), every `.beth-backup-` copy, and your shell profile. If you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. If something cannot be removed, Beth shows what failed before it quits.
 
 ## Troubleshooting
+
+**Beth crashed.** Open Settings → Diagnostics to see the report. See [Diagnostics and crash reports](#diagnostics-and-crash-reports).
 
 **Beth freezes or does not react to clicks.** Force quit it in Activity Monitor, then open it again. If it keeps quitting while it starts, Beth uses [Safe Mode](#safe-mode). To reset your settings, hold ⌥ Option while you open Beth, and keep holding it until the menu bar icon appears. You can also run `open /Applications/Beth.app --args --reset-settings` (use `~/Applications` if you installed with `make install`), or click **Reset settings…** in the Safe Mode notice. Beth saves a copy of your settings in `~/Library/Application Support/Beth/settings-backups`, then starts with the default settings. If the copy cannot be saved, nothing is reset. Your tokens, accounts and local tasks stay. You need to set your choices again, such as the projects folder, protected branches and approved repositories.
 

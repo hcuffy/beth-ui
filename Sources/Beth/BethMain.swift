@@ -6,6 +6,7 @@ import SwiftUI
 enum BethMain {
     @MainActor
     static func main() {
+        UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
         var request = LaunchRequest(
             isSafeModeRequested: LaunchContext.isSafeModeRequested(
                 arguments: CommandLine.arguments, isShiftHeld: NSEvent.modifierFlags.contains(.shift)),
