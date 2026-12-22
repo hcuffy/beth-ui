@@ -335,7 +335,7 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
