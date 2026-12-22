@@ -1,0 +1,100 @@
+public struct PollerConfiguration: Sendable {
+    public var feature: FeatureId
+    public var interval: Duration
+    public var sleep: @Sendable (Duration) async throws -> Void
+
+    public init(
+        feature: FeatureId, interval: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.feature = feature
+        self.interval = interval
+        self.sleep = sleep
+    }
+}
+
+@MainActor
+public final class SupervisedPoller {
+    private struct Loop {
+        let configuration: PollerConfiguration
+        let supervisor: FeatureSupervisor
+        let operation: @MainActor () async throws -> Void
+    }
+
+    private let loop: Loop
+    private var task: Task<Void, Never>?
+    private var generation = 0
+    private var wantsToRun = false
+
+    public init(
+        configuration: PollerConfiguration, supervisor: FeatureSupervisor, operation: @escaping @MainActor () async throws -> Void
+    ) {
+        loop = Loop(configuration: configuration, supervisor: supervisor, operation: operation)
+        supervisor.setResumeHandler(for: configuration.feature) { [weak self] in self?.resumeIfWanted() }
+    }
+
+    deinit {
+        task?.cancel()
+    }
+
+    public var isRunning: Bool { task != nil }
+
+    public func start() {
+        wantsToRun = true
+        guard task == nil else { return }
+        generation += 1
+        let current = generation
+        let loop = loop
+        task = Task { [weak self] in
+            await Self.run(loop)
+            self?.finish(generation: current)
+        }
+    }
+
+    public func stop() {
+        wantsToRun = false
+        task?.cancel()
+        task = nil
+    }
+
+    public func restart() {
+        stop()
+        start()
+    }
+
+    private func resumeIfWanted() {
+        guard wantsToRun else { return }
+        start()
+    }
+
+    private func finish(generation finished: Int) {
+        guard finished == generation else { return }
+        task = nil
+    }
+
+    private static func run(_ loop: Loop) async {
+        let feature = loop.configuration.feature
+        while !Task.isCancelled {
+            guard loop.supervisor.isAllowed(feature) else { return }
+            var delay = loop.configuration.interval
+            do {
+                try await loop.operation()
+                loop.supervisor.reportSuccess(for: feature)
+            } catch {
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
+                guard case .retry(let retryDelay) = loop.supervisor.report(error, for: feature) else { return }
+                delay = retryDelay
+            }
+            guard await sleep(delay, with: loop.configuration) else { return }
+        }
+    }
+
+    private static func sleep(_ duration: Duration, with configuration: PollerConfiguration) async -> Bool {
+        do {
+            try await configuration.sleep(duration)
+            return true
+        } catch {
+            return false
+        }
+    }
+}

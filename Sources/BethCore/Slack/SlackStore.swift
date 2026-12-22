@@ -5,6 +5,8 @@ public struct SlackStoreDependencies {
     public var makeClient: @MainActor @Sendable () -> (any SlackReading)?
     public var pollInterval: Duration
     public var now: @Sendable () -> Date
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(
         makeClient: @escaping @MainActor @Sendable () -> (any SlackReading)?, pollInterval: Duration = .seconds(120),
@@ -35,11 +37,18 @@ public final class SlackStore {
     @ObservationIgnored private var loadedSnapshot: SlackSnapshot?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var pollsInBackground = false
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored public let supervisor: FeatureSupervisor
+    @ObservationIgnored private lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(feature: .slack, interval: dependencies.pollInterval, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        try await self?.refreshOnce()
+    }
 
     public init(dependencies: SlackStoreDependencies, seenStorage: SlackSeenStorage? = nil) {
         self.dependencies = dependencies
         self.seenStorage = seenStorage
+        supervisor = dependencies.supervisor ?? .untracked()
     }
 
     public func load() {
@@ -83,6 +92,11 @@ public final class SlackStore {
     }
 
     public func refresh() async {
+        if supervisor.health(of: .slack).isFaulted { await supervisor.resume(.slack) }
+        await supervisor.perform(.slack) { try await self.refreshOnce() }
+    }
+
+    public func refreshOnce() async throws {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -100,6 +114,7 @@ public final class SlackStore {
             apply(try await client.snapshot())
         } catch {
             state = .failed(message: error.message)
+            throw error
         }
     }
 
@@ -118,36 +133,24 @@ public final class SlackStore {
     public func viewerAppeared() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
-        startPolling()
+        poller.restart()
     }
 
     public func viewerDisappeared() {
         viewerCount = max(0, viewerCount - 1)
         guard viewerCount == 0, !pollsInBackground else { return }
-        pollTask?.cancel()
-        pollTask = nil
+        poller.stop()
     }
 
     public func startBackgroundPolling() {
         guard !pollsInBackground else { return }
         pollsInBackground = true
-        startPolling()
+        poller.restart()
     }
 
     public func stopBackgroundPolling() {
         pollsInBackground = false
         guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    private func startPolling() {
-        pollTask?.cancel()
-        pollTask = Task { [weak self, interval = dependencies.pollInterval] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: interval)
-            }
-        }
+        poller.stop()
     }
 }

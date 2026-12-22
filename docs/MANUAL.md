@@ -527,7 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
-- Diagnostics: recent crash reports.
+- Diagnostics: the health of each part of Beth, and recent crash reports.
 
 ### Models
 
@@ -576,6 +576,24 @@ macOS writes a crash report when Beth crashes. It keeps them in `~/Library/Logs/
 - Open in Console opens the original file from macOS. That file is not cleaned, so check it before you share it.
 - Beth never sends a report anywhere. Sharing it is up to you.
 - If macOS hits an internal error inside Beth, Beth now quits instead of carrying on half broken.
+
+## When a part stops working
+
+Beth checks Slack on its own. If Slack fails for a short time (no network, a Slack outage), Beth tries again after 30 seconds, then 2 minutes, 10 minutes and 30 minutes. If Slack tells Beth to wait, Beth waits that long. After five failures in a row, Beth stops asking.
+
+If Slack rejects the token or the token is missing a permission, Beth stops at once. It does not keep asking Slack with a token that cannot work.
+
+When Slack has stopped:
+
+- A red notice shows at the top of the Slack list, for example "Slack stopped: Slack rejected the token."
+- The menu bar panel shows the same notice in place of the Slack messages. Beth does not show old messages there.
+- **Retry** tries again now. The Refresh button in the Slack list does the same.
+- **Copy report** copies what happened. Text that looks like a secret is removed.
+- **Open settings** opens Settings → Accounts, where you can fix the token.
+
+Settings → Diagnostics → Feature health lists every part of Beth and says if it is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
+
+Beth starts again by itself the next time it opens.
 
 ## Uninstall
 
@@ -670,6 +688,7 @@ A paused part does not fetch or check anything by itself. Your saved data stays 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
 - Recovery after startup crashes: Beth will pause the part that keeps failing. The groundwork is in place, but nothing changes in the app yet.
+- The same stop-and-retry care for the other parts that check things in the background (tasks, TMetric, calendar and more). Only Slack has it today.
 - More tools for the remote connector
 - A list of Linear issues that are ready for you
 - A signed download or Homebrew install, so macOS does not warn the first time

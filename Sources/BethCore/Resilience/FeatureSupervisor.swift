@@ -1,0 +1,100 @@
+import Foundation
+import Observation
+
+public struct SupervisorEnvironment: Sendable {
+    public var appVersion: String
+    public var osVersion: String
+    public var now: @Sendable () -> Date
+
+    public init(
+        appVersion: String, osVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.appVersion = appVersion
+        self.osVersion = osVersion
+        self.now = now
+    }
+}
+
+@MainActor
+@Observable
+public final class FeatureSupervisor {
+    public internal(set) var faults: [FeatureId: FeatureHealth] = [:]
+    @ObservationIgnored let startup: StartupSequence
+    @ObservationIgnored let environment: SupervisorEnvironment
+    @ObservationIgnored var breakers: [FeatureId: CircuitBreaker] = [:]
+    @ObservationIgnored private var resumeHandlers: [FeatureId: @MainActor () -> Void] = [:]
+
+    public init(startup: StartupSequence, environment: SupervisorEnvironment) {
+        self.startup = startup
+        self.environment = environment
+    }
+
+    public static func untracked(environment: SupervisorEnvironment = SupervisorEnvironment(appVersion: "")) -> FeatureSupervisor {
+        let context = LaunchContext(decision: LaunchVerdict.decide(records: [], crashes: []))
+        return FeatureSupervisor(startup: StartupSequence(context: context, session: .untracked), environment: environment)
+    }
+
+    public var launchMode: LaunchMode { startup.context.mode }
+
+    public var health: [FeatureId: FeatureHealth] {
+        Dictionary(uniqueKeysWithValues: FeatureId.allCases.map { ($0, health(of: $0)) })
+    }
+
+    public func health(of feature: FeatureId) -> FeatureHealth {
+        guard startup.allows(feature) else {
+            return .paused(startup.context.quarantinedFeatures.contains(feature) ? .quarantined(nil) : .safeMode)
+        }
+        return faults[feature] ?? .running
+    }
+
+    public func isAllowed(_ feature: FeatureId) -> Bool {
+        switch health(of: feature) {
+        case .running, .retrying: true
+        case .faulted, .paused: false
+        }
+    }
+
+    public func pause(_ feature: FeatureId, reason: PauseReason) {
+        faults[feature] = .paused(reason)
+    }
+
+    public func setResumeHandler(for feature: FeatureId, _ handler: @escaping @MainActor () -> Void) {
+        resumeHandlers[feature] = handler
+    }
+
+    public func resume(_ feature: FeatureId) async {
+        clear(feature)
+        await startup.resume(feature)
+        resumeHandlers[feature]?()
+    }
+
+    public func resumeAll() async {
+        let startupPaused = startup.pausedFeatures
+        let faulted = faults.keys.filter { !isAllowed($0) }
+        for feature in faulted { clear(feature) }
+        await startup.resumeAll()
+        for feature in Set(startupPaused).union(faulted) { resumeHandlers[feature]?() }
+    }
+
+    public func perform(_ feature: FeatureId, action: @MainActor () async throws -> Void) async {
+        do {
+            try await action()
+            reportSuccess(for: feature)
+        } catch {
+            report(error, for: feature)
+        }
+    }
+
+    public func reportSuccess(for feature: FeatureId) {
+        if case .faulted = faults[feature] { return }
+        if case .paused = faults[feature] { return }
+        breakers[feature] = nil
+        faults[feature] = nil
+    }
+
+    func clear(_ feature: FeatureId) {
+        breakers[feature] = nil
+        faults[feature] = nil
+    }
+}

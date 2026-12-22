@@ -939,3 +939,16 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - Quarantine in `LaunchVerdict` still does not read these reports. Wiring them in is a later step.
 - `NSApplicationCrashOnExceptions` is registered as a default, so AppKit ends the app on an Objective-C exception instead of carrying on half broken. The next launch counts as a failed start (B97).
 - The main window shows the newest unseen report once. `crash-reports-seen.json` keeps the last 200 incident ids.
+
+## B99: Feature supervisor and supervised polling
+
+- `FeatureSupervisor` (`BethCore`) is the one place that knows the health of each feature. It reads Safe Mode and quarantine from `StartupSequence` and keeps the runtime faults (`retrying`, `faulted`, user pause) itself. `health(of:)` gives Safe Mode and quarantine first, so a paused feature never shows as running. `isAllowed` is false for `faulted` and `paused`, and true for `running` and `retrying`.
+- The supervisor owns one `CircuitBreaker` per feature. The poller and a manual action feed the same breaker, so five failures from any mix of them open it. `report` returns the `BreakerDecision`. `reportSuccess` resets the breaker but never clears `faulted` or a user pause: only `resume` does, so a feature that is stopped on purpose is not restarted by an unrelated success.
+- `resume` clears the fault, resets the breaker, calls `StartupSequence.resume` for features Safe Mode paused, then calls the handler the feature registered. `SafeModeBanner` and Settings → Diagnostics both call it, so there is one resume path.
+- `perform` is the boundary for buttons. It catches, records an `ErrorReport` and never rethrows. `CancellationError` is not a failure. It uses `do/catch`, not `try?`, so no error is lost.
+- `SupervisedPoller` replaces the hand-written loop. The loop does not hold the poller, so a dropped poller cancels it. Starting twice never runs two loops, and a finished loop is only cleared by the run that started it. After a fault the loop ends and calls the operation no more. The poller restarts on `resume` only when it was started and not stopped, so a closed view is not restarted. `sleep` is injected, so tests need no real waiting.
+- `PollerConfiguration` has no policy value. `CircuitBreaker` has a fixed ladder (30 s, 2 min, 10 min, 30 min, five transient failures) and nothing to configure yet.
+- `SlackError` is a `ClassifiedError`. A rejected token, a missing scope and a missing token are permanent. A rate limit keeps the server delay. Everything else, including HTTP 401 and 403 answers, is transient, as the brief says. Only Slack's own `unauthorized` code is permanent.
+- `SlackStore.refresh()` stays for the buttons and goes through `perform`. On a faulted Slack it resumes first, so the Refresh button also works as Retry. `SlackStore.state` still holds the text Slack's views show. `FeatureHealth` is the shared layer on top.
+- A faulted feature shows a banner in its list and one row in the menu bar panel, instead of its data. Stale data is not shown there. The row gives Retry, Copy report and Open settings. The report is cleaned by `ErrorReport` before it is copied.
+- The other ten polling loops move in the next step. The lint rule against `while !Task.isCancelled` comes with that step.
