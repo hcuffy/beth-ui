@@ -3,7 +3,8 @@ import Foundation
 
 extension BethApp {
     static func makeUpdateStore() -> UpdateStore {
-        let dependencies = UpdateDependencies.live(support: BethSupportPaths())
+        var dependencies = UpdateDependencies.live(support: BethSupportPaths())
+        dependencies.supervisor = AppLaunch.supervisor
         let store = UpdateStore(settings: UpdateSettings(), dependencies: dependencies)
         store.onReleaseFound = { release in
             Task { await NotificationService.shared.postUpdateAvailable(release) }
@@ -35,6 +36,7 @@ extension BethApp {
         var dependencies = TMetricStoreDependencies(
             tester: tester, makeClient: { [configuration] launch in McpClient(launch: launch, configuration: configuration) })
         dependencies.isAllowed = { AppLaunch.sequence.allows(.tmetric) }
+        dependencies.supervisor = AppLaunch.supervisor
         return TMetricStore(settings: settings, accounts: accounts, dependencies: dependencies)
     }
 
@@ -44,12 +46,12 @@ extension BethApp {
         configuration.clientVersion = version
         configuration.callTimeout = .seconds(60)
         let tester = CustomAccountTester(secretStore: secretStore, mcp: McpConnectionTester(clientVersion: version))
-        let store = McpServersStore(
-            accounts: accounts,
-            dependencies: McpServersDependencies(
-                makeClient: { [configuration] endpoint in McpClient(endpoint: endpoint, configuration: configuration) },
-                resolveEndpoint: { config in tester.mcpRequest(for: config, pending: [:]) },
-                tokenSources: oauth.tokenSources))
+        var dependencies = McpServersDependencies(
+            makeClient: { [configuration] endpoint in McpClient(endpoint: endpoint, configuration: configuration) },
+            resolveEndpoint: { config in tester.mcpRequest(for: config, pending: [:]) },
+            tokenSources: oauth.tokenSources)
+        dependencies.supervisor = AppLaunch.supervisor
+        let store = McpServersStore(accounts: accounts, dependencies: dependencies)
         oauth.attachLogin(to: store)
         return store
     }

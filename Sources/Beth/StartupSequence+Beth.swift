@@ -51,7 +51,10 @@ extension BethApp {
                 insightStore.load()
                 insightSchedule.start()
             },
-            StartupStep(feature: .helper) { helperHost.start(responder: AppHelperResponder(dependencies: helperDependencies)) },
+            StartupStep(feature: .helper) {
+                let responder = AppHelperResponder(dependencies: helperDependencies)
+                helperHost.start { request in await HelperDispatcher.handle(request, responder: responder) }
+            },
             StartupStep(feature: .connector) {
                 connectorHost.log.load()
                 connectorHost.start(data: connectorData)

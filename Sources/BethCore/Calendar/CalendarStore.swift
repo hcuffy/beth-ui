@@ -8,6 +8,8 @@ public struct CalendarStoreDependencies {
     public var calendar: Calendar = .current
     public var formatter = ReminderFormatter()
     public var changeDebounce: Duration = .milliseconds(400)
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(source: any CalendarEventSource, poster: any ReminderPoster) {
         self.source = source
@@ -36,12 +38,21 @@ public final class CalendarStore {
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var fetchTail: Task<Void, Never>?
     @ObservationIgnored var debounceTask: Task<Void, Never>?
-    @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var changeTask: Task<Void, Never>?
+    @ObservationIgnored private let supervisor: FeatureSupervisor
+    @ObservationIgnored private lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(
+            feature: .calendar, interval: Self.tickInterval, initialDelay: Self.tickInterval, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.tick()
+    }
 
     public init(dependencies: CalendarStoreDependencies, settings: AppSettings) {
         self.dependencies = dependencies
         self.settings = settings
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.calendar)
         accessState = dependencies.source.authorizationState()
         currentDate = dependencies.now()
     }
@@ -117,20 +128,13 @@ public final class CalendarStore {
                 self.handleChange()
             }
         }
-        tickTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.tickInterval)
-                guard let self, !Task.isCancelled else { return }
-                await self.tick()
-            }
-        }
+        poller.start()
     }
 
     public func stop() {
-        tickTask?.cancel()
+        poller.stop()
         changeTask?.cancel()
         debounceTask?.cancel()
-        tickTask = nil
         changeTask = nil
         debounceTask = nil
         refreshGeneration += 1

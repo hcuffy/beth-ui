@@ -12,12 +12,24 @@ public final class UpdateStore {
 
     @ObservationIgnored private let dependencies: UpdateDependencies
     @ObservationIgnored private var stagedApp: URL?
-    @ObservationIgnored private var scheduledTask: Task<Void, Never>?
+    @ObservationIgnored private let supervisor: FeatureSupervisor
+    @ObservationIgnored private lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(
+            feature: .updates, interval: Self.checkInterval, initialDelay: Self.firstCheckDelay, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.runScheduledCheck()
+    }
+
+    public static let checkInterval: Duration = .seconds(3600)
+    public static let firstCheckDelay: Duration = .seconds(15)
 
     public init(settings: UpdateSettings, dependencies: UpdateDependencies) {
         self.settings = settings
         self.dependencies = dependencies
         source = dependencies.source
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.updates)
     }
 
     public var visibleRelease: UpdateRelease? {
@@ -26,21 +38,13 @@ public final class UpdateStore {
     }
 
     public func startAutomaticChecks() {
-        guard scheduledTask == nil else { return }
+        guard !poller.isRunning else { return }
         try? FileManager.default.removeItem(at: stagingDirectory)
-        scheduledTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(15))
-            while !Task.isCancelled {
-                guard let store = self else { return }
-                await store.runScheduledCheck()
-                try? await Task.sleep(for: .seconds(3600))
-            }
-        }
+        poller.start()
     }
 
     public func stopAutomaticChecks() {
-        scheduledTask?.cancel()
-        scheduledTask = nil
+        poller.stop()
     }
 
     public func checkForUpdates(isManual: Bool) async {

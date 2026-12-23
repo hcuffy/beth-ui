@@ -14,10 +14,9 @@ final class CalendarCoordinator {
     }
 
     static func makeStore(settings: AppSettings) -> CalendarStore {
-        CalendarStore(
-            dependencies: CalendarStoreDependencies(source: EventKitCalendarSource(), poster: UserNotificationReminderPoster()),
-            settings: settings
-        )
+        var dependencies = CalendarStoreDependencies(source: EventKitCalendarSource(), poster: UserNotificationReminderPoster())
+        dependencies.supervisor = AppLaunch.supervisor
+        return CalendarStore(dependencies: dependencies, settings: settings)
     }
 
     func start() {

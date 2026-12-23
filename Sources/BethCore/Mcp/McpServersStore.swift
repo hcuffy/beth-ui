@@ -12,11 +12,18 @@ public final class McpServersStore {
     @ObservationIgnored private let dependencies: McpServersDependencies
     @ObservationIgnored private var clients: [UUID: any McpToolClient] = [:]
     @ObservationIgnored private var configs: [UUID: CustomMcpConfig] = [:]
+    @ObservationIgnored public let supervisor: FeatureSupervisor
 
     public init(accounts: CustomAccountsStore, dependencies: McpServersDependencies) {
         self.accounts = accounts
         self.dependencies = dependencies
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.addResumeHandler(for: .mcpServers) { [weak self] in
+            Task { await self?.reconnectFailedServers() }
+        }
     }
+
+    public var isFaulted: Bool { supervisor.health(of: .mcpServers).isFaulted }
 
     public static func resultKey(serverId: UUID, toolName: String) -> String {
         "\(serverId.uuidString)/\(toolName)"
@@ -91,6 +98,7 @@ public final class McpServersStore {
             let tools = try await client.listTools()
             guard isCurrent(id, config: config) else { return }
             states[id] = .connected(summary, tools)
+            supervisor.reportSuccess(for: .mcpServers)
         } catch {
             guard isCurrent(id, config: config) else { return }
             if case McpTestError.needsLogin(let challenge) = error {
@@ -98,17 +106,27 @@ public final class McpServersStore {
                 return
             }
             states[id] = .failed(message: Self.message(for: error), standardErrorTail: await client.lastStandardErrorTail())
+            supervisor.report(McpServerFailure(serverName: account.name, cause: error), for: .mcpServers)
         }
     }
 
     public func reconnect(id: UUID) async {
+        supervisor.clear(.mcpServers)
         if let client = clients.removeValue(forKey: id) { await client.shutdown() }
         configs[id] = nil
         await connect(id: id)
     }
 
+    func reconnectFailedServers() async {
+        let failed = enabledServers.map(\.id).filter { id in
+            if case .failed = state(for: id) { true } else { false }
+        }
+        for id in failed { await reconnect(id: id) }
+    }
+
     public func confirmAndConnect(id: UUID) async {
         guard let account = enabledServers.first(where: { $0.id == id }) else { return }
+        supervisor.clear(.mcpServers)
         if let line = accounts.commandLineNeedingConfirmation(for: account) { accounts.confirmCommandLine(line) }
         await connect(id: id)
     }

@@ -17,7 +17,7 @@ struct FeatureFaultBanner: View {
                     .tooltip("Try \(feature.title) again now")
                 CopyFaultReportButton(report: report)
                 Button("Open settings") { actions.openSettings() }
-                    .tooltip("Check the \(feature.title) account in Settings")
+                    .tooltip("Open the \(feature.title) settings")
             }
             .font(.callout)
             .controlSize(.small)

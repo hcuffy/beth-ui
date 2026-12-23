@@ -19,19 +19,11 @@ extension McpWidgetsStore {
 
     public func start() {
         load()
-        guard schedulerTask == nil else { return }
-        let interval = dependencies.tickInterval
-        schedulerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refreshDueWidgets()
-                try? await Task.sleep(for: interval)
-            }
-        }
+        poller.start()
     }
 
     public func stop() {
-        schedulerTask?.cancel()
-        schedulerTask = nil
+        poller.stop()
     }
 
     public func refreshDueWidgets() async {
@@ -71,7 +63,14 @@ extension McpWidgetsStore {
         let id = widget.id
         let serverId = widget.serverId
         switch servers.state(for: serverId) {
-        case .idle, .failed, .needsConfirmation: await servers.connect(id: serverId)
+        case .idle, .needsConfirmation:
+            await servers.connect(id: serverId)
+        case .failed:
+            guard !servers.isFaulted else {
+                states[id] = .failed(message: "MCP servers are stopped. Use Retry to start them again.")
+                return false
+            }
+            await servers.connect(id: serverId)
         default: break
         }
         switch servers.state(for: serverId) {

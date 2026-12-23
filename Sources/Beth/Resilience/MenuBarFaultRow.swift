@@ -18,7 +18,7 @@ struct MenuBarFaultRow: View {
                     .tooltip("Try \(report.feature.title) again now")
                 CopyFaultReportButton(report: report)
                 Button("Open settings") { actions.openSettings() }
-                    .tooltip("Check the \(report.feature.title) account in Settings")
+                    .tooltip("Open the \(report.feature.title) settings")
             }
             .buttonStyle(.link)
             .controlSize(.small)
