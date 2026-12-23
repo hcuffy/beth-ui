@@ -961,3 +961,42 @@ Supersedes the pronoun part of B93 (Focus reply text).
 
 - Only him and her remain; They / them is removed. A stored value of `they`, `them` or anything unknown falls back to him, and the older `he` and `she` values keep their meaning, so decode never fails.
 - The custom reply text keeps its placeholders. Text that is empty after trimming sends the default sentence.
+
+## B101: Task group children return their result outside `do`/`catch`
+
+Beth 0.1.0-beta.6 aborted (`__cxa_pure_virtual`) or crashed (`TaskGroup::offer`, address 0x20) when Focus auto-reply polled Slack. The cause is a Swift optimizer miscompile, present in Swift 6.3.3 and 6.4.4 with `-O` and absent with `-Onone`. A task group child of the form `do { return (index, channel, .success(try await ...)) } catch { return (index, channel, .failure(error)) }` writes only the `Result` part of the tuple on the success path, so `index` and `channel` stay uninitialized. When the garbage reads as nil, the group's iteration and the runtime's final wait both stop early, the group is destroyed while children still run, and the next child to finish calls `offer` on freed memory. Before the crash, Focus also skipped most channels.
+
+- `FocusStore.fetchMessages` builds the `Result` in the `do`/`catch` and returns its `FocusFetchResult` once, after it (B96 had already replaced the tuple with that struct). It was the only task group child written that way.
+- `FocusStaggeredHistoryTests` answers 12 channels whose histories arrive at different times. It fails only in a release build (`swift test -c release -Xswiftc -enable-testing`); `make test` builds for debug and does not catch the miscompile.
+- A minimal reproduction crashes on the macOS 27 runtime too. It has not been reported upstream yet.
+- A task group child that returns a tuple or struct keeps a single `return` outside any `do`/`catch`.
+
+## B102: Lint check for task group returns and a release-only race in the MCP token provider
+
+The B101 miscompile only shows with `-O`. `make test-release` already runs the suite in release (B96); this adds the static check and the fixes the release run found.
+
+- `scripts/checkTaskGroupReturns.swift` (in `make lint`, for `Sources` and `Tests`, with a self-test) fails when a `return` sits inside a `do` or `catch` block within a closure passed to `addTask` or its variants, including closures nested in it. It is a text scanner, not a parser: it skips strings and comments and tracks braces. It is stricter than the bug on purpose, because the rule "assign in the `do`/`catch`, return once after it" is cheap and easy to check.
+- Release-build experiments with Swift 6.4.4 (`-O -wmo`, 10 children with staggered delays) mapped the shape. It crashes when the child returns a tuple literal holding a `try await` expression inside `do`, also when nothing throws, with untyped `do`, and when the `do` sits in a closure passed to `withTaskCancellationHandler` or any generic function inside the child. It does not crash when the value is bound with `let` first, when the child calls a function that has the `do`/`catch`, when the child returns a struct, a `Result` or an optional instead of a tuple, with `return` only in `catch`, with a tuple child that has `try await` and no `do`, with `async let`, or outside a task group.
+- Audit of `Sources`: `FocusStore.fetchMessages` (fixed in B101) was the only child of the crashing shape. `SlackClient.states(for:)` returned an optional struct from `do`/`catch` in a child, which the experiments show is safe; its body moved to `state(of:)` so the lint rule holds. `GitRepositoryReader`, `TasksStore`, `SlackClient+ExternalDirect`, `SlackClient+ReadState`, `ProjectScanner`, the `async let` pairs in Git and Slack, and the continuation wrappers (`ProcessCommandRunner`, `McpAuthBodyReader`, `McpWebAuthPresenter`) do not match. They pass the full release test suite.
+- `SlackStaggeredSnapshotTests` answers 12 conversations at different times, so the Slack task groups are covered in release builds.
+- `McpOAuthSessionTests.aFinishedRefreshDoesNotDropARunningRefreshEntry` failed now and then in release with `CancellationError`: `endSession` cancels running refreshes in a separate task, and that task could run after a new refresh had started and cancel it. A refresh entry now records the session generation it started in, and the deferred cancel only stops refreshes from before the session ended. The test failed after about 8 of 40 repetitions before the fix and passed 40 of 40 after.
+
+## B103: Notification readers keep separate budgets
+
+A capped list where one kind of item crowds out another.
+
+- GitHub notifications: Beth read one page of 50 unread notifications of every kind. Watched repositories and CI easily fill 50, so a mention on an assigned task was not shown. Beth now reads `participating=true` (50) and the general list (50) and joins them by id, participating first. The closed-state query, limited to 50 subjects per request, now runs once per 50 subjects instead of checking only the first 50.
+- Linear notifications: one query for the 100 newest notifications, read or not and of any type; unread ones were filtered on the Mac. A hundred read notifications hid an older unread comment. Beth now follows `pageInfo` for up to 3 pages of 100. If a later page fails, the pages already read are used.
+- A GitHub pull request answer with `reviews: null` still gives the partial list. Organisations with SSO protection answer that way for the repositories the token cannot read, so the rest of the list stays visible.
+- Not changed: Slack `users.conversations` for direct messages still reads at most 3 pages of 200 and does not sort by activity, so a person with more than 600 direct message channels can miss one; there is no public API that lists them by activity. `SlackClient+ExternalDirect` treats a missing `team_id` as not external (B91 accepts that when the lookup fails). GitHub `/issues` mixes pull requests into the 10 × 50 issue pages; that limit is already shown as "Showing the first N tasks". MCP tool lists (500), plugins (500) and session readers have caps that do not hide one kind behind another.
+
+## B104: Slack unread checks keep separate budgets for direct and group messages
+
+With a Slack account that has hundreds of group messages, Beth showed no unread messages at all. Four causes, seen with a real account (read-only, counts only):
+
+- `users.conversations` with `types=im,mpim` lists group messages first. With over 600 group messages, the 3 pages Beth reads held no direct message at all. Direct and group messages are now listed with separate calls, each up to 3 pages.
+- `conversations.info` ran for the 30 most recently updated conversations of direct and group messages together. Recent group messages filled all 30 places, so a direct message that was 25th among direct messages was never checked. Now the 30 most recent direct messages and the 10 most recent group messages are checked separately (`SlackUnreadSelector.candidates`).
+- `conversations.info` returns no `unread_count_display` for group messages, and a missing count read as 0. When the count is missing, Beth now reads `conversations.history` since `last_read` (up to 20 messages) and counts plain messages from other people. This adds at most 10 history calls per check.
+- A conversation that was never read has `last_read` `0000000000.000000`, which `conversations.history` rejects as `oldest` (`invalid_ts_oldest`). Beth sends `0` instead. A group message that was never read and has no unread count stays hidden, so old group chats one was only added to do not flood the list.
+- Still out of scope: a direct message outside the 30 most recent (for example an old one marked unread by hand) is not checked. `users.counts`, which would avoid this, is not a public API.
+- Supervision (B99): the unread count probe for a group message hides only the errors that concern that one chat (a missing `mpim:history` scope, an unknown channel, an HTTP error). A rate limit, a rejected token or a transport failure leave the probe and fail the snapshot like the `conversations.info` call does, so `SlackStore` and `FeatureSupervisor` see them and the retry ladder, the server delay and the fault banner still apply. A swallowed rate limit would have let the next poll run at the normal interval.

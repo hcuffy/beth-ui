@@ -37,6 +37,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         var postError: SlackError?
         var names: [String: String] = ["U000A": "Ann Example", "U000B": "Bo Example"]
         var historyCalls = 0
+        var historyDelays: [String: Duration] = [:]
         var directChannelCalls = 0
         var sinceRequests: [String: [String]] = [:]
         var readError: SlackError?
@@ -91,7 +92,8 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
     }
 
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
-        try storage.withLock { state throws(SlackError) in
+        if let delay = storage.withLock({ $0.historyDelays[channelId] }) { try? await Task.sleep(for: delay) }
+        return try storage.withLock { state throws(SlackError) in
             state.historyCalls += 1
             state.sinceRequests[channelId, default: []].append(timestamp)
             if let error = state.readError { throw error }

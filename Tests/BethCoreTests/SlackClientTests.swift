@@ -25,11 +25,11 @@ struct SlackClientTests {
     @Test func listCallUsesTheDocumentedParameters() async throws {
         let transport = SlackFixtures.standard()
         _ = try await client(transport).snapshot()
-        let request = try #require(transport.requests(for: "users.conversations").first)
-        let url = try #require(request.url?.absoluteString)
-        #expect(url.contains("types=im,mpim") || url.contains("types=im%2Cmpim"))
-        #expect(url.contains("exclude_archived=true"))
-        #expect(url.contains("limit=200"))
+        let lists = transport.requests(for: "users.conversations").compactMap { $0.url?.absoluteString }
+        #expect(lists.count == 2)
+        #expect(lists.contains { $0.contains("types=im&") || $0.hasSuffix("types=im") })
+        #expect(lists.contains { $0.contains("types=mpim") })
+        #expect(lists.allSatisfy { $0.contains("exclude_archived=true") && $0.contains("limit=200") })
         let search = try #require(transport.requests(for: "search.messages").first)
         let searchComponents = try #require(search.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         let items = Dictionary(uniqueKeysWithValues: (searchComponents.queryItems ?? []).map { ($0.name, $0.value ?? "") })
@@ -74,7 +74,7 @@ struct SlackClientTests {
         let transport = FakeSlackTransport { method, query in
             switch method {
             case "auth.test": SlackFixtures.json(SlackFixtures.auth)
-            case "users.conversations": SlackFixtures.json(#"{"ok":true,"channels":[\#(channels)]}"#)
+            case "users.conversations": SlackFixtures.json(#"{"ok":true,"channels":[\#(query["types"] == "im" ? channels : "")]}"#)
             case "conversations.info": SlackFixtures.json(#"{"ok":true,"channel":{"id":"x","unread_count_display":0,"last_read":"0"}}"#)
             default: SlackFixtures.json(#"{"ok":true,"messages":{"matches":[]}}"#)
             }
@@ -86,7 +86,7 @@ struct SlackClientTests {
         #expect(!asked.contains { $0.contains("D114") })
     }
 
-    @Test func paginationStopsAfterThreePages() async throws {
+    @Test func paginationStopsAfterThreePagesPerKind() async throws {
         let transport = FakeSlackTransport { method, _ in
             switch method {
             case "auth.test": SlackFixtures.json(SlackFixtures.auth)
@@ -97,9 +97,11 @@ struct SlackClientTests {
         }
         _ = try await client(transport).snapshot()
         let calls = transport.requests(for: "users.conversations")
-        #expect(calls.count == 3)
+        #expect(calls.count == 6)
         #expect(calls[0].url?.query?.contains("cursor") == false)
         #expect(calls[1].url?.query?.contains("cursor=more") == true)
+        #expect(calls[3].url?.query?.contains("types=mpim") == true)
+        #expect(calls[3].url?.query?.contains("cursor") == false)
     }
 
     @Test func okFalseInvalidAuthAndNotAuthedAreUnauthorized() async {

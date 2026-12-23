@@ -301,7 +301,7 @@ Pull requests show whether they are drafts, how many approvals they have and whe
 
 Switch the list to "Waiting for my merge" to see your GitHub pull requests that are approved and have green checks. The menu bar counts them too. Beth never merges for you.
 
-New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear.
+New comments and mentions show on the task they belong to. With GitHub, Beth reads your GitHub notifications for this. GitHub notifications need a classic token with the `notifications` scope. With a fine-grained token, tasks still load, just without comments. Marking a comment as seen stays on your Mac for GitHub. For Linear, it also marks the notification read in Linear. Beth reads the 50 newest GitHub notifications that involve you (mentions, assignments, review requests, your own threads) and, separately, the 50 newest of all your notifications, so many notifications from watched repositories cannot hide a mention. For Linear, Beth reads up to 300 of your newest notifications.
 
 **Change a task:** open it to work on it without leaving Beth.
 
@@ -335,7 +335,7 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
@@ -646,6 +646,8 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 **Agent status looks late or wrong.** Install Beth's hooks in Settings → Agents for each Claude config folder. Also check that notifications are allowed if you expected an alert.
 
 **TMetric says it is not connected, or asks for confirmation.** Open Settings → Accounts → TMetric. Confirm the command if Beth shows it, then Test. Check that the server path is correct and that the token is saved as a secret.
+
+**Beth quits when Focus auto-reply checks Slack.** Versions up to 0.1.0-beta.6 could quit a few seconds after start or when you opened the menu, and some people got no auto-reply. Update to the newest version. If Beth quits before you can update, turn off Wi-Fi, open Beth, turn Focus auto-reply off, then update.
 
 **Tasks or Slack are empty.** Add the matching token in Settings → Accounts. For GitHub or GitLab on your own server, also set the base URL. For Linear issues, map the team key to a repository if Start task cannot suggest a folder.
 
