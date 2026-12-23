@@ -25,6 +25,7 @@ struct DiagnosticsSettingsView: View {
                     ProgressView()
                 }
             }
+            MetricKitDiagnosticsSection()
         }
         .formStyle(.grouped)
         .task { reports = await Self.recentReports() }

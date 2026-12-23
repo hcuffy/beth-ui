@@ -8,10 +8,13 @@ struct InsightT3ReadRequest: Sendable {
     var busyTimeoutMilliseconds: Int32 = 250
 }
 
-enum InsightT3ReadOutcome: Equatable, Sendable {
+enum InsightT3ReadOutcome: String, Codable, Equatable, Sendable {
     case read
     case busy
     case unreadable
+    case timedOut
+    case failed
+    case cancelled
 }
 
 struct InsightT3ReadResult: Sendable {

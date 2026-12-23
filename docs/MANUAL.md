@@ -478,7 +478,7 @@ Workflow ideas: Beth counts the same thing happening in several sessions, across
 One repeated thing gives one suggestion. Each row says which tools it came from, for example "Seen 7 times across Claude Code and T3 Code in 30 days". Beth shows short, cleaned-up words of what you asked, never the full text.
 
 The Insights list:
-- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button. If a tool's data could not be read (for example T3 Code's database is busy or damaged), it also shows "Could not read: T3 Code (database busy)". Scan again later.
+- The header shows "Last scan …" (or "Not scanned yet") and a Scan now button. If a tool's data could not be read (for example T3 Code's database is busy or damaged), it also shows "Could not read: T3 Code (database busy)". Scan again later. Beth reads T3 Code's database with its small `beth` helper, in a separate process, with a 20 second limit. If the helper is missing, crashes or takes too long, the header says "Could not read: T3 Code (reader failed)" or "(reader took too long)", and Beth itself keeps running.
 - When nothing is found and no folders are chosen, you see "No folders chosen yet" and an Open Insights settings button. AI sessions, global skills and apps are scanned without folders, so only git history and project skills wait for a folder. When a scan finds nothing, you see "Nothing to suggest yet".
 - Each row shows a title and a badge for the kind (workflow ideas also show their category). Below it: "Seen N times in D days" (workflow ideas list the tools too: "Seen N times across Claude Code and T3 Code in D days"), the estimate, up to 3 examples, and "Relates to: …" when another suggestion is linked.
 - The biggest estimate comes first.
@@ -527,7 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
-- Diagnostics: the health of the parts Beth watches and any part that is paused or stopped, and recent crash reports.
+- Diagnostics: the health of the parts Beth watches and any part that is paused or stopped, recent crash reports, and system diagnostics (hangs and heavy resource use that macOS reports).
 
 ### Models
 
@@ -576,6 +576,8 @@ macOS writes a crash report when Beth crashes. It keeps them in `~/Library/Logs/
 - Open in Console opens the original file from macOS. That file is not cleaned, so check it before you share it.
 - Beth never sends a report anywhere. Sharing it is up to you.
 - If macOS hits an internal error inside Beth, Beth now quits instead of carrying on half broken.
+
+macOS also tells Beth about hangs (the window stops answering), crashes, heavy CPU use, heavy disk writing and slow starts, usually a day later. Settings → Diagnostics → System diagnostics lists the newest 10 of them, with the time and a short line such as "Hang, 3.5 s". Beth keeps at most 50 on this Mac, cleans them like crash reports (no home folder, no IDs, no secret-like text), and never sends them anywhere. **Clear system diagnostics** deletes them.
 
 ## When a part stops working
 

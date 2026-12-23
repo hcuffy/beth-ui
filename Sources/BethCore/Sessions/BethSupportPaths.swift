@@ -27,6 +27,7 @@ public struct BethSupportPaths: Sendable, Equatable {
     public var taskFirstSeen: String { directory + "/task-first-seen.json" }
     public var runMarker: String { directory + "/running" }
     public var updates: String { directory + "/updates" }
+    public var metricKitDiagnostics: String { directory + "/metrickit-diagnostics.json" }
 
     public var hookCommand: String {
         HookCommand.quoted(hookScript)
