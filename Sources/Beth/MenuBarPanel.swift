@@ -18,6 +18,7 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SafeModeBanner()
+            MenuBarServiceFaults(appModel: inboxContext.appModel)
             ForEach(visibleBlocks, id: \.self) { block in
                 blockView(block)
             }

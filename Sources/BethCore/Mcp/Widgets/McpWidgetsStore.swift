@@ -6,6 +6,8 @@ public struct McpWidgetsDependencies: Sendable {
     public var now: @Sendable () -> Date
     public var notifyChange: @MainActor @Sendable (McpWidget) -> Void
     public var tickInterval: Duration
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(
         storage: McpWidgetsStorage = McpWidgetsStorage(), now: @escaping @Sendable () -> Date = { Date() },
@@ -33,13 +35,21 @@ public final class McpWidgetsStore {
     @ObservationIgnored var lastHashes: [UUID: String] = [:]
     @ObservationIgnored var fullTexts: [UUID: String] = [:]
     @ObservationIgnored var visibleCounts: [McpWidgetPlacement: Int] = [:]
-    @ObservationIgnored var schedulerTask: Task<Void, Never>?
+    @ObservationIgnored let supervisor: FeatureSupervisor
+    @ObservationIgnored lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(feature: .mcpWidgets, interval: dependencies.tickInterval, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.refreshDueWidgets()
+    }
     @ObservationIgnored var isRefreshingDue = false
     @ObservationIgnored private var isLoaded = false
 
     public init(servers: McpServersStore, dependencies: McpWidgetsDependencies) {
         self.servers = servers
         self.dependencies = dependencies
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.mcpWidgets)
     }
 
     public func load() {

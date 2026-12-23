@@ -24,7 +24,7 @@ struct BethApp: App {
     @State var connectionStatus: ConnectionStatus
     @State var inboxStore = InboxStore(storage: InboxTriageStorage())
     @State var localTasksStore = LocalTasksStore(storage: LocalTaskStorage())
-    @State var helperHost = HelperServerHost()
+    @State var helperHost = HelperServerHost(supervisor: AppLaunch.supervisor)
     @State var connectorHost: ConnectorHost
     @State var hotkeyHost = GlobalHotkeyHost(settings: GlobalHotkeySettings())
     @State var insightStore: InsightStore
@@ -58,8 +58,9 @@ struct BethApp: App {
         _settings = State(initialValue: loadedSettings)
         let loadedInsightStore = InsightStore(settings: loadedSettings.insights, storage: InsightStorage(), scanner: InsightScanner())
         _insightStore = State(initialValue: loadedInsightStore)
-        _insightSchedule = State(initialValue: InsightScheduleCoordinator(store: loadedInsightStore))
-        _connectorHost = State(initialValue: ConnectorHost(settings: loadedSettings.connector, secretStore: keychain))
+        _insightSchedule = State(initialValue: InsightScheduleCoordinator(store: loadedInsightStore, supervisor: AppLaunch.supervisor))
+        _connectorHost = State(
+            initialValue: ConnectorHost(settings: loadedSettings.connector, secretStore: keychain, supervisor: AppLaunch.supervisor))
         _terminalStore = State(initialValue: loadedTerminalStore)
         _terminalRegistry = State(initialValue: TerminalViewRegistry(store: loadedTerminalStore, display: loadedSettings.preferences.display))
         let loadedProjectsStore = ProjectsStore(
@@ -81,6 +82,7 @@ struct BethApp: App {
         VoiceCoordinator.shared.attach(appModel: model)
         var taskFactory = TaskClientFactory(secrets: keychain, settings: loadedSettings)
         taskFactory.isPollingAllowed = { [startup] in startup.allows(.tasks) }
+        taskFactory.supervisor = supervisor
         _tasksCoordinator = State(initialValue: TasksCoordinator(factory: taskFactory, appModel: model, settings: loadedSettings))
         let slackFactory = SlackClientFactory(secrets: keychain)
         slackFactory.allows = { [startup] feature in startup.allows(feature) }
@@ -121,7 +123,7 @@ struct BethApp: App {
             herdr: herdr
         )
         return AgentCoordinator(
-            sessionsStore: SessionsStore(sources: sources),
+            sessionsStore: SessionsStore(sources: sources, supervision: SessionsSupervision(supervisor: AppLaunch.supervisor)),
             hooksManager: HooksManager(installer: HooksInstaller(command: paths.hookCommand), paths: paths),
             appModel: appModel,
             settings: settings,

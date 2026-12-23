@@ -32,6 +32,8 @@ public struct UpdateDependencies: Sendable {
     public let runner: any CommandRunner
     public let workDirectory: URL
     public let now: @Sendable () -> Date
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(
         source: UpdateSource, network: any UpdateNetwork, runner: any CommandRunner, workDirectory: URL,

@@ -100,7 +100,7 @@ struct FeatureSupervisorTests {
     @Test func resumeClearsAFaultResetsTheBreakerAndCallsTheHandler() async {
         let supervisor = makeSupervisor()
         var resumed: [FeatureId] = []
-        supervisor.setResumeHandler(for: .slack) { resumed.append(.slack) }
+        supervisor.addResumeHandler(for: .slack) { resumed.append(.slack) }
         supervisor.report(SupervisionTestError.permanent, for: .slack)
         await supervisor.resume(.slack)
         #expect(supervisor.health(of: .slack) == .running)

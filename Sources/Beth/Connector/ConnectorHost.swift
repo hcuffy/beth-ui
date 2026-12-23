@@ -25,14 +25,17 @@ final class ConnectorHost {
     let tokens: ConnectorTokenStore
     private(set) var status = ConnectorStatus.stopped
 
+    @ObservationIgnored private let supervisor: FeatureSupervisor
     @ObservationIgnored private var server: ConnectorSocketServer?
     @ObservationIgnored private var data: ConnectorDataSource?
 
-    init(settings: ConnectorSettings, secretStore: any SecretStore) {
+    init(settings: ConnectorSettings, secretStore: any SecretStore, supervisor: FeatureSupervisor) {
         self.settings = settings
+        self.supervisor = supervisor
         log = ConnectorCallLog()
         gate = ConnectorApprovalGate(notifier: ConnectorApprovalNotifier())
         tokens = ConnectorTokenStore(secretStore: secretStore)
+        supervisor.addResumeHandler(for: .connector) { [weak self] in self?.apply() }
     }
 
     func start(data: ConnectorDataSource) {
@@ -47,6 +50,7 @@ final class ConnectorHost {
         guard let data else { return }
         guard settings.isEnabled else {
             stopServer()
+            supervisor.clear(.connector)
             return
         }
         Task { _ = await NotificationService.shared.requestAuthorization() }
@@ -66,20 +70,21 @@ final class ConnectorHost {
     }
 
     private func launch(data: ConnectorDataSource) {
-        guard (try? tokens.ensure()) != nil else {
-            status = .failed("The access token could not be saved to the Keychain.")
-            return
+        supervisor.clear(.connector)
+        if let listening = supervisor.attempt(.connector, action: { try startServer(data: data) }) {
+            status = .listening(listening)
+        } else if let report = supervisor.health(of: .connector).report {
+            status = .failed(report.message)
         }
+    }
+
+    private func startServer(data: ConnectorDataSource) throws(ConnectorStartError) -> ConnectorListening {
+        guard (try? tokens.ensure()) != nil else { throw .tokenNotSaved }
         let gateway = makeGateway(data: data)
         let created = ConnectorSocketServer(port: UInt16(settings.port), admits: gateway.admitsHeaders) { request in await gateway.handle(request) }
-        do {
-            status = .listening(try created.start())
-            server = created
-        } catch ConnectorServerError.portInUse {
-            status = .failed("Port \(settings.port) is already in use.")
-        } catch {
-            status = .failed("The server could not start.")
-        }
+        let listening = try created.start(reportingPort: settings.port)
+        server = created
+        return listening
     }
 
     private func makeGateway(data: ConnectorDataSource) -> ConnectorGateway {

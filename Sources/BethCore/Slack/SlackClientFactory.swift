@@ -28,8 +28,10 @@ public final class SlackClientFactory {
     }
 
     public var focusDependencies: FocusStoreDependencies {
-        FocusStoreDependencies(
+        var dependencies = FocusStoreDependencies(
             makeClient: { self.allows(.focus) ? self.directMessaging() : nil }, storage: FocusPendingStorage())
+        dependencies.supervisor = supervisor
+        return dependencies
     }
 
     private func slackClient() -> SlackClient? {

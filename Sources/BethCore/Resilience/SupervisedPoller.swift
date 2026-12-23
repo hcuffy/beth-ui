@@ -1,15 +1,24 @@
 public struct PollerConfiguration: Sendable {
     public var feature: FeatureId
-    public var interval: Duration
+    public var interval: @MainActor @Sendable () -> Duration
+    public var initialDelay: Duration
     public var sleep: @Sendable (Duration) async throws -> Void
 
     public init(
-        feature: FeatureId, interval: Duration,
+        feature: FeatureId, interval: @escaping @MainActor @Sendable () -> Duration, initialDelay: Duration = .zero,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.feature = feature
         self.interval = interval
+        self.initialDelay = initialDelay
         self.sleep = sleep
+    }
+
+    public init(
+        feature: FeatureId, interval: Duration, initialDelay: Duration = .zero,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.init(feature: feature, interval: { interval }, initialDelay: initialDelay, sleep: sleep)
     }
 }
 
@@ -30,7 +39,7 @@ public final class SupervisedPoller {
         configuration: PollerConfiguration, supervisor: FeatureSupervisor, operation: @escaping @MainActor () async throws -> Void
     ) {
         loop = Loop(configuration: configuration, supervisor: supervisor, operation: operation)
-        supervisor.setResumeHandler(for: configuration.feature) { [weak self] in self?.resumeIfWanted() }
+        supervisor.addResumeHandler(for: configuration.feature) { [weak self] in self?.resumeIfWanted() }
     }
 
     deinit {
@@ -62,6 +71,14 @@ public final class SupervisedPoller {
         start()
     }
 
+    public func startNow() {
+        guard loop.supervisor.health(of: loop.configuration.feature) == .running else {
+            start()
+            return
+        }
+        restart()
+    }
+
     private func resumeIfWanted() {
         guard wantsToRun else { return }
         start()
@@ -75,14 +92,19 @@ public final class SupervisedPoller {
     private static func run(_ loop: Loop) async {
         let feature = loop.configuration.feature
         guard await waitForScheduledRetry(loop) else { return }
+        if loop.configuration.initialDelay > .zero {
+            guard loop.supervisor.isAllowed(feature) else { return }
+            guard await sleep(loop.configuration.initialDelay, with: loop.configuration) else { return }
+        }
         while !Task.isCancelled {
             guard loop.supervisor.isAllowed(feature) else { return }
-            var delay = loop.configuration.interval
+            let delay: Duration
             do {
                 try await loop.operation()
                 loop.supervisor.reportSuccess(for: feature)
+                delay = loop.configuration.interval()
             } catch is OperationSkipped {
-                delay = loop.configuration.interval
+                delay = loop.configuration.interval()
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 guard case .retry(let retryDelay) = loop.supervisor.report(error, for: feature) else { return }

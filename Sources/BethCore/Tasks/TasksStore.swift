@@ -12,6 +12,8 @@ public struct TasksStoreDependencies {
     public var makeClient: @MainActor @Sendable (TaskSource) -> (any TaskClient)?
     public var pollInterval: Duration
     public var now: @Sendable () -> Date
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(
         makeClient: @escaping @MainActor @Sendable (TaskSource) -> (any TaskClient)?, pollInterval: Duration = .seconds(300),
@@ -44,12 +46,20 @@ public final class TasksStore {
     @ObservationIgnored private var reconcilers: [TaskSource: TaskReconciler] = [:]
     public static let incompleteRetention = TaskReconciler.retention
     @ObservationIgnored private var loadedSources: Set<TaskSource> = []
-    @ObservationIgnored private var viewerCount = 0
-    @ObservationIgnored private var pollsInBackground = false
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored var viewerCount = 0
+    @ObservationIgnored var pollsInBackground = false
+    @ObservationIgnored public let supervisor: FeatureSupervisor
+    @ObservationIgnored lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(feature: .tasks, interval: dependencies.pollInterval, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        try await self?.refreshOnce()
+    }
 
     public init(dependencies: TasksStoreDependencies, seenStorage: TaskSeenStorage? = nil, firstSeenStorage: TaskFirstSeenStorage? = nil) {
         self.dependencies = dependencies
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.tasks)
         firstSeen = TaskFirstSeenLedger(storage: firstSeenStorage)
         self.seenStorage = seenStorage
         sourceStates = Dictionary(uniqueKeysWithValues: TaskSource.allCases.map { ($0, TaskSourceState.notConfigured) })
@@ -125,7 +135,12 @@ public final class TasksStore {
     }
 
     public func refresh() async {
-        guard !isRefreshing else { return }
+        if supervisor.health(of: .tasks).isFaulted { await supervisor.resume(.tasks) }
+        await supervisor.perform(.tasks) { try await self.refreshOnce() }
+    }
+
+    func refreshOnce() async throws {
+        guard !isRefreshing else { throw OperationSkipped() }
         isRefreshing = true
         defer { isRefreshing = false }
         load()
@@ -145,6 +160,7 @@ public final class TasksStore {
         var fresh: [WorkItem] = []
         var commented: [WorkItem] = []
         var changes: [WorkItemChange] = []
+        var failures: [TaskClientError] = []
         for source in TaskSource.allCases {
             guard let result = results[source] else { continue }
             switch result {
@@ -177,6 +193,7 @@ public final class TasksStore {
                 }
             case .failure(let error):
                 sourceStates[source] = .failed(message: error.message)
+                failures.append(error)
             }
         }
         items = itemsBySource.values.flatMap { $0 }.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }
@@ -186,47 +203,12 @@ public final class TasksStore {
         if !changes.isEmpty { onItemsChanged?(changes) }
         if !fresh.isEmpty { onNewlyAssigned?(fresh.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
         if !commented.isEmpty { onNewComments?(commented.sorted { ($0.updatedAt, $1.id) > ($1.updatedAt, $0.id) }) }
+        if let failure = failures.first, failures.count == results.count { throw failure }
     }
 
     private nonisolated static func changes(from previous: [WorkItem], to loaded: [WorkItem]) -> [WorkItemChange] {
         let previousById = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return loaded.map { WorkItemChange(previous: previousById[$0.id], current: $0) }
-    }
-
-    public func viewerAppeared() {
-        viewerCount += 1
-        guard viewerCount == 1 else { return }
-        startPolling()
-    }
-
-    public func viewerDisappeared() {
-        viewerCount = max(0, viewerCount - 1)
-        guard viewerCount == 0, !pollsInBackground else { return }
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    public func startBackgroundPolling() {
-        guard !pollsInBackground else { return }
-        pollsInBackground = true
-        startPolling()
-    }
-
-    public func stopBackgroundPolling() {
-        pollsInBackground = false
-        guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    private func startPolling() {
-        pollTask?.cancel()
-        pollTask = Task { [weak self, interval = dependencies.pollInterval] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: interval)
-            }
-        }
     }
 
     private nonisolated static func load(_ clients: [TaskSource: any TaskClient]) async -> [TaskSource: Result<TaskFetchResult, TaskClientError>] {

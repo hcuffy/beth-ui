@@ -24,7 +24,7 @@ public final class FeatureSupervisor {
     @ObservationIgnored let startup: StartupSequence
     @ObservationIgnored let environment: SupervisorEnvironment
     @ObservationIgnored var breakers: [FeatureId: CircuitBreaker] = [:]
-    @ObservationIgnored private var resumeHandlers: [FeatureId: @MainActor () -> Void] = [:]
+    @ObservationIgnored private var resumeHandlers: [FeatureId: [@MainActor () -> Void]] = [:]
 
     public init(startup: StartupSequence, environment: SupervisorEnvironment) {
         self.startup = startup
@@ -68,15 +68,19 @@ public final class FeatureSupervisor {
         FeatureId.allCases.filter { supervisedFeatures.contains($0) || health(of: $0) != .running }
     }
 
-    public func setResumeHandler(for feature: FeatureId, _ handler: @escaping @MainActor () -> Void) {
+    public func addResumeHandler(for feature: FeatureId, _ handler: @escaping @MainActor () -> Void) {
         markSupervised(feature)
-        resumeHandlers[feature] = handler
+        resumeHandlers[feature, default: []].append(handler)
+    }
+
+    private func runResumeHandlers(for feature: FeatureId) {
+        for handler in resumeHandlers[feature] ?? [] { handler() }
     }
 
     public func resume(_ feature: FeatureId) async {
         clear(feature)
         await startup.resume(feature)
-        resumeHandlers[feature]?()
+        runResumeHandlers(for: feature)
     }
 
     public func resumeAll() async {
@@ -84,7 +88,7 @@ public final class FeatureSupervisor {
         let faulted = faults.keys.filter { !isAllowed($0) }
         for feature in faulted { clear(feature) }
         await startup.resumeAll()
-        for feature in Set(startupPaused).union(faulted) { resumeHandlers[feature]?() }
+        for feature in Set(startupPaused).union(faulted) { runResumeHandlers(for: feature) }
     }
 
     public func perform(_ feature: FeatureId, action: @MainActor () async throws -> Void) async {
@@ -99,6 +103,19 @@ public final class FeatureSupervisor {
         }
     }
 
+    @discardableResult
+    public func attempt<Value>(_ feature: FeatureId, action: @MainActor () throws -> Value) -> Value? {
+        if case .paused = health(of: feature) { return nil }
+        do {
+            let value = try action()
+            reportSuccess(for: feature)
+            return value
+        } catch {
+            report(error, for: feature)
+            return nil
+        }
+    }
+
     public func reportSuccess(for feature: FeatureId) {
         if case .faulted = faults[feature] { return }
         if case .paused = faults[feature] { return }
@@ -106,7 +123,7 @@ public final class FeatureSupervisor {
         faults[feature] = nil
     }
 
-    func clear(_ feature: FeatureId) {
+    public func clear(_ feature: FeatureId) {
         breakers[feature] = nil
         faults[feature] = nil
     }

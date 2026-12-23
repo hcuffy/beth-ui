@@ -9,6 +9,8 @@ public struct FocusStoreDependencies: Sendable {
     public var locale = Locale.current
     public var activeInterval = Duration.seconds(60)
     public var idleInterval = Duration.seconds(120)
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(makeClient: @escaping @MainActor @Sendable () -> (any SlackDirectMessaging)?, storage: FocusPendingStorage? = nil) {
         self.makeClient = makeClient
@@ -57,11 +59,20 @@ public final class FocusStore {
     @ObservationIgnored var hasStarted = false
     @ObservationIgnored var isLoaded = false
     @ObservationIgnored var needsBackgroundWork = false
-    @ObservationIgnored var pollTask: Task<Void, Never>?
+    @ObservationIgnored let supervisor: FeatureSupervisor
+    @ObservationIgnored lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(
+            feature: .focus, interval: { [weak self] in self?.currentInterval ?? .seconds(120) }, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.poll()
+    }
 
     public init(settings: AppSettings, dependencies: FocusStoreDependencies) {
         self.settings = settings
         self.dependencies = dependencies
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.focus)
     }
 
     public func load() {
@@ -166,25 +177,17 @@ public final class FocusStore {
     func reconcile() {
         guard hasStarted else { return }
         let needsWork = isActive
-        if needsWork, pollTask == nil {
-            pollTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    await self?.poll()
-                    guard let interval = self?.currentInterval else { return }
-                    try? await Task.sleep(for: interval)
-                }
-            }
-        }
-        if !needsWork {
-            pollTask?.cancel()
-            pollTask = nil
+        if needsWork {
+            poller.start()
+        } else {
+            poller.stop()
         }
         guard needsWork != needsBackgroundWork else { return }
         needsBackgroundWork = needsWork
         onBackgroundWorkChanged?(needsWork)
     }
 
-    private var currentInterval: Duration {
+    var currentInterval: Duration {
         isEnabled ? dependencies.activeInterval : dependencies.idleInterval
     }
 }

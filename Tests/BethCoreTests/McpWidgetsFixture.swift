@@ -16,6 +16,11 @@ final class LockedBox<Value: Sendable>: Sendable {
     }
 }
 
+struct McpWidgetsSupervision {
+    var supervisor: FeatureSupervisor?
+    var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+}
+
 @MainActor
 final class McpWidgetsFixture {
     let directory = NSTemporaryDirectory() + "beth-tests-\(UUID().uuidString)"
@@ -29,7 +34,7 @@ final class McpWidgetsFixture {
 
     init(
         tools: [McpToolDescriptor] = [McpToolDescriptor(name: "echo", annotations: McpToolAnnotations(readOnlyHint: true))],
-        callDelay: Duration = .zero, failure: McpTestError? = nil
+        callDelay: Duration = .zero, failure: McpTestError? = nil, supervision: McpWidgetsSupervision = McpWidgetsSupervision()
     ) {
         client = FakeMcpToolClient(tools: tools, failure: failure, callDelay: callDelay)
         let secrets = InMemorySecretStore()
@@ -38,22 +43,22 @@ final class McpWidgetsFixture {
         accounts = CustomAccountsStore(storage: CustomAccountsStorage(paths: paths), secretStore: secrets, tester: tester).loaded()
         let shared = client
         let counter = createdClients
-        servers = McpServersStore(
-            accounts: accounts,
-            dependencies: McpServersDependencies(
-                makeClient: { _ in
-                    counter.withLock { $0 += 1 }
-                    return shared
-                },
-                resolveEndpoint: { tester.mcpRequest(for: $0, pending: [:]) }))
+        var serversDependencies = McpServersDependencies(
+            makeClient: { _ in
+                counter.withLock { $0 += 1 }
+                return shared
+            },
+            resolveEndpoint: { tester.mcpRequest(for: $0, pending: [:]) })
+        serversDependencies.supervisor = supervision.supervisor
+        servers = McpServersStore(accounts: accounts, dependencies: serversDependencies)
         let clockBox = clock
         let notifiedBox = notified
-        widgets = McpWidgetsStore(
-            servers: servers,
-            dependencies: McpWidgetsDependencies(
-                storage: McpWidgetsStorage(paths: paths), now: { clockBox.withLock { $0 } },
-                notifyChange: { widget in notifiedBox.withLock { $0.append(widget.id) } })
-        ).loaded()
+        var widgetsDependencies = McpWidgetsDependencies(
+            storage: McpWidgetsStorage(paths: paths), now: { clockBox.withLock { $0 } },
+            notifyChange: { widget in notifiedBox.withLock { $0.append(widget.id) } })
+        widgetsDependencies.supervisor = supervision.supervisor
+        widgetsDependencies.sleep = supervision.sleep
+        widgets = McpWidgetsStore(servers: servers, dependencies: widgetsDependencies).loaded()
     }
 
     deinit {

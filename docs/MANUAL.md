@@ -527,7 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
-- Diagnostics: the health of the parts Beth watches (Slack for now) and any part that is paused or stopped, and recent crash reports.
+- Diagnostics: the health of the parts Beth watches and any part that is paused or stopped, and recent crash reports.
 
 ### Models
 
@@ -591,7 +591,19 @@ When Slack has stopped:
 - **Copy report** copies what happened. Text that looks like a secret is removed.
 - **Open settings** opens Settings → Accounts, where you can fix the token.
 
-Settings → Diagnostics → Feature health lists the parts Beth watches (Slack for now) and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
+Settings → Diagnostics → Feature health lists the parts Beth watches and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
+
+Beth watches its other background checks the same way: tasks, TMetric, calendar reminders, MCP widgets, Focus, Claude Code sessions, Insights and update checks. They also stop when Safe Mode pauses them, and **Resume** starts them again. Tasks and TMetric also stop after repeated failures or a rejected token. Update checks, calendar reminders, MCP widgets, Focus and sessions never stop on their own because of a failed check; they try again at the next time.
+
+### The helper, the remote connector and MCP servers
+
+If one of these cannot start, Beth no longer fails quietly:
+
+- The `beth` command helper stops when its socket is blocked, for example by another copy of Beth or by a file in the way.
+- The remote connector stops when the port is already in use or the token cannot be saved to the Keychain.
+- MCP servers stop being started again by themselves after a server cannot be started or keeps failing. You can still connect a server by hand.
+
+When one of these has stopped, a red notice shows at the top of the main window, and the menu bar panel shows the same notice. It says what went wrong, for example "Remote connector stopped: Port 8765 is already in use." **Retry** starts the part again. **Copy report** copies what happened. **Open settings** opens the settings for that part: General for the helper, Remote connector for the connector, and Accounts for MCP servers. Changing the connector's port or turning it off and on also clears the notice. The three parts are listed in Settings → Diagnostics → Feature health, with **Resume**.
 
 Beth starts again by itself the next time it opens.
 

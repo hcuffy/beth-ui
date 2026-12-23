@@ -16,6 +16,8 @@ public struct TMetricStoreDependencies: Sendable {
     public var makeClient: @Sendable (McpLaunchSpec) -> any McpToolClient
     public var pollInterval: Duration
     public var isAllowed: @MainActor @Sendable () -> Bool = { true }
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public static let defaultPollInterval: Duration = .seconds(60)
 
@@ -44,14 +46,23 @@ public final class TMetricStore {
     @ObservationIgnored private let dependencies: TMetricStoreDependencies
     @ObservationIgnored private var client: (any McpToolClient)?
     @ObservationIgnored private var clientSpec: McpLaunchSpec?
-    @ObservationIgnored private var viewerCount = 0
-    @ObservationIgnored private var pollsInBackground = false
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored var viewerCount = 0
+    @ObservationIgnored var pollsInBackground = false
+    @ObservationIgnored private var isRefreshingTimer = false
+    @ObservationIgnored public let supervisor: FeatureSupervisor
+    @ObservationIgnored lazy var poller = SupervisedPoller(
+        configuration: PollerConfiguration(feature: .tmetric, interval: dependencies.pollInterval, sleep: dependencies.sleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        try await self?.refreshTimerOnce()
+    }
 
     public init(settings: AppSettings, accounts: CustomAccountsStore, dependencies: TMetricStoreDependencies) {
         self.settings = settings
         self.accounts = accounts
         self.dependencies = dependencies
+        supervisor = dependencies.supervisor ?? .untracked()
+        supervisor.markSupervised(.tmetric)
         updateIdleState()
     }
 
@@ -82,6 +93,14 @@ public final class TMetricStore {
     }
 
     public func refreshTimer() async {
+        if supervisor.health(of: .tmetric).isFaulted { await supervisor.resume(.tmetric) }
+        await supervisor.perform(.tmetric) { try await self.refreshTimerOnce() }
+    }
+
+    func refreshTimerOnce() async throws {
+        guard !isRefreshingTimer else { throw OperationSkipped() }
+        isRefreshingTimer = true
+        defer { isRefreshingTimer = false }
         guard let service = prepareService() else {
             onTimerReading?(.unavailable(Self.stateText(state)))
             return
@@ -98,6 +117,7 @@ public final class TMetricStore {
             hasLoadedTimer = false
             state = .failed(message: Self.message(for: error))
             onTimerReading?(.unavailable(Self.stateText(state)))
+            throw error
         }
     }
 
@@ -141,43 +161,6 @@ public final class TMetricStore {
         } catch {
             state = .failed(message: Self.message(for: error))
             testResult = CustomTestResult(isSuccess: false, summary: Self.message(for: error))
-        }
-    }
-
-    public func viewerAppeared() {
-        viewerCount += 1
-        guard viewerCount == 1 else { return }
-        startPolling()
-    }
-
-    public func viewerDisappeared() {
-        viewerCount = max(0, viewerCount - 1)
-        guard viewerCount == 0, !pollsInBackground else { return }
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    public func startBackgroundPolling() {
-        guard !pollsInBackground else { return }
-        pollsInBackground = true
-        guard pollTask == nil else { return }
-        startPolling()
-    }
-
-    public func stopBackgroundPolling() {
-        pollsInBackground = false
-        guard viewerCount == 0 else { return }
-        pollTask?.cancel()
-        pollTask = nil
-    }
-
-    private func startPolling() {
-        pollTask?.cancel()
-        pollTask = Task { [weak self, interval = dependencies.pollInterval] in
-            while !Task.isCancelled {
-                await self?.refreshTimer()
-                try? await Task.sleep(for: interval)
-            }
         }
     }
 

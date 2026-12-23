@@ -36,6 +36,7 @@ public struct McpServersDependencies: Sendable {
     public var makeClient: @Sendable (McpEndpoint) -> any McpToolClient
     public var resolveEndpoint: @Sendable (CustomMcpConfig) -> McpEndpoint?
     public var tokenSources: McpTokenSourceFactory?
+    public var supervisor: FeatureSupervisor?
 
     public init(
         makeClient: @escaping @Sendable (McpEndpoint) -> any McpToolClient,

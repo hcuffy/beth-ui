@@ -19,6 +19,17 @@ public struct SessionSources: Sendable {
     }
 }
 
+public struct SessionsSupervision {
+    public var supervisor: FeatureSupervisor?
+    public var sleep: @Sendable (Duration) async throws -> Void
+
+    public init(supervisor: FeatureSupervisor? = nil, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) })
+    {
+        self.supervisor = supervisor
+        self.sleep = sleep
+    }
+}
+
 @MainActor
 @Observable
 public final class SessionsStore {
@@ -45,15 +56,35 @@ public final class SessionsStore {
     @ObservationIgnored private var watcher: PathChangeWatcher?
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored private var processLoop: Task<Void, Never>?
-    @ObservationIgnored private var herdrLoop: Task<Void, Never>?
+    @ObservationIgnored private var herdrInterval = PollInterval()
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var monitoring = SessionMonitoring.all
+    @ObservationIgnored let supervisor: FeatureSupervisor
+    @ObservationIgnored private lazy var processPoller = SupervisedPoller(
+        configuration: PollerConfiguration(feature: .sessions, interval: Self.processInterval, sleep: pollSleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.pollProcesses()
+    }
+    @ObservationIgnored private lazy var herdrPoller = SupervisedPoller(
+        configuration: PollerConfiguration(
+            feature: .sessions, interval: { [weak self] in self?.herdrInterval.next ?? PollInterval.normal }, sleep: pollSleep),
+        supervisor: supervisor
+    ) { [weak self] in
+        await self?.pollHerdr()
+    }
+    @ObservationIgnored private let pollSleep: @Sendable (Duration) async throws -> Void
 
-    public init(sources: SessionSources, now: @escaping @Sendable () -> Date = { Date() }, stopper: SessionStopper? = nil) {
+    public init(
+        sources: SessionSources, now: @escaping @Sendable () -> Date = { Date() }, stopper: SessionStopper? = nil,
+        supervision: SessionsSupervision = SessionsSupervision()
+    ) {
         self.sources = sources
         self.now = now
         self.stopper = stopper ?? SessionStopper(lookup: sources.processDetector)
+        supervisor = supervision.supervisor ?? .untracked()
+        pollSleep = supervision.sleep
+        supervisor.markSupervised(.sessions)
     }
 
     public var attentionCount: Int { liveSessions.filter { $0.status.needsAttention }.count }
@@ -98,10 +129,8 @@ public final class SessionsStore {
         isStarted = false
         refreshTask?.cancel()
         refreshTask = nil
-        processLoop?.cancel()
-        processLoop = nil
-        herdrLoop?.cancel()
-        herdrLoop = nil
+        processPoller.stop()
+        herdrPoller.stop()
         pendingRefresh?.cancel()
         pendingRefresh = nil
         watcher?.stop()
@@ -118,20 +147,19 @@ public final class SessionsStore {
         guard isStarted else { return }
         var didDrop = false
         if monitoring.watchesProcesses {
-            if processLoop == nil { processLoop = Task { [weak self] in await self?.runProcessLoop() } }
-        } else if let loop = processLoop {
-            loop.cancel()
-            processLoop = nil
+            processPoller.start()
+        } else if processPoller.isRunning {
+            processPoller.stop()
             processes = nil
             requestedConfigPaths = []
             didDrop = true
             requestRefresh()
         }
         if monitoring.usesHerdr, sources.herdr != nil {
-            if herdrLoop == nil { herdrLoop = Task { [weak self] in await self?.runHerdrLoop() } }
-        } else if let loop = herdrLoop {
-            loop.cancel()
-            herdrLoop = nil
+            if !herdrPoller.isRunning { herdrInterval = PollInterval() }
+            herdrPoller.start()
+        } else if herdrPoller.isRunning {
+            herdrPoller.stop()
             herdrAgents = []
             didDrop = true
         }
@@ -170,34 +198,27 @@ public final class SessionsStore {
         requestRefresh()
     }
 
-    private func runProcessLoop() async {
-        while !Task.isCancelled {
-            let detected = await sources.processDetector.detectProcesses(now: now())
-            guard !Task.isCancelled else { return }
-            processes = detected
-            refreshForNewConfigPaths()
-            recompute()
-            try? await Task.sleep(for: SessionsStore.processInterval)
-        }
+    private func pollProcesses() async {
+        let detected = await sources.processDetector.detectProcesses(now: now())
+        guard !Task.isCancelled else { return }
+        processes = detected
+        refreshForNewConfigPaths()
+        recompute()
     }
 
-    private func runHerdrLoop() async {
+    private func pollHerdr() async {
         guard let herdr = sources.herdr else { return }
-        var interval = PollInterval()
-        while !Task.isCancelled {
-            do {
-                let agents = try await herdr.agents()
-                guard !Task.isCancelled else { return }
-                herdrAgents = agents
-                interval.record(success: true)
-            } catch {
-                guard !Task.isCancelled else { return }
-                herdrAgents = []
-                interval.record(success: false)
-            }
-            recompute()
-            try? await Task.sleep(for: interval.next)
+        do {
+            let agents = try await herdr.agents()
+            guard !Task.isCancelled else { return }
+            herdrAgents = agents
+            herdrInterval.record(success: true)
+        } catch {
+            guard !Task.isCancelled else { return }
+            herdrAgents = []
+            herdrInterval.record(success: false)
         }
+        recompute()
     }
 
     func recompute() {

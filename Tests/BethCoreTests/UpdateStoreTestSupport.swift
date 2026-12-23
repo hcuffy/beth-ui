@@ -20,6 +20,8 @@ struct UpdateStoreHarness {
         var codesignSucceeds = true
         var channel: UpdateChannel?
         var imageVersion = "0.2.0"
+        var supervisor: FeatureSupervisor?
+        var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     }
 
     static func make(_ options: Options = Options()) throws -> UpdateStoreHarness {
@@ -43,9 +45,11 @@ struct UpdateStoreHarness {
         defaults.removePersistentDomain(forName: suite)
         let settings = UpdateSettings(userDefaults: defaults, currentVersion: AppVersion(options.currentVersion))
         if let channel = options.channel { settings.channel = channel }
-        let dependencies = UpdateDependencies(
+        var dependencies = UpdateDependencies(
             source: source, network: network, runner: runner, workDirectory: root.appendingPathComponent("updates", isDirectory: true),
             now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        dependencies.supervisor = options.supervisor
+        dependencies.sleep = options.sleep
         return UpdateStoreHarness(
             root: root, bundleUrl: bundleUrl, settings: settings, store: UpdateStore(settings: settings, dependencies: dependencies),
             network: network, backupDirectory: root.appendingPathComponent("updates/previous", isDirectory: true))
