@@ -22,7 +22,7 @@ enum MetricKitFixtures {
         ])
     }
 
-    static func payload(_ sections: String, begin: String = "2026-12-20 10:00:00 +0000", end: String = "2026-12-21 10:00:00 +0000") -> Data {
+    static func payload(_ sections: String, begin: String = "2026-12-20 10:00:00", end: String = "2026-12-21 10:00:00") -> Data {
         Data("{\"timeStampBegin\":\"\(begin)\",\"timeStampEnd\":\"\(end)\",\(sections)}".utf8)
     }
 

@@ -5,7 +5,8 @@ import Testing
 
 struct MetricKitPayloadParserTests {
     private let parser = MetricKitPayloadParser(
-        sanitizer: CrashSanitizer(homeDirectory: "/Users/example"), now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        sanitizer: CrashSanitizer(homeDirectory: "/Users/example"), now: { Date(timeIntervalSince1970: 1_800_000_000) },
+        timeZone: TimeZone(secondsFromGMT: 0) ?? .current)
 
     @Test func readsAHang() throws {
         let summary = try #require(parser.summaries(from: MetricKitFixtures.hang).first)
@@ -16,6 +17,29 @@ struct MetricKitPayloadParserTests {
         #expect(summary.begin == Date(timeIntervalSince1970: 1_797_760_800))
         #expect(summary.end == summary.begin + 86_400)
         #expect(summary.detail == "Hang, 3.5 s")
+    }
+
+    @Test func appleTimestampsWithoutAZoneUseTheLocalZone() throws {
+        let newYork = try #require(TimeZone(identifier: "America/New_York"))
+        let local = MetricKitPayloadParser(sanitizer: CrashSanitizer(homeDirectory: "/Users/example"), timeZone: newYork)
+        let data = MetricKitFixtures.payload(
+            "\"crashDiagnostics\":[{\"diagnosticMetaData\":{}}]", begin: "2025-12-17 20:33:20", end: "2025-12-18 20:33:20")
+        let summary = try #require(local.summaries(from: data).first)
+        #expect(summary.begin == Date(timeIntervalSince1970: 1_766_021_600))
+        #expect(summary.end == summary.begin + 86_400)
+    }
+
+    @Test func aTimestampWithAZoneKeepsItsOwnZone() throws {
+        let data = MetricKitFixtures.payload("\"crashDiagnostics\":[{\"diagnosticMetaData\":{}}]", begin: "2026-12-20 10:00:00 +0200")
+        #expect(try #require(parser.summaries(from: data).first).begin == Date(timeIntervalSince1970: 1_797_753_600))
+    }
+
+    @Test func theDatesOfThePayloadObjectWinOverTheText() throws {
+        let begin = Date(timeIntervalSince1970: 1_700_000_000)
+        let payload = MetricKitPayload(json: MetricKitFixtures.crash, begin: begin, end: begin + 60)
+        let summary = try #require(parser.summaries(from: payload).first)
+        #expect(summary.begin == begin)
+        #expect(summary.end == begin + 60)
     }
 
     @Test func readsACrash() throws {

@@ -21,7 +21,9 @@ public struct MetricKitDiagnosticStore: Sendable {
     }
 
     public func load() -> [MetricKitDiagnosticSummary] {
-        guard let data = FileManager.default.contents(atPath: url.path), data.count <= Self.maximumFileBytes,
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+        guard let size, size <= Self.maximumFileBytes, let data = FileManager.default.contents(atPath: url.path),
+            data.count <= Self.maximumFileBytes,
             let document = try? JSONDecoder().decode(Document.self, from: data),
             document.version <= Self.currentVersion
         else { return [] }
@@ -66,13 +68,15 @@ public actor MetricKitDiagnosticRecorder {
     private let store: MetricKitDiagnosticStore
     private let parser: MetricKitPayloadParser
 
+    public static let shared = MetricKitDiagnosticRecorder()
+
     public init(store: MetricKitDiagnosticStore = MetricKitDiagnosticStore(), parser: MetricKitPayloadParser = MetricKitPayloadParser()) {
         self.store = store
         self.parser = parser
     }
 
     @discardableResult
-    public func record(payloads: [Data]) -> Int {
+    public func record(payloads: [MetricKitPayload]) -> Int {
         let summaries = payloads.flatMap { parser.summaries(from: $0) }
         guard !summaries.isEmpty else { return 0 }
         store.append(summaries)

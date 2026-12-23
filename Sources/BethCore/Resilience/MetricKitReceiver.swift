@@ -42,7 +42,9 @@ import Synchronization
         }
 
         public func didReceive(_ payloads: [MXDiagnosticPayload]) {
-            let documents = payloads.map { $0.jsonRepresentation() }
+            let documents = payloads.map {
+                MetricKitPayload(json: $0.jsonRepresentation(), begin: $0.timeStampBegin, end: $0.timeStampEnd)
+            }
             Task { [recorder] in await recorder.record(payloads: documents) }
         }
     }

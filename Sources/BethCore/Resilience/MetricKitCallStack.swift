@@ -30,12 +30,13 @@ enum MetricKitCallStack {
 }
 
 enum MetricKitTimestamp {
-    static func date(_ value: Any?) -> Date? {
+    static func date(_ value: Any?, in timeZone: TimeZone) -> Date? {
         guard let text = value as? String else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in ["yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss.SSSZ"] {
+        formatter.timeZone = timeZone
+        let formats = ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss.SSSZ"]
+        for format in formats {
             formatter.dateFormat = format
             if let date = formatter.date(from: text) { return date }
         }

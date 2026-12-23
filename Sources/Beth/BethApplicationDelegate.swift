@@ -6,7 +6,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     var shutdownServers: (@MainActor () async -> Void)?
     var installPendingUpdate: (@MainActor () -> Void)?
     private var stabilityTask: Task<Void, Never>?
-    private let metricKitReceiver = MetricKitReceiver(recorder: MetricKitDiagnosticRecorder())
+    private let metricKitReceiver = MetricKitReceiver(recorder: .shared)
 
     func startupFinished() {
         stabilityTask = Task {

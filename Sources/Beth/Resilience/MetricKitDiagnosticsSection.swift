@@ -25,11 +25,11 @@ struct MetricKitDiagnosticsSection: View {
                 ProgressView()
             }
         }
-        .task { summaries = await MetricKitDiagnosticRecorder().summaries() }
+        .task { summaries = await MetricKitDiagnosticRecorder.shared.summaries() }
     }
 
     private func clear() {
         summaries = []
-        Task { await MetricKitDiagnosticRecorder().clear() }
+        Task { await MetricKitDiagnosticRecorder.shared.clear() }
     }
 }

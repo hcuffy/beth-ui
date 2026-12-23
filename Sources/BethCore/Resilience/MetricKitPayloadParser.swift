@@ -10,18 +10,24 @@ public struct MetricKitPayloadParser: Sendable {
 
     private let sanitizer: CrashSanitizer
     private let now: @Sendable () -> Date
+    private let timeZone: TimeZone
 
-    public init(sanitizer: CrashSanitizer = CrashSanitizer(), now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(sanitizer: CrashSanitizer = CrashSanitizer(), now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current) {
         self.sanitizer = sanitizer
         self.now = now
+        self.timeZone = timeZone
     }
 
     public func summaries(from json: Data) -> [MetricKitDiagnosticSummary] {
-        guard json.count <= Self.maximumPayloadBytes,
-            let root = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any]
+        summaries(from: MetricKitPayload(json: json))
+    }
+
+    public func summaries(from payload: MetricKitPayload) -> [MetricKitDiagnosticSummary] {
+        guard payload.json.count <= Self.maximumPayloadBytes,
+            let root = (try? JSONSerialization.jsonObject(with: payload.json)) as? [String: Any]
         else { return [] }
-        let begin = MetricKitTimestamp.date(root["timeStampBegin"]) ?? now()
-        let end = MetricKitTimestamp.date(root["timeStampEnd"]) ?? begin
+        let begin = payload.begin ?? MetricKitTimestamp.date(root["timeStampBegin"], in: timeZone) ?? now()
+        let end = payload.end ?? MetricKitTimestamp.date(root["timeStampEnd"], in: timeZone) ?? begin
         return MetricKitDiagnosticKind.allCases.flatMap { kind in
             let entries = (root[kind.payloadKey] as? [Any]) ?? []
             return entries.prefix(Self.maximumDiagnosticsPerKind).compactMap { entry in
