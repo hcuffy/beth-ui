@@ -876,7 +876,7 @@ Insights titles, keys and examples go through `InsightRedactor`. Secret hiding (
 
 - Beth opens on the Inbox, and the sidebar lists the sections in the order of their shortcuts (⌘1 to ⌘0). If the selected section disappears, Beth falls back to the Inbox. The Inbox is the attention list (B37), so it is the right first screen; Agents stays at ⌘1.
 - Time and Insights have no selectable items, so they use a two-column layout (sidebar and one wide pane) instead of an empty third column. Switching to one of them swaps the split view; the selection lives in `AppModel`, so nothing is lost.
-- Focus reply text: the default text no longer says "currently focused right now" or splices commas, and the pronoun is a setting (They / them by default, He / him, She / her). The user can replace the whole sentence with `{subject}`, `{object}` and `{activity}`. Template and values are escaped for Slack once, placeholders are filled in one pass so a value cannot inject a placeholder, and the text is one line of at most 500 characters. The start time uses the Mac's locale. Existing users who saw "he" now see "they" until they choose a pronoun.
+- Focus reply text: the default text no longer says "currently focused right now" or splices commas, and the pronoun is a setting (They / them by default, He / him, She / her; superseded by B100: only him and her remain). The user can replace the whole sentence with `{subject}`, `{object}` and `{activity}`. Template and values are escaped for Slack once, placeholders are filled in one pass so a value cannot inject a placeholder, and the text is one line of at most 500 characters. The start time uses the Mac's locale. Existing users who saw "he" now see "they" until they choose a pronoun.
 - Settings groups: Start task options moved from Accounts to Tasks, the editor picker from Agents to Workspace, and the AI resolve and Ask Claude switches both sit under Models, "AI features". Focus stays under Notifications with Slack notifications. The tab order is General, Accounts, Tasks, Workspace, Agents, Models, Notifications, Calendar, Voice, Insights, Remote connector.
 - The `S` key no longer starts a task from the task detail, because a bare key stole typing in text fields and the terminal. `S` still works in the list.
 - On the Inbox, `T` asks before it stops a running timer, and rows waiting for your reply ignore every key except `E`.
@@ -954,3 +954,10 @@ First step of the resilience rollout: pure types in `BethCore/Resilience`. Nothi
 - The other ten polling loops move in the next step. The lint rule against `while !Task.isCancelled` comes with that step.
 - Diagnostics lists the features that have a supervisor (only Slack so far) and any feature that is not running, such as one Safe Mode paused. The other parts are not listed as "Running", because nothing watches them yet.
 - A skipped overlapping refresh throws `OperationSkipped`. The poller and `perform` ignore it, so it neither resets the breaker nor counts as a failure. `perform` does not run for a paused feature. A poller that starts while a retry is still scheduled waits for that time first, and opening a view never restarts a poller that is retrying or stopped. Slack hides its stored messages while it is stopped.
+
+## B100: Focus reply pronouns limited to him and her
+
+Supersedes the pronoun part of B93 (Focus reply text).
+
+- Only him and her remain; They / them is removed. A stored value of `they`, `them` or anything unknown falls back to him, and the older `he` and `she` values keep their meaning, so decode never fails.
+- The custom reply text keeps its placeholders. Text that is empty after trimming sends the default sentence.
