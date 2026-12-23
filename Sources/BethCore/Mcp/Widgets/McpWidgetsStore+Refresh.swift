@@ -63,7 +63,9 @@ extension McpWidgetsStore {
         let id = widget.id
         let serverId = widget.serverId
         switch servers.state(for: serverId) {
-        case .idle, .failed, .needsConfirmation:
+        case .idle, .needsConfirmation:
+            await servers.connect(id: serverId)
+        case .failed:
             guard !servers.isFaulted else {
                 states[id] = .failed(message: "MCP servers are stopped. Use Retry to start them again.")
                 return false

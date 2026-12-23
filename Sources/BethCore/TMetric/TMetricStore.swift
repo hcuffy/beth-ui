@@ -113,6 +113,7 @@ public final class TMetricStore {
             state = .connected(toolCount: summary.toolCount)
             onTimerReading?(timer.map(TMetricTimerReading.running) ?? .stopped)
         } catch {
+            if Task.isCancelled || error is CancellationError { throw error }
             timer = nil
             hasLoadedTimer = false
             state = .failed(message: Self.message(for: error))

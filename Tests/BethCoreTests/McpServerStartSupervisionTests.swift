@@ -69,6 +69,17 @@ struct McpServerStartSupervisionTests {
         if case .loaded = fixture.widgets.state(for: widget.id) {} else { Issue.record("expected loaded") }
     }
 
+    @Test func aServerThatNeverConnectedStillConnectsWhileMcpServersIsFaulted() async throws {
+        let fixture = fixture(failure: nil)
+        let id = try fixture.addHttp(name: "healthy")
+        let widget = try fixture.pin(serverId: id)
+        supervisor.report(McpTestError.launchFailed("other server"), for: .mcpServers)
+        #expect(fixture.servers.state(for: id) == .idle)
+        await fixture.widgets.refresh(id: widget.id)
+        #expect(fixture.client.connectCount == 1)
+        if case .loaded = fixture.widgets.state(for: widget.id) {} else { Issue.record("expected loaded") }
+    }
+
     @Test func resumeReconnectsEveryFailedServer() async throws {
         let fixture = fixture(failure: .launchFailed("no such file"))
         let id = try fixture.addHttp()
