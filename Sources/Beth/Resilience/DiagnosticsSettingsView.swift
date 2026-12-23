@@ -2,11 +2,17 @@ import BethCore
 import SwiftUI
 
 struct DiagnosticsSettingsView: View {
+    @Environment(FeatureSupervisor.self) private var supervisor
     @State private var reports: [CrashReport]?
     @State private var shownReport: CrashReport?
 
     var body: some View {
         Form {
+            Section("Feature health") {
+                ForEach(supervisor.visibleFeatures, id: \.self) { feature in
+                    FeatureHealthRow(feature: feature, health: supervisor.health(of: feature))
+                }
+            }
             Section("Crash reports") {
                 if let reports {
                     if reports.isEmpty {

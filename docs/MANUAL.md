@@ -341,9 +341,9 @@ When you read a message in Slack, it leaves Beth at the next check. When you ope
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify them. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify them. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify him. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify him. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
 
-You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is They / them, He / him or She / her. It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "they're", "he's", "she's"), {object} (them, him, her) and {activity} (the task part, empty when "Include task name" is off). Leave it empty to use the default text. It holds at most 500 characters on one line, and the preview below it shows the result at once.
+You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is He / him or She / her (He / him is the default; an earlier They / them choice becomes He / him). It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "he's", "she's"), {object} (him, her) and {activity} (the task part, empty when "Include task name" is off). Your text is sent as you typed it, instead of the default sentence. Leave it empty, or only spaces, to use the default text; the field shows the default text while it is empty. "Use the default text" clears it. It holds at most 500 characters on one line, and the preview below it shows the result at once.
 
 Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
@@ -527,7 +527,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
 - Remote connector: the connector, its port, token, tools and call log. Port changes apply when you leave the field, press Return or switch the connector on.
-- Diagnostics: recent crash reports.
+- Diagnostics: the health of the parts Beth watches (Slack for now) and any part that is paused or stopped, and recent crash reports.
 
 ### Models
 
@@ -576,6 +576,24 @@ macOS writes a crash report when Beth crashes. It keeps them in `~/Library/Logs/
 - Open in Console opens the original file from macOS. That file is not cleaned, so check it before you share it.
 - Beth never sends a report anywhere. Sharing it is up to you.
 - If macOS hits an internal error inside Beth, Beth now quits instead of carrying on half broken.
+
+## When a part stops working
+
+Beth checks Slack on its own. If Slack fails for a short time (no network, a Slack outage), Beth tries again after 30 seconds, then 2 minutes, 10 minutes and 30 minutes. If Slack tells Beth to wait, Beth waits that long. After five failures in a row, Beth stops asking.
+
+If Slack rejects the token or the token is missing a permission, Beth stops at once. It does not keep asking Slack with a token that cannot work.
+
+When Slack has stopped:
+
+- A red notice shows at the top of the Slack list, for example "Slack stopped: Slack rejected the token."
+- The menu bar panel shows the same notice in place of the Slack messages. Beth does not show old messages there.
+- **Retry** tries again now. The Refresh button in the Slack list does the same.
+- **Copy report** copies what happened. Text that looks like a secret is removed.
+- **Open settings** opens Settings → Accounts, where you can fix the token.
+
+Settings → Diagnostics → Feature health lists the parts Beth watches (Slack for now) and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
+
+Beth starts again by itself the next time it opens.
 
 ## Uninstall
 
@@ -670,6 +688,7 @@ A paused part does not fetch or check anything by itself. Your saved data stays 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
 - Recovery after startup crashes: Beth will pause the part that keeps failing. The groundwork is in place, but nothing changes in the app yet.
+- The same stop-and-retry care for the other parts that check things in the background (tasks, TMetric, calendar and more). Only Slack has it today.
 - More tools for the remote connector
 - A list of Linear issues that are ready for you
 - A signed download or Homebrew install, so macOS does not warn the first time

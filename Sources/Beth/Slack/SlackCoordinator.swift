@@ -25,6 +25,17 @@ final class SlackCoordinator {
         store.startBackgroundPolling()
     }
 
+    var faultActions: FaultActions {
+        FaultActions(retry: { [store] in await store.refresh() }, openSettings: { [weak self] in self?.openSettings() })
+    }
+
+    func openSettings() {
+        appModel.settingsTab = .accounts
+        appModel.selection = .settings
+        openMainWindow?()
+        ActivationPolicy.bringToFront()
+    }
+
     func showInBeth(itemId: String?) {
         appModel.selection = .slack
         if let itemId { appModel.selectedSlackId = itemId }

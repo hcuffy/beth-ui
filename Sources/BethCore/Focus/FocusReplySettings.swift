@@ -2,35 +2,33 @@ import Foundation
 import Observation
 
 public enum FocusReplyPronoun: String, CaseIterable, Identifiable, Sendable {
-    case they
-    case he
-    case she
+    case him
+    case her
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
-        case .they: "They / them"
-        case .he: "He / him"
-        case .she: "She / her"
+        case .him: "He / him"
+        case .her: "She / her"
+        }
+    }
+
+    init(storedValue: String?) {
+        switch storedValue {
+        case "her", "she": self = .her
+        default: self = .him
         }
     }
 
     var subject: String {
         switch self {
-        case .they: "they're"
-        case .he: "he's"
-        case .she: "she's"
+        case .him: "he's"
+        case .her: "she's"
         }
     }
 
-    var object: String {
-        switch self {
-        case .they: "them"
-        case .he: "him"
-        case .she: "her"
-        }
-    }
+    var object: String { rawValue }
 }
 
 @MainActor
@@ -54,7 +52,7 @@ public final class FocusReplySettings {
 
     public init(userDefaults: UserDefaults) {
         self.userDefaults = userDefaults
-        pronoun = userDefaults.string(forKey: Self.pronounKey).flatMap(FocusReplyPronoun.init(rawValue:)) ?? .they
+        pronoun = FocusReplyPronoun(storedValue: userDefaults.string(forKey: Self.pronounKey))
         template = String((userDefaults.string(forKey: Self.templateKey) ?? "").prefix(FocusReplyTemplate.maximumLength))
     }
 

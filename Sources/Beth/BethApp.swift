@@ -33,6 +33,7 @@ struct BethApp: App {
     @Environment(\.openWindow) private var openWindow
     let secretStore: VaultSecretStore
     let startup = AppLaunch.sequence
+    let supervisor = AppLaunch.supervisor
 
     init() {
         let keychain = VaultSecretStore(backing: KeychainSecretStore())
@@ -83,6 +84,7 @@ struct BethApp: App {
         _tasksCoordinator = State(initialValue: TasksCoordinator(factory: taskFactory, appModel: model, settings: loadedSettings))
         let slackFactory = SlackClientFactory(secrets: keychain)
         slackFactory.allows = { [startup] feature in startup.allows(feature) }
+        slackFactory.supervisor = supervisor
         _slackCoordinator = State(initialValue: SlackCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings))
         _focusCoordinator = State(
             initialValue: FocusCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings, tmetricStore: loadedTMetricStore))
@@ -175,6 +177,7 @@ struct BethApp: App {
                 inboxContext: inboxContext, connectionStatus: connectionStatus
             )
             .environment(startup)
+            .environment(supervisor)
         } label: {
             MenuBarLabel(severity: coordinator.sessionsStore.severity, inboxContext: inboxContext)
                 .task { await startUp() }
@@ -204,6 +207,7 @@ struct BethApp: App {
             .environment(gitActions)
             .environment(settings.preferences.agents)
             .environment(startup)
+            .environment(supervisor)
             .modifier(CrashReportOnLaunch())
         }
         .defaultSize(width: 1000, height: 680)

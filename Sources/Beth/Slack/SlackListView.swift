@@ -10,6 +10,7 @@ struct SlackListView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerRow
+            FeatureFaultBanner(feature: .slack, actions: coordinator.faultActions)
             SlackStatusView(store: store, settings: coordinator.settings) {
                 ActivationPolicy.bringToFront()
                 appModel.settingsTab = .accounts

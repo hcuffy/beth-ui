@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SafeModeBanner: View {
     @Environment(StartupSequence.self) private var startup
+    @Environment(FeatureSupervisor.self) private var supervisor
 
     var body: some View {
         if startup.needsBanner {
@@ -37,7 +38,7 @@ struct SafeModeBanner: View {
             .fixedSize(horizontal: false, vertical: true)
         if startup.context.suggestsReset { resetSuggestion }
         HStack(spacing: 8) {
-            Button("Resume all") { Task { await startup.resumeAll() } }
+            Button("Resume all") { Task { await supervisor.resumeAll() } }
                 .tooltip("Start everything that is paused")
             Button("Copy report") { copyReport(paused: paused) }
                 .tooltip("Copy what happened, to paste into a bug report")
@@ -48,7 +49,7 @@ struct SafeModeBanner: View {
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 4) {
             ForEach(paused, id: \.self) { feature in
-                Button("Resume \(feature.title)") { Task { await startup.resume(feature) } }
+                Button("Resume \(feature.title)") { Task { await supervisor.resume(feature) } }
                     .buttonStyle(.link)
                     .tooltip("Start \(feature.title) again now")
             }

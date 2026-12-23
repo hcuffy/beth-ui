@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SlackError: Error, Equatable, Sendable {
+public enum SlackError: ClassifiedError, Equatable, Sendable {
     case missingToken
     case unauthorized
     case missingScope(needed: String)
@@ -21,6 +21,14 @@ public enum SlackError: Error, Equatable, Sendable {
         case .transport(let message): message
         case .decoding(let message): "Unexpected answer from Slack: \(message)"
         case .remote(let code): "Slack answered with the error \(code)."
+        }
+    }
+
+    public var failureKind: FailureKind {
+        switch self {
+        case .unauthorized, .missingScope, .missingToken: .permanent
+        case .rateLimited(let seconds): .rateLimited(seconds: seconds)
+        case .http, .transport, .decoding, .remote: .transient
         }
     }
 

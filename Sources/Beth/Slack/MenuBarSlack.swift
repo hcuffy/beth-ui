@@ -3,23 +3,36 @@ import SwiftUI
 
 struct MenuBarSlackSection: View {
     let coordinator: SlackCoordinator
+    @Environment(FeatureSupervisor.self) private var supervisor
 
     private static let limit = 3
 
     var body: some View {
         let store = coordinator.store
+        let faultReport = supervisor.health(of: .slack).faultReport
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Slack")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                if store.totalUnread > 0 {
+                if store.totalUnread > 0, faultReport == nil {
                     Text(verbatim: String(store.totalUnread))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("\(store.totalUnread) unread")
                 }
             }
+            if let faultReport {
+                MenuBarFaultRow(report: faultReport, actions: coordinator.faultActions)
+            } else {
+                unreadItems(store)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func unreadItems(_ store: SlackStore) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             let items = Array(store.latestItems.prefix(Self.limit))
             if items.isEmpty {
                 Text(emptyText)
