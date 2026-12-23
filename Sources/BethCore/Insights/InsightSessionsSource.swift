@@ -11,6 +11,7 @@ struct InsightSessionsSource: InsightSource {
 
     let locations: InsightSessionLocations
     var limits = InsightSessionLimits()
+    var t3Reader: any InsightT3Reading = InsightT3InProcessReader()
 
     func isEnabled(in selection: InsightSourceSelection) -> Bool { selection.sessions }
 
@@ -32,12 +33,15 @@ struct InsightSessionsSource: InsightSource {
         if !Task.isCancelled, remainingBytes > 0, let database = finder.t3Database(homeDirectory: locations.homeDirectory) {
             var request = InsightT3ReadRequest(path: database, since: context.now - Self.maximumAge, byteBudget: remainingBytes)
             request.busyTimeoutMilliseconds = limits.t3BusyTimeoutMilliseconds
-            let result = InsightT3SessionReader().read(request)
+            let result = await t3Reader.read(request)
             sessions += result.sessions
             switch result.outcome {
             case .read: break
             case .busy: output.unreadableSources.append("T3 Code (database busy)")
             case .unreadable: output.unreadableSources.append("T3 Code (database not readable)")
+            case .timedOut: output.unreadableSources.append("T3 Code (reader took too long)")
+            case .failed: output.unreadableSources.append("T3 Code (reader failed)")
+            case .cancelled: break
             }
         }
         output.sessions = InsightSessionEchoFilter.removingEchoes(sessions)

@@ -6,6 +6,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     var shutdownServers: (@MainActor () async -> Void)?
     var installPendingUpdate: (@MainActor () -> Void)?
     private var stabilityTask: Task<Void, Never>?
+    private let metricKitReceiver = MetricKitReceiver(recorder: MetricKitDiagnosticRecorder())
 
     func startupFinished() {
         stabilityTask = Task {
@@ -26,10 +27,12 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         installPendingUpdate?()
+        metricKitReceiver.stop()
         markCleanExit()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        metricKitReceiver.start()
         ActivationPolicy.apply()
         NotificationService.shared.installDelegate()
         NSWorkspace.shared.notificationCenter.addObserver(

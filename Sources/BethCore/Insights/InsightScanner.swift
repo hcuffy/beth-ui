@@ -14,7 +14,9 @@ public struct InsightScanner: InsightScanning {
             fileSystem: fileSystem,
             sources: [
                 InsightSkillsSource(claudeFolders: { folders.paths() }),
-                InsightSessionsSource(locations: InsightSessionLocations(claudeFolders: { folders.paths() }, homeDirectory: homeDirectory)),
+                InsightSessionsSource(
+                    locations: InsightSessionLocations(claudeFolders: { folders.paths() }, homeDirectory: homeDirectory),
+                    t3Reader: InsightT3OutOfProcessReader.live()),
                 InsightGitSource(runner: runner, approvals: approvals),
                 InsightAppsSource(
                     folders: ["/Applications", homeDirectory + "/Applications"], runner: runner,
