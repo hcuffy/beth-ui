@@ -12,7 +12,15 @@ fi
 
 if pgrep -x Beth > /dev/null 2>&1; then
   osascript -e 'tell application id "io.github.hcuffy.beth" to quit' > /dev/null 2>&1 || pkill -x Beth || true
-  sleep 1
+  quitChecks=$(( ${QUIT_TIMEOUT_SECONDS:-10} * 10 ))
+  while pgrep -x Beth > /dev/null 2>&1; do
+    if [ "$quitChecks" -le 0 ]; then
+      echo "Beth is still running, so nothing was installed. Quit Beth, then run this again." >&2
+      exit 1
+    fi
+    quitChecks=$((quitChecks - 1))
+    sleep 0.1
+  done
 fi
 
 mkdir -p "$installDirectory"

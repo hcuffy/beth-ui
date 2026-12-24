@@ -126,7 +126,7 @@ extension VacationStore {
     private func replyToMentions(_ poll: VacationPollContext) async throws(SlackError) {
         let (client, account) = (poll.client, poll.account)
         let started = startedAt ?? dependencies.now()
-        let mentions = try await client.mentionMessages(ofUserId: account.userId).sorted {
+        let mentions = try await client.mentionMessages(ofUserId: account.userId, since: started).sorted {
             SlackTimestamp.value($0.ts) < SlackTimestamp.value($1.ts)
         }
         for mention in mentions {

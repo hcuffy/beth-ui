@@ -122,8 +122,9 @@ public final class TMetricStore {
         }
     }
 
-    public func startTimer(note: String) async {
-        guard let service = prepareService() else { return }
+    @discardableResult
+    public func startTimer(note: String) async -> Bool {
+        guard let service = prepareService() else { return false }
         var didStop = false
         do {
             _ = try await service.connect()
@@ -138,9 +139,10 @@ public final class TMetricStore {
                 onTimerReading?(.stopped)
             }
             state = .failed(message: Self.message(for: error))
-            return
+            return false
         }
         await refreshTimer()
+        return true
     }
 
     public func stopTimer() async {

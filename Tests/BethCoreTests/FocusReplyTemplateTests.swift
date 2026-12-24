@@ -50,9 +50,9 @@ struct FocusReplyTemplateTests {
         }
     }
 
-    @Test func theDefaultPronounIsHim() {
+    @Test func theDefaultPronounIsThey() {
         let reply = FocusReplyTemplate.text(for: FocusReplyContext(timer: .stopped))
-        #expect(reply.contains("he's") && reply.contains("notify him"))
+        #expect(reply.contains("they're") && reply.contains("notify them"))
     }
 
     @Test func aCustomTemplateFillsPlaceholdersInOnePass() {
@@ -60,7 +60,7 @@ struct FocusReplyTemplateTests {
         context.includesTaskName = true
         context.customTemplate = "{subject} busy.{activity} Ping {object} later & <soon>."
         let reply = FocusReplyTemplate.text(for: context)
-        #expect(reply == "{object} is busy. Working on Task. Ping him later &amp; &lt;soon&gt;.")
+        #expect(reply == "{object} is busy. Working on Task. Ping them later &amp; &lt;soon&gt;.")
     }
 
     @Test func aBlankCustomTemplateFallsBackToTheDefault() {

@@ -143,4 +143,18 @@ struct CustomAccountsStoreTests {
         #expect(store.commandLineNeedingConfirmation(for: account) == nil)
         #expect(store.commandLineNeedingConfirmation(for: try mcpSubmission().account) == nil)
     }
+
+    @Test func aCommandConfirmationSurvivesARelaunch() throws {
+        let directory = makeDirectory()
+        let secrets = InMemorySecretStore()
+        makeStore(directory: directory, secrets: secrets).confirmCommandLine("node /path/to/server.js")
+        let reloaded = makeStore(directory: directory, secrets: secrets)
+        var draft = CustomAccountDraft(kind: .mcpStdio)
+        draft.name = "Local"
+        draft.command = "node"
+        draft.argumentEntries = [CustomDraftEntry(value: "/path/to/server.js")]
+        #expect(reloaded.commandLineNeedingConfirmation(for: try #require(draft.build()).account) == nil)
+        draft.argumentEntries = [CustomDraftEntry(value: "/path/to/other.js")]
+        #expect(reloaded.commandLineNeedingConfirmation(for: try #require(draft.build()).account) != nil)
+    }
 }

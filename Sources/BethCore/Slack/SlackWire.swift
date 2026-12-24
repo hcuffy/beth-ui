@@ -80,8 +80,13 @@ struct SlackSearchMatchWire: Decodable, Equatable, Sendable {
     var channel: SlackSearchChannelWire
 }
 
+struct SlackSearchPagingWire: Decodable, Equatable, Sendable {
+    var pages: Int?
+}
+
 struct SlackSearchMessagesWire: Decodable, Equatable, Sendable {
     var matches: [SlackSearchMatchWire]?
+    var paging: SlackSearchPagingWire?
 }
 
 struct SlackSearchWire: Decodable, Equatable, Sendable {

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 
 public enum FocusReplyPronoun: String, CaseIterable, Identifiable, Sendable {
+    case them
     case him
     case her
 
@@ -9,6 +10,7 @@ public enum FocusReplyPronoun: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
+        case .them: "They / them"
         case .him: "He / him"
         case .her: "She / her"
         }
@@ -17,12 +19,14 @@ public enum FocusReplyPronoun: String, CaseIterable, Identifiable, Sendable {
     init(storedValue: String?) {
         switch storedValue {
         case "her", "she": self = .her
-        default: self = .him
+        case "him", "he": self = .him
+        default: self = .them
         }
     }
 
     var subject: String {
         switch self {
+        case .them: "they're"
         case .him: "he's"
         case .her: "she's"
         }

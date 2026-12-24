@@ -77,7 +77,7 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
         }
     }
 
-    func mentionMessages(ofUserId userId: String) async throws(SlackError) -> [SlackMentionMessage] {
+    func mentionMessages(ofUserId userId: String, since: Date) async throws(SlackError) -> [SlackMentionMessage] {
         try storage.withLock { state throws(SlackError) in
             state.mentionCalls += 1
             if let error = state.mentionError { throw error }

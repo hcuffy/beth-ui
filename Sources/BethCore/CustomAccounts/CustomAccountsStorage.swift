@@ -10,10 +10,12 @@ struct CustomAccountsDocument: Codable, Equatable {
 public struct CustomAccountsStorage: Sendable {
     private let directory: String
     private let filePath: String
+    private let confirmedCommandsPath: String
 
     public init(paths: BethSupportPaths = BethSupportPaths()) {
         directory = paths.directory
         filePath = paths.customAccounts
+        confirmedCommandsPath = paths.confirmedCommands
     }
 
     public func load() throws -> [CustomAccount] {
@@ -26,6 +28,23 @@ public struct CustomAccountsStorage: Sendable {
             throw CustomAccountsError.unsupportedVersion(document.version)
         }
         return document.accounts
+    }
+
+    public func loadConfirmedCommands() -> Set<String> {
+        guard let data = FileManager.default.contents(atPath: confirmedCommandsPath),
+            let hashes = try? JSONDecoder().decode([String].self, from: data)
+        else { return [] }
+        return Set(hashes)
+    }
+
+    public func saveConfirmedCommands(_ hashes: Set<String>) throws {
+        let manager = FileManager.default
+        if !manager.fileExists(atPath: directory) {
+            try manager.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        let data = try JSONEncoder().encode(hashes.sorted())
+        try data.write(to: URL(fileURLWithPath: confirmedCommandsPath), options: .atomic)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: confirmedCommandsPath)
     }
 
     public func save(_ accounts: [CustomAccount]) throws {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -14,7 +15,7 @@ public final class CustomAccountsStore {
     @ObservationIgnored private let tester: CustomAccountTester
     @ObservationIgnored public var oauthSessions: (any McpOAuthSessionEnding)?
     @ObservationIgnored private var isLoaded = false
-    @ObservationIgnored private var confirmedCommandLines: Set<String> = []
+    @ObservationIgnored private var confirmedCommandHashes: Set<String> = []
 
     public init(storage: CustomAccountsStorage, secretStore: any SecretStore, tester: CustomAccountTester) {
         self.storage = storage
@@ -25,6 +26,7 @@ public final class CustomAccountsStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
+        confirmedCommandHashes = storage.loadConfirmedCommands()
         do {
             accounts = try migratingSecrets(try storage.load())
         } catch CustomAccountsError.secretFailed {
@@ -136,10 +138,16 @@ public final class CustomAccountsStore {
     public func commandLineNeedingConfirmation(for account: CustomAccount) -> String? {
         guard case .mcp(let config) = account.kind, case .stdio(let command, let arguments, _) = config.transport else { return nil }
         let line = McpCommandLine.display(command: command, arguments: arguments)
-        return confirmedCommandLines.contains(line) ? nil : line
+        return confirmedCommandHashes.contains(Self.hash(line)) ? nil : line
     }
 
     public func confirmCommandLine(_ line: String) {
-        confirmedCommandLines.insert(line)
+        load()
+        confirmedCommandHashes.insert(Self.hash(line))
+        try? storage.saveConfirmedCommands(confirmedCommandHashes)
+    }
+
+    private static func hash(_ line: String) -> String {
+        SHA256.hash(data: Data(line.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

@@ -5,7 +5,7 @@ public struct CalendarStoreDependencies {
     public let source: any CalendarEventSource
     public let poster: any ReminderPoster
     public var now: @MainActor @Sendable () -> Date = { Date() }
-    public var calendar: Calendar = .current
+    public var calendar: Calendar = .autoupdatingCurrent
     public var formatter = ReminderFormatter()
     public var changeDebounce: Duration = .milliseconds(400)
     public var supervisor: FeatureSupervisor?

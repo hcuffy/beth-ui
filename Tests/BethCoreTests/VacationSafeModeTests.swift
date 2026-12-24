@@ -31,6 +31,19 @@ struct VacationSafeModeTests {
         fixture.store.setEnabled(false)
     }
 
+    @Test func safeModeShowsPausedInsteadOfAnswering() async throws {
+        let supervisor = makeSupervisor(isSafeModeRequested: true)
+        let fixture = try makeFixture(supervisor: supervisor)
+        defer { fixture.cleanUp() }
+        fixture.store.setEnabled(true)
+        #expect(fixture.store.status == .paused)
+        #expect(fixture.store.bannerText.hasPrefix("Vacation Mode is paused."))
+        await supervisor.resume(.vacation)
+        #expect(fixture.store.status == .active(replies: 0))
+        #expect(fixture.store.bannerText.contains("Beth answers Slack messages"))
+        fixture.store.setEnabled(false)
+    }
+
     @Test func safeModeKeepsTheSavedToggle() async throws {
         let supervisor = makeSupervisor(isSafeModeRequested: true)
         let fixture = try makeFixture(supervisor: supervisor)

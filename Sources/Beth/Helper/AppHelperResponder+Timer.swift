@@ -15,8 +15,7 @@ extension AppHelperResponder {
             let note =
                 HelperMatching.task(identifier: identifier, in: dependencies.tasksCoordinator.store.items).map(TimerNote.make(for:))
                 ?? TimerNote.limited(identifier)
-            await store.startTimer(note: note)
-            return Self.outcome(of: store, success: "Timer started: \(note).")
+            return Self.response(for: await store.startTimerOutcome(note: note), success: "Timer started: \(note).")
         }
     }
 
@@ -26,7 +25,11 @@ extension AppHelperResponder {
     }
 
     private static func outcome(of store: TMetricStore, success: String) -> HelperResponse {
-        switch TMetricStore.startTimerOutcome(for: store.state) {
+        response(for: TMetricStore.startTimerOutcome(for: store.state), success: success)
+    }
+
+    private static func response(for outcome: StartTaskStepOutcome, success: String) -> HelperResponse {
+        switch outcome {
         case .succeeded, .skipped: .success([success])
         case .failed(let message): .failure(message)
         }

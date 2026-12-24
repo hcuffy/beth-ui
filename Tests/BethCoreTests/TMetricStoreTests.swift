@@ -168,6 +168,14 @@ struct TMetricStoreTests {
         #expect(fixture.store.state == .connected(toolCount: 3))
     }
 
+    @Test func aStartedTimerIsNotReportedAsFailedWhenTheRefreshFails() async throws {
+        let fixture = try linkedFixture(answer: "null")
+        defer { cleanUp(fixture) }
+        fixture.client.answerAfterStart("garbage")
+        #expect(await fixture.store.startTimerOutcome(note: "ABC-1") == .succeeded)
+        #expect(fixture.store.state == .failed(message: TMetricError.unreadableOutput.message))
+    }
+
     @Test func startWithoutLinkDoesNothing() async throws {
         let fixture = try makeFixture()
         defer { cleanUp(fixture) }
