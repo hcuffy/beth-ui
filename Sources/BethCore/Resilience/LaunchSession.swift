@@ -40,6 +40,10 @@ public struct LaunchSession: Sendable {
         try? journal?.enter(feature)
     }
 
+    public func leave() {
+        try? journal?.leave()
+    }
+
     public func markStable() {
         try? journal?.markStable()
     }

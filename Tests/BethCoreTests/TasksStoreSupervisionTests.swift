@@ -73,7 +73,7 @@ struct TasksStoreSupervisionTests {
             sleeper.wake()
         }
         #expect(await eventually { supervisor.health(of: .tasks).isFaulted })
-        #expect(sleeper.durations == [.seconds(30), .seconds(120), .seconds(600), .seconds(1800)])
+        #expect(await eventually { sleeper.durations == [.seconds(30), .seconds(120), .seconds(300), .seconds(300), .seconds(300)] })
         #expect(client.fetchCount == 5)
         store.stopBackgroundPolling()
     }
@@ -98,6 +98,17 @@ struct TasksStoreSupervisionTests {
         #expect(sleeper.durations == [.seconds(300)])
         #expect(supervisor.health(of: .tasks) == .running)
         store.stopBackgroundPolling()
+    }
+
+    @Test func aCancelledRefreshShowsNoError() async {
+        let client = FailableTaskClient(source: .github, failure: .transport(message: "cancelled"))
+        let store = makeStore([client])
+        let refresh = Task { await store.refresh() }
+        refresh.cancel()
+        await refresh.value
+        #expect(client.fetchCount == 1)
+        #expect(store.sourceStates[.github] == .notConfigured)
+        #expect(supervisor.health(of: .tasks) == .running)
     }
 
     @Test func safeModeKeepsPollingFromStarting() async {

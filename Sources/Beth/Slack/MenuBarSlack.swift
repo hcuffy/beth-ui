@@ -9,7 +9,7 @@ struct MenuBarSlackSection: View {
 
     var body: some View {
         let store = coordinator.store
-        let faultReport = supervisor.health(of: .slack).faultReport
+        let faultReport = supervisor.faultReport(for: .slack)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Slack")

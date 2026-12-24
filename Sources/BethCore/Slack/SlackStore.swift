@@ -61,7 +61,7 @@ public final class SlackStore {
     }
 
     private var isFaulted: Bool {
-        supervisor.health(of: .slack).isFaulted
+        supervisor.health(of: .slack).isFaulted || supervisor.isProbing(.slack)
     }
 
     public func load() {
@@ -122,10 +122,15 @@ public final class SlackStore {
             loadedSnapshot = nil
             return
         }
+        let previousState = state
         state = .loading
         do {
             apply(try await client.snapshot())
         } catch {
+            guard !Task.isCancelled else {
+                state = previousState
+                throw CancellationError()
+            }
             state = .failed(message: error.message)
             throw error
         }

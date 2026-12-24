@@ -36,10 +36,27 @@ struct StartupSequencePausedStepTests {
         #expect(first && !second)
         #expect(recorder.started == [.updates, .slack, .projects])
         #expect(!startup.needsBanner)
-        #expect(try journal.load().last?.phase == .starting(.projects))
+        #expect(try journal.load().last?.phase == .starting(nil))
     }
 
-    @Test func aQuarantinedStepIsSkippedAndNeverBreadcrumbed() async throws {
+    @Test func aCrashAfterStartupBlamesNoFeatureButACrashInsideAStepDoes() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let startup = sequence(failedStarts: 0)
+        var during: Set<FeatureId> = []
+
+        await startup.run([
+            StartupStep(feature: .mcpServers) {
+                during = LaunchVerdict.decide(records: (try? self.journal.load()) ?? [], crashes: []).quarantinedFeatures
+            }
+        ])
+        let after = LaunchVerdict.decide(records: try journal.load(), crashes: [])
+
+        #expect(during == [.mcpServers])
+        #expect(after.quarantinedFeatures.isEmpty)
+        #expect(after.uncleanStreak == 1)
+    }
+
+    @Test func aQuarantinedStepIsSkippedAndLeavesNoBreadcrumb() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = Recorder()
         let startup = sequence(failedStarts: 1, during: .slack)
@@ -48,7 +65,7 @@ struct StartupSequencePausedStepTests {
 
         #expect(recorder.started == [.updates])
         #expect(startup.pausedFeatures == [.slack])
-        #expect(try journal.load().last?.phase == .starting(.updates))
+        #expect(try journal.load().last?.phase == .starting(nil))
     }
 
     @Test func safeModeSkipsPausedStepsUntilOneIsResumed() async throws {
@@ -65,7 +82,7 @@ struct StartupSequencePausedStepTests {
         #expect(recorder.started == [.updates, .sessions, .tasks])
         #expect(startup.pausedFeatures == [.slack])
         #expect(startup.allows(.tasks))
-        #expect(try journal.load().last?.phase == .starting(.tasks))
+        #expect(try journal.load().last?.phase == .starting(nil))
     }
 
     @Test func resumeAllStartsEverythingThatWasPaused() async {

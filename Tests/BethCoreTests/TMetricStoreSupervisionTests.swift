@@ -7,6 +7,7 @@ import Testing
 private final class FailingToolClient: McpToolClient, Sendable {
     private let failure: Mutex<(any Error)?>
     private let connects = Mutex(0)
+    private let rejectsStart = Mutex(false)
 
     init(failure: (any Error)?) {
         self.failure = Mutex(failure)
@@ -15,6 +16,8 @@ private final class FailingToolClient: McpToolClient, Sendable {
     var connectCount: Int { connects.withLock { $0 } }
 
     func succeed() { failure.withLock { $0 = nil } }
+
+    func rejectStarts() { rejectsStart.withLock { $0 = true } }
 
     func connect() async throws -> McpServerSummary {
         connects.withLock { $0 += 1 }
@@ -25,7 +28,9 @@ private final class FailingToolClient: McpToolClient, Sendable {
     func listTools() async throws -> [McpToolDescriptor] { [] }
 
     func call(_ call: McpToolCall) async throws -> McpToolResult {
-        McpToolResult(text: #"{"running":false}"#)
+        guard rejectsStart.withLock({ $0 }) else { return McpToolResult(text: #"{"running":false}"#) }
+        if call.name == TMetricService.startTimerTool { throw McpTestError.closed }
+        return McpToolResult(text: #"{"running":true,"timer":{"note":"Example task","startTime":"2025-03-01T09:00:00"}}"#)
     }
 
     func shutdown() async {}
@@ -85,7 +90,7 @@ struct TMetricStoreSupervisionTests {
                 sleeper.wake()
             }
             #expect(await eventually { supervisor.health(of: .tmetric).isFaulted })
-            #expect(sleeper.durations == [.seconds(30), .seconds(120), .seconds(600), .seconds(1800)])
+            #expect(await eventually { sleeper.durations == [.seconds(30), .seconds(120), .seconds(300), .seconds(300), .seconds(300)] })
             #expect(client.connectCount == 5)
             store.stopBackgroundPolling()
         }
@@ -109,6 +114,17 @@ struct TMetricStoreSupervisionTests {
             await store.refreshTimer()
             #expect(supervisor.health(of: .tmetric) == .running)
             #expect(client.connectCount == 2)
+        }
+    }
+
+    @Test func aSwitchThatCannotStartTheNewTimerShowsNoRunningTimer() async throws {
+        try await withStore(failure: nil) { store, client in
+            client.rejectStarts()
+            await store.refreshTimer()
+            #expect(store.timer != nil)
+            await store.startTimer(note: "Next task")
+            #expect(store.timer == nil)
+            #expect(store.state == .failed(message: McpTestError.closed.message))
         }
     }
 

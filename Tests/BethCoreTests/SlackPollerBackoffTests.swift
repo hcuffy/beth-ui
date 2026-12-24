@@ -115,6 +115,38 @@ struct SlackPollerBackoffTests {
         #expect(!store.latestItems.isEmpty)
     }
 
+    @Test func aProbeKeepsStaleMessagesHiddenUntilItSucceeds() async {
+        let client = ScriptedSlackClient(.success(populatedSnapshot))
+        let store = store(client)
+        await store.refresh()
+        client.set(.failure(.http(status: 500)))
+        for _ in 1...5 { await supervisor.perform(.slack) { try await store.refreshOnce() } }
+        #expect(supervisor.health(of: .slack).isFaulted)
+
+        supervisor.beginProbe(.slack)
+
+        #expect(supervisor.isProbing(.slack))
+        #expect(supervisor.faultReport(for: .slack) != nil)
+        #expect(store.latestItems.isEmpty)
+        #expect(store.totalUnread == 0)
+        client.set(.success(populatedSnapshot))
+        await supervisor.perform(.slack) { try await store.refreshOnce() }
+        #expect(!supervisor.isProbing(.slack))
+        #expect(supervisor.faultReport(for: .slack) == nil)
+        #expect(!store.latestItems.isEmpty)
+    }
+
+    @Test func aCancelledRefreshShowsNoError() async {
+        let client = ScriptedSlackClient(.failure(.transport(message: "cancelled")))
+        let store = store(client)
+        let refresh = Task { await store.refresh() }
+        refresh.cancel()
+        await refresh.value
+        #expect(client.callCount == 1)
+        #expect(store.state == .notConfigured)
+        #expect(supervisor.health(of: .slack) == .running)
+    }
+
     @Test func theStoreRegistersSlackAsSupervised() {
         let fresh = FeatureSupervisor.untracked()
         #expect(fresh.visibleFeatures.isEmpty)

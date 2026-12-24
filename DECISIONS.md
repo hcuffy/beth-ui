@@ -1052,3 +1052,11 @@ Vacation Mode answers one-to-one Slack messages and mentions with an away note, 
 - A failed `users.info` lookup, or an unknown own or user team id, counts as external and is not cached.
 - A mention reply whose response was lost is adopted when the next thread read finds Beth's own note, so the thread is closed.
 - Vacation Mode reads a mention thread (`conversations.replies`) before it replies. Any failure sends nothing, except `missing_scope`: the history scopes are optional, so the reply goes out as before. After an unclear send failure a mention is tried at most 3 times with the thread check, and not at all without it. This replaces the accepted duplicate in B107.
+
+## B109: Recovery from cancelled polls, outages and startup crashes
+
+- A restarted poll is not a failure. Slack and Tasks put the previous state back when their task is cancelled. `SupervisedPoller` starts a new loop only after the cancelled one has ended, so the new one is not skipped as overlapping.
+- `CircuitBreaker` waits 30 seconds, 2 minutes, then 5 minutes. A breaker opened by transient failures is half-open every 5 minutes: the poller makes one attempt, and success closes it. A permanent failure still waits for Resume. A probe counts as stopped for what is shown: the notice stays and Slack keeps its old messages hidden until a probe succeeds. A rate-limited probe waits for the server delay, at least 5 minutes. This replaces the ladder in B95 and B99. Parts without a poller (helper, remote connector, MCP servers) still wait for Retry.
+- The launch breadcrumb is cleared after each startup step. A crash later in the 45 second window still counts as a failed start, but no longer quarantines the last step (MCP servers).
+- A timer switch that stops the old timer and then cannot start the new one reports no running timer.
+- CI runs on `macos-26-intel` because hosted `macos-26` arm64 runners were not acquired for jobs. `macos-15` cannot run test binaries that need macOS 26. The release workflow runs `make test-release` before it builds.

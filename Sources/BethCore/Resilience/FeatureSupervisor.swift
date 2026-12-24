@@ -56,6 +56,25 @@ public final class FeatureSupervisor {
         }
     }
 
+    func probeDelay(for feature: FeatureId) -> Duration? {
+        guard health(of: feature).isFaulted else { return nil }
+        return breakers[feature]?.probeDelay
+    }
+
+    public func isProbing(_ feature: FeatureId) -> Bool {
+        guard case .retrying = health(of: feature) else { return false }
+        return breakers[feature]?.probeDelay != nil
+    }
+
+    public func faultReport(for feature: FeatureId) -> ErrorReport? {
+        isProbing(feature) ? health(of: feature).report : health(of: feature).faultReport
+    }
+
+    func beginProbe(_ feature: FeatureId) {
+        guard case .faulted(let report) = faults[feature] else { return }
+        faults[feature] = .retrying(report, nextAttemptAt: environment.now())
+    }
+
     public func pause(_ feature: FeatureId, reason: PauseReason) {
         faults[feature] = .paused(reason)
     }

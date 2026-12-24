@@ -124,11 +124,19 @@ public final class TMetricStore {
 
     public func startTimer(note: String) async {
         guard let service = prepareService() else { return }
+        var didStop = false
         do {
             _ = try await service.connect()
-            if try await service.activeTimer() != nil { try await service.stopTimer() }
+            if try await service.activeTimer() != nil {
+                try await service.stopTimer()
+                didStop = true
+            }
             try await service.startTimer(note: note)
         } catch {
+            if didStop {
+                timer = nil
+                onTimerReading?(.stopped)
+            }
             state = .failed(message: Self.message(for: error))
             return
         }
