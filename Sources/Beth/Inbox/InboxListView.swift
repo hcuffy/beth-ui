@@ -14,6 +14,7 @@ struct InboxListView: View {
         VStack(spacing: 0) {
             filterField
             InboxSourceNotice(status: context.status, openSettings: context.openAccountsSettings)
+            storageNotices
             McpPinnedSection(widgets: context.widgets, appModel: appModel)
             Group {
                 if entries.isEmpty {
@@ -58,6 +59,15 @@ struct InboxListView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(verbatim: stopMessage)
+        }
+    }
+
+    private var storageNotices: some View {
+        ForEach([context.store.storageProblem, context.localTasks.storageProblem].compactMap(\.self), id: \.self) { problem in
+            Label(problem, systemImage: "exclamationmark.triangle.fill")
+                .font(.callout)
+                .textSelection(.enabled)
+                .padding(.horizontal, 8)
         }
     }
 

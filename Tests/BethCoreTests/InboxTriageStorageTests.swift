@@ -12,8 +12,8 @@ struct InboxTriageStorageTests {
         return (InboxTriageStorage(paths: BethSupportPaths(directory: directory)), directory)
     }
 
-    @Test func missingFileLoadsEmpty() {
-        #expect(makeStorage().0.load(now: now) == .empty)
+    @Test func missingFileLoadsEmpty() throws {
+        #expect(try makeStorage().0.load(now: now) == .empty)
     }
 
     @Test func recordsRoundTripWithoutTextAndWithRestrictedPermissions() throws {
@@ -25,7 +25,7 @@ struct InboxTriageStorageTests {
         ]
         let memory = InboxMemory(records: records, knownIssues: ["task:github:issue:example/app:#1": now], baselinedSources: ["github"])
         try storage.save(memory, now: now)
-        #expect(storage.load(now: now) == memory)
+        #expect(try storage.load(now: now) == memory)
         let path = BethSupportPaths(directory: directory).inboxTriage
         let attributes = try FileManager.default.attributesOfItem(atPath: path)
         #expect((attributes[.posixPermissions] as? Int) == 0o600)
@@ -43,16 +43,16 @@ struct InboxTriageStorageTests {
         ]
         let known = ["oldIssue": now.addingTimeInterval(-31 * day), "recentIssue": now.addingTimeInterval(-1 * day)]
         try storage.save(InboxMemory(records: records, knownIssues: known, baselinedSources: []), now: now)
-        let loaded = storage.load(now: now)
+        let loaded = try storage.load(now: now)
         #expect(Set(loaded.records.keys) == ["recent"])
         #expect(Set(loaded.knownIssues.keys) == ["recentIssue"])
     }
 
-    @Test func corruptFileLoadsEmpty() throws {
+    @Test func corruptFileIsReported() throws {
         let (storage, directory) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: directory) }
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         try "not json".write(toFile: BethSupportPaths(directory: directory).inboxTriage, atomically: true, encoding: .utf8)
-        #expect(storage.load(now: now) == .empty)
+        #expect(throws: StoredFileProblem.damaged) { try storage.load(now: now) }
     }
 }

@@ -42,6 +42,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         var sinceRequests: [String: [String]] = [:]
         var readError: SlackError?
         var scopes: Set<String>?
+        var onHistory: (@Sendable () async -> Void)?
         var counter = 0
 
         mutating func bump(_ channelId: String, to ts: String) {
@@ -93,6 +94,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
 
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
         if let delay = storage.withLock({ $0.historyDelays[channelId] }) { try? await Task.sleep(for: delay) }
+        if let hook = storage.withLock({ $0.onHistory }) { await hook() }
         return try storage.withLock { state throws(SlackError) in
             state.historyCalls += 1
             state.sinceRequests[channelId, default: []].append(timestamp)

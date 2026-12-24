@@ -93,6 +93,6 @@ struct InboxSeenTests {
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         let path = BethSupportPaths(directory: directory).inboxTriage
         try Data(#"{"version":1,"records":{}}"#.utf8).write(to: URL(fileURLWithPath: path))
-        #expect(storage.load(now: now) == .empty)
+        #expect(try storage.load(now: now) == .empty)
     }
 }

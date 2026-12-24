@@ -35,6 +35,7 @@ struct VacationReply {
     var channelId: String
     var incomingTs: String
     var threadTs: String?
+    var isThreadVerified = false
 }
 
 struct VacationPollContext {
@@ -46,6 +47,14 @@ struct VacationPollContext {
 struct VacationSendAttempt {
     var text: String
     var incomingTs: String
+    var count = 1
+}
+
+enum VacationThreadState {
+    case answered
+    case delivered
+    case unanswered
+    case unverifiable
 }
 
 public enum VacationStatus: Equatable, Sendable {

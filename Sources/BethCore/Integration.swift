@@ -39,7 +39,8 @@ public enum Integration: String, CaseIterable, Identifiable, Sendable {
             "User token (xoxp-) with the user scopes im:read, mpim:read, channels:read, groups:read, search:read and users:read. "
                 + "Message previews also need im:history and mpim:history; without them Beth shows only \"New message\". "
                 + "To also mark items read in Slack when you open them, add im:write, mpim:write, channels:write and groups:write. "
-                + "Focus auto-reply sends as you and needs chat:write."
+                + "Focus auto-reply sends as you and needs chat:write. "
+                + "Vacation Mode checks mention threads for your own reply with channels:history, groups:history and mpim:history."
         case .tmetric: "Connects through a local MCP time-tracking server. Beth currently works with the TMetric MCP server."
         }
     }

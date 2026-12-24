@@ -27,6 +27,7 @@ public struct InboxIssueObservation: Sendable {
 @Observable
 public final class InboxStore {
     public private(set) var memory: InboxMemory = .empty
+    public private(set) var storageProblem: String?
 
     @ObservationIgnored private let storage: InboxTriageStorage?
     @ObservationIgnored private let now: () -> Date
@@ -41,7 +42,12 @@ public final class InboxStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
-        memory = storage?.load(now: now()) ?? .empty
+        guard let storage else { return }
+        do {
+            memory = try storage.load(now: now())
+        } catch {
+            storageProblem = error.message(path: storage.path)
+        }
     }
 
     public var records: [String: InboxTriageRecord] { memory.records }
@@ -138,6 +144,13 @@ public final class InboxStore {
     }
 
     private func persist() {
-        try? storage?.save(memory, now: now())
+        guard storageProblem == nil, let storage else { return }
+        do {
+            try storage.save(memory, now: now())
+        } catch let error as StoredFileProblem {
+            storageProblem = error.message(path: storage.path)
+        } catch {
+            return
+        }
     }
 }

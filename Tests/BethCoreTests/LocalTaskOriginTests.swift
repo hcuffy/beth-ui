@@ -27,7 +27,7 @@ struct LocalTaskOriginTests {
         defer { try? FileManager.default.removeItem(atPath: directory) }
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         try Data(oldFormat.utf8).write(to: URL(fileURLWithPath: paths.localTasks))
-        let loaded = LocalTaskStorage(paths: paths).load()
+        let loaded = try LocalTaskStorage(paths: paths).load()
         #expect(loaded.map(\.id) == ["a"])
         #expect(loaded.first?.origin == .remoteConnector)
     }

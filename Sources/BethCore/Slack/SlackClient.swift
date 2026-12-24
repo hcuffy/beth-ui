@@ -8,6 +8,7 @@ public final class SlackClient: SlackReading, SlackReadMarking {
     static let groupUnreadProbeLimit = 20
     static let concurrency = 4
     static let historyLimit = 5
+    static let threadPageLimit = 10
     static let mentionCount = 20
     static let mentionNameLimit = 5
 

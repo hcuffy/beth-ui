@@ -22,6 +22,7 @@ public struct VacationStoreDependencies: Sendable {
 public final class VacationStore {
     static let maximumRepliedEntries = 500
     static let failureBackoff: TimeInterval = 300
+    static let maximumMentionAttempts = 3
 
     public internal(set) var replied: [VacationRepliedEntry] = []
     public internal(set) var slackProblem: FocusSlackProblem?
@@ -40,6 +41,7 @@ public final class VacationStore {
     @ObservationIgnored var rateLimitedUntil: Date?
     @ObservationIgnored var channelScans: [String: FocusChannelScan] = [:]
     @ObservationIgnored var attempts: [String: VacationSendAttempt] = [:]
+    @ObservationIgnored var answeredMentions = Set<String>()
     @ObservationIgnored var isPolling = false
     @ObservationIgnored var hasStarted = false
     @ObservationIgnored var isLoaded = false
@@ -156,6 +158,7 @@ public final class VacationStore {
         sessionId += 1
         replied = []
         attempts.removeAll()
+        answeredMentions.removeAll()
         rateLimitedUntil = nil
         backoff.removeAll()
         channelScans.removeAll()

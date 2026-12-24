@@ -66,7 +66,8 @@ enum SlackFixtures {
     static func user(_ id: String) -> String {
         let names = ["U000A": "Ann Example", "U000B": "Bo Example", "U000C": "Cy Example", "U000Z": "Zed Example"]
         let name = names[id] ?? "Someone"
-        return #"{"ok":true,"user":{"id":"\#(id)","name":"login","real_name":"\#(name) Real","profile":{"display_name":"\#(name)"}}}"#
+        return
+            #"{"ok":true,"user":{"id":"\#(id)","team_id":"T000","name":"login","real_name":"\#(name) Real","profile":{"display_name":"\#(name)"}}}"#
     }
 
     static let search = """
