@@ -21,6 +21,10 @@ public final class SlackClientFactory {
         slackClient()
     }
 
+    public func vacationMessaging() -> (any SlackVacationMessaging)? {
+        slackClient()
+    }
+
     public var dependencies: SlackStoreDependencies {
         var dependencies = SlackStoreDependencies(makeClient: { self.allows(.slack) ? self.client() : nil })
         dependencies.supervisor = supervisor
@@ -30,6 +34,13 @@ public final class SlackClientFactory {
     public var focusDependencies: FocusStoreDependencies {
         var dependencies = FocusStoreDependencies(
             makeClient: { self.allows(.focus) ? self.directMessaging() : nil }, storage: FocusPendingStorage())
+        dependencies.supervisor = supervisor
+        return dependencies
+    }
+
+    public var vacationDependencies: VacationStoreDependencies {
+        var dependencies = VacationStoreDependencies(
+            makeClient: { self.allows(.vacation) ? self.vacationMessaging() : nil }, storage: VacationStorage())
         dependencies.supervisor = supervisor
         return dependencies
     }

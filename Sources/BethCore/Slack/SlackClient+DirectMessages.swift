@@ -5,12 +5,14 @@ private struct SlackPostBody: Encodable {
     var text: String
     var unfurlLinks = false
     var unfurlMedia = false
+    var threadTs: String?
 
     enum CodingKeys: String, CodingKey {
         case channel
         case text
         case unfurlLinks = "unfurl_links"
         case unfurlMedia = "unfurl_media"
+        case threadTs = "thread_ts"
     }
 }
 
@@ -79,7 +81,7 @@ extension SlackClient: SlackDirectMessaging {
             var request = try makeRequest("chat.postMessage", query: [:])
             request.httpMethod = "POST"
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(SlackPostBody(channel: message.channelId, text: message.text))
+            request.httpBody = try JSONEncoder().encode(SlackPostBody(channel: message.channelId, text: message.text, threadTs: message.threadTs))
             let posted: SlackPostMessageWire = try await perform(request)
             guard let timestamp = posted.ts, !timestamp.isEmpty else { throw SlackError.decoding(message: "missing message timestamp") }
             return timestamp

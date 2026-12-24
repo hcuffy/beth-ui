@@ -1,0 +1,163 @@
+import Foundation
+
+extension VacationStore {
+    public func poll() async {
+        load()
+        guard supervisor.isAllowed(.vacation), !expireIfNeeded(), isEnabled, !isPolling else { return }
+        isPolling = true
+        pollProblem = nil
+        await runPoll()
+        if !sendsAreBlocked { slackProblem = isEnabled ? pollProblem : nil }
+        isPolling = false
+    }
+
+    private func runPoll() async {
+        guard !isRateLimited else {
+            raiseRateLimitProblem()
+            return
+        }
+        guard let client = dependencies.makeClient() else {
+            account = nil
+            raise(.notConnected)
+            return
+        }
+        let resolved: SlackAccount
+        do {
+            resolved = try await resolveAccount(client)
+        } catch {
+            record(error)
+            return
+        }
+        guard canContinue else { return }
+        do {
+            try await replyToDirectMessages(using: client, account: resolved)
+        } catch {
+            record(error)
+        }
+        guard canContinue else { return }
+        do {
+            try await replyToMentions(using: client, account: resolved)
+        } catch {
+            record(error)
+        }
+    }
+
+    var canContinue: Bool {
+        isActive && !sendsAreBlocked
+    }
+
+    var isRateLimited: Bool {
+        rateLimitedUntil.map { $0 > dependencies.now() } ?? false
+    }
+
+    func hasReplied(_ key: String) -> Bool {
+        replied.contains { $0.key == key }
+    }
+
+    func markReplied(_ key: String) {
+        attempts[key] = nil
+        guard !hasReplied(key) else { return }
+        replied.append(VacationRepliedEntry(key: key, repliedAt: dependencies.now()))
+        replied = Array(replied.suffix(Self.maximumRepliedEntries))
+        persist()
+    }
+
+    private func resolveAccount(_ client: any SlackVacationMessaging) async throws(SlackError) -> SlackAccount {
+        if let account { return account }
+        let resolved = try await client.account()
+        if let scopes = resolved.grantedScopes, !scopes.contains(FocusStore.sendScope) { blockSends(.needsSendScope) }
+        account = resolved
+        return resolved
+    }
+
+    private func replyToDirectMessages(using client: any SlackVacationMessaging, account: SlackAccount) async throws(SlackError) {
+        let started = startedAt ?? dependencies.now()
+        let channels = try await client.directChannels().filter { channel in
+            FocusDirectMessageFilter.isEligible(channel, ownUserId: account.userId) && !hasReplied(VacationReplyKey.direct(channel.id))
+        }
+        let due = FocusChannelPlanner.due(
+            channels, scans: channelScans, window: FocusScanWindow(startedAt: started, now: dependencies.now()))
+        let outcome = await FocusDirectFetcher.fetch(due, using: client)
+        if let failure = outcome.firstFailure { record(failure) }
+        for (channel, messages) in outcome.messages {
+            guard canContinue else { return }
+            let input = FocusScanInput(channel: channel, messages: messages, ownUserId: account.userId, focusStartedAt: started)
+            await handle(input, client: client)
+        }
+    }
+
+    private func handle(_ input: FocusScanInput, client: any SlackVacationMessaging) async {
+        let channel = input.channel
+        let key = VacationReplyKey.direct(channel.id)
+        if let attempt = attempts[key], adopts(attempt, in: input) {
+            markReplied(key)
+            recordScan(of: channel, messages: input.messages)
+            return
+        }
+        guard let incoming = FocusDirectMessageFilter.triggeringMessage(input) else {
+            recordScan(of: channel, messages: input.messages)
+            return
+        }
+        guard canSend(key) else { return }
+        await send(VacationReply(key: key, channelId: channel.id, incomingTs: incoming.ts), client: client)
+        if hasReplied(key) { recordScan(of: channel, messages: input.messages) }
+    }
+
+    private func adopts(_ attempt: VacationSendAttempt, in input: FocusScanInput) -> Bool {
+        let incomingValue = SlackTimestamp.value(attempt.incomingTs)
+        return input.messages.contains {
+            $0.userId == input.ownUserId && $0.text == attempt.text && SlackTimestamp.value($0.ts) > incomingValue
+        }
+    }
+
+    private func replyToMentions(using client: any SlackVacationMessaging, account: SlackAccount) async throws(SlackError) {
+        let started = startedAt ?? dependencies.now()
+        let mentions = try await client.mentionMessages(ofUserId: account.userId).sorted {
+            SlackTimestamp.value($0.ts) < SlackTimestamp.value($1.ts)
+        }
+        for mention in mentions {
+            guard canContinue else { return }
+            let key = VacationReplyKey.thread(channelId: mention.channelId, rootTs: mention.threadRoot)
+            guard VacationMentionFilter.isEligible(mention, ownUserId: account.userId, startedAt: started), !hasReplied(key), canSend(key)
+            else { continue }
+            let reply = VacationReply(key: key, channelId: mention.channelId, incomingTs: mention.ts, threadTs: mention.threadRoot)
+            await send(reply, client: client)
+        }
+    }
+
+    private func recordScan(of channel: SlackDirectChannel, messages: [SlackDirectMessage]) {
+        let newest = messages.map { SlackTimestamp.value($0.ts) }.max() ?? 0
+        let previous = channelScans[channel.id]?.lastMessageValue ?? 0
+        channelScans[channel.id] = FocusChannelScan(
+            updated: channel.updated, lastMessageValue: max(previous, newest), scannedAt: dependencies.now())
+    }
+
+    func raise(_ problem: FocusSlackProblem) {
+        pollProblem = problem
+    }
+
+    func blockSends(_ problem: FocusSlackProblem) {
+        sendsAreBlocked = true
+        slackProblem = problem
+        pollProblem = problem
+    }
+
+    func record(_ error: SlackError) {
+        switch error {
+        case .missingToken: raise(.notConnected)
+        case .unauthorized:
+            account = nil
+            blockSends(.message(error.message))
+        case .rateLimited(let seconds):
+            rateLimitedUntil = dependencies.now().addingTimeInterval(TimeInterval(min(seconds ?? 60, 3600)))
+            raise(.message(error.message))
+        default: raise(.message(error.message))
+        }
+    }
+
+    private func raiseRateLimitProblem() {
+        guard let until = rateLimitedUntil else { return }
+        let remaining = max(1, Int(until.timeIntervalSince(dependencies.now()).rounded(.up)))
+        raise(.message(SlackError.rateLimited(retryAfterSeconds: remaining).message))
+    }
+}

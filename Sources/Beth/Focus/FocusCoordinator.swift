@@ -8,6 +8,7 @@ final class FocusCoordinator {
     let settings: AppSettings
     private let appModel: AppModel
     private let tmetricStore: TMetricStore
+    let vacation: VacationCoordinator
     private let speaker = SpokenAlertSpeaker()
     var openMainWindow: (() -> Void)?
 
@@ -16,6 +17,7 @@ final class FocusCoordinator {
         self.settings = settings
         self.tmetricStore = tmetricStore
         store = FocusStore(settings: settings, dependencies: factory.focusDependencies)
+        vacation = VacationCoordinator(factory: factory, settings: settings)
     }
 
     func start() {
@@ -39,6 +41,7 @@ final class FocusCoordinator {
     }
 
     func tokenChanged() {
+        vacation.tokenChanged()
         guard store.isActive else { return }
         store.retry()
     }

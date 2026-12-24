@@ -40,10 +40,12 @@ public struct SlackDirectMessage: Equatable, Sendable {
 public struct SlackOutgoingMessage: Equatable, Sendable {
     public var channelId: String
     public var text: String
+    public var threadTs: String?
 
-    public init(channelId: String, text: String) {
+    public init(channelId: String, text: String, threadTs: String? = nil) {
         self.channelId = channelId
         self.text = text
+        self.threadTs = threadTs
     }
 }
 
@@ -54,4 +56,31 @@ public protocol SlackDirectMessaging: Sendable {
     func directChannels() async throws(SlackError) -> [SlackDirectChannel]
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage]
     func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String
+}
+
+public struct SlackMentionMessage: Equatable, Sendable {
+    public var channelId: String
+    public var ts: String
+    public var threadTs: String?
+    public var userId: String?
+    public var botId: String?
+    public var appId: String?
+    public var subtype: String?
+    public var text: String
+    public var isDirect = false
+    public var isExternal = false
+
+    public init(channelId: String, ts: String, userId: String?, text: String = "") {
+        self.channelId = channelId
+        self.ts = ts
+        self.userId = userId
+        self.text = text
+    }
+
+    public var threadRoot: String { threadTs ?? ts }
+    public var isFromPerson: Bool { userId != nil && botId == nil && appId == nil && subtype == nil }
+}
+
+public protocol SlackVacationMessaging: SlackDirectMessaging {
+    func mentionMessages(ofUserId userId: String) async throws(SlackError) -> [SlackMentionMessage]
 }

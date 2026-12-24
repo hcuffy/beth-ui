@@ -12,7 +12,7 @@ Status: early development, shipped as betas. What works today:
 - A built-in terminal with tabs, and a `beth` command for any terminal
 - A command palette (⌘K), push-to-talk voice input and a global hotkey
 - Tasks from GitHub, GitLab and Linear, with labels, sorting, editing and a Start task flow that creates a branch and opens Claude
-- Unread Slack direct messages and mentions, marked read in Slack when you open them, and an optional Focus auto-reply that answers new direct messages while you focus, in your own words and with the pronoun you pick
+- Unread Slack direct messages and mentions, marked read in Slack when you open them, and an optional Focus auto-reply that answers new direct messages while you focus, in your own words and with the pronoun you pick, and a Vacation Mode that answers direct messages and mentions with your away note and an optional return date
 - Meeting reminders from the calendars in macOS Calendar, with one-click join
 - A time tracker timer through a local MCP server (TMetric today)
 - Any MCP server, added by hand or discovered in Claude Code, Cursor and Claude Desktop configs, with tools in the palette, pinned widgets and login for remote servers (OAuth)

@@ -25,6 +25,9 @@ struct MenuBarPanel: View {
             if services.hasSlack || inboxContext.focus.store.isActive {
                 FocusMenuBarToggle(coordinator: inboxContext.focus)
             }
+            if services.hasSlack || inboxContext.focus.vacation.store.isEnabled {
+                VacationMenuBarToggle(coordinator: inboxContext.focus.vacation)
+            }
             Divider()
             footer
         }
