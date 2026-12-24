@@ -29,6 +29,7 @@ struct GitRepositoryConfigTrustTests {
         ("credential.helper", "!/tmp/x"), ("diff.external", "/tmp/x"), ("diff.a.command", "/tmp/x"), ("diff.a.textconv", "/tmp/x"),
         ("merge.a.driver", "/tmp/x %A"), ("gpg.program", "/tmp/x"), ("gpg.ssh.program", "/tmp/x"), ("uploadpack.packObjectsHook", "/tmp/x"),
         ("remote.o.uploadpack", "/tmp/x"), ("remote.o.receivepack", "/tmp/x"), ("remote.o.vcs", "ext"), ("protocol.ext.allow", "always"),
+        ("protocol.allow", "always"), ("merge..driver", "/tmp/x"), ("diff..command", "/tmp/x"),
         ("url.http://evil/.insteadOf", "https://good/"), ("http.proxy", "http://evil"), ("http.https://h/.proxy", "http://evil"),
         ("filter.a.clean", "/tmp/x"), ("submodule.a.update", "!/tmp/x"),
         ("gpg.ssh.defaultKeyCommand", "/tmp/x"), ("filter.a.smudge", "/tmp/x"), ("core.alternateRefsCommand", "/tmp/x"),

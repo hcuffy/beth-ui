@@ -52,6 +52,7 @@ struct VacationSendAttempt {
 
 enum VacationThreadState {
     case answered
+    case delivered
     case unanswered
     case unverifiable
 }

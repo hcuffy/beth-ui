@@ -69,6 +69,10 @@ public final class LocalTasksStore {
         if let storageProblem { throw .protectedFile(storageProblem) }
         do {
             try storage?.save(updated)
+        } catch let error as StoredFileProblem {
+            let message = error.message(path: storage?.path ?? "")
+            storageProblem = message
+            throw .protectedFile(message)
         } catch {
             throw .storage
         }

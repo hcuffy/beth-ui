@@ -63,7 +63,7 @@ struct InsightT3OutOfProcessReaderTests {
     @Test func aSlowHelperIsStoppedAtTheTimeout() async throws {
         let fixture = try HelperScriptFixture()
         defer { fixture.remove() }
-        let path = try fixture.script("exec sleep 30")
+        let path = try fixture.script("exec sleep 300")
         let started = ContinuousClock.now
         let result = await reader(path, timeout: 0.3).read(request)
         #expect(result.outcome == .timedOut)
@@ -73,7 +73,7 @@ struct InsightT3OutOfProcessReaderTests {
     @Test func cancellationStopsTheHelper() async throws {
         let fixture = try HelperScriptFixture()
         defer { fixture.remove() }
-        let path = try fixture.script("echo $$ > \"\(fixture.directory)/pid.txt\"\nexec sleep 30")
+        let path = try fixture.script("echo $$ > \"\(fixture.directory)/pid.txt\"\nexec sleep 300")
         let task = Task { await reader(path, timeout: 120).read(request) }
         let pidFile = fixture.directory + "/pid.txt"
         let isRunning = await waitUntil(.seconds(60)) {

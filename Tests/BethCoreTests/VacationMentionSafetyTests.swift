@@ -38,6 +38,22 @@ struct VacationMentionSafetyTests {
         #expect(fixture.client.posts.count == 1)
     }
 
+    @Test func aDeliveredReplyWithALostResponseClosesTheThread() async throws {
+        let fixture = try enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure { $0.postError = .transport(message: "The connection was lost.") }
+        await fixture.store.poll()
+        let note = FocusFixtures.own("1800000060.000100", text: fixture.store.replyPreview)
+        fixture.client.configure { $0.threads = ["C000A:1800000050.000100": [note]] }
+        fixture.client.direct.configure { $0.postError = nil }
+        fixture.clock.advance(by: VacationStore.failureBackoff + 1)
+        await fixture.store.poll()
+        #expect(fixture.store.replied.map(\.key) == ["thread:C000A:1800000050.000100"])
+        fixture.client.configure { $0.mentions = [VacationFixtures.mention("1800000090.000100", thread: "1800000050.000100")] }
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+    }
+
     @Test func aThreadTheUserAnsweredIsSkipped() async throws {
         let fixture = try enabled()
         defer { fixture.cleanUp() }

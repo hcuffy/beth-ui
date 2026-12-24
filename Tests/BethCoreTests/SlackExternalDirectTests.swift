@@ -61,9 +61,33 @@ struct SlackExternalDirectTests {
         #expect(try await slack.directChannels().first?.isExtShared == true)
     }
 
+    @Test func anUnknownUserTeamIsExternalAndNotCached() async throws {
+        let listing = channels(#"{"id":"D000A","is_im":true,"user":"U000A","updated":1800000300000}"#)
+        let (slack, transport) = client(listing: listing) { self.user($0) }
+        #expect(try await slack.directChannels().first?.isExtShared == true)
+        _ = try await slack.directChannels()
+        #expect(transport.requests(for: "users.info").count == 2)
+    }
+
+    @Test func anUnknownOwnTeamIsExternalAndNotCached() async throws {
+        let listing = channels(#"{"id":"D000A","is_im":true,"user":"U000A","updated":1800000300000}"#)
+        let transport = FakeSlackTransport { method, query in
+            switch method {
+            case "users.conversations": SlackFixtures.json(listing)
+            case "users.info": SlackFixtures.json(#"{"ok":true,"user":{"id":"U000A","name":"login","team_id":"T000"}}"#)
+            case "auth.test": SlackFixtures.json(#"{"ok":false,"error":"internal_error"}"#)
+            default: SlackFixtures.respond(method, query)
+            }
+        }
+        let slack = SlackClient(token: "test-token", transport: transport)
+        #expect(try await slack.directChannels().first?.isExtShared == true)
+        _ = try await slack.directChannels()
+        #expect(transport.requests(for: "users.info").count == 2)
+    }
+
     @Test func theVerdictIsCachedPerUser() async throws {
         let listing = channels(#"{"id":"D000A","is_im":true,"user":"U000A","updated":1800000300000}"#)
-        let (slack, transport) = client(listing: listing) { self.user($0, extra: #","is_stranger":true"#) }
+        let (slack, transport) = client(listing: listing) { self.user($0, extra: #","team_id":"T000","is_stranger":true"#) }
         _ = try await slack.directChannels()
         let second = try await slack.directChannels()
         #expect(second.first?.isExtShared == true)

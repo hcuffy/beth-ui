@@ -144,7 +144,13 @@ public final class InboxStore {
     }
 
     private func persist() {
-        guard storageProblem == nil else { return }
-        try? storage?.save(memory, now: now())
+        guard storageProblem == nil, let storage else { return }
+        do {
+            try storage.save(memory, now: now())
+        } catch let error as StoredFileProblem {
+            storageProblem = error.message(path: storage.path)
+        } catch {
+            return
+        }
     }
 }

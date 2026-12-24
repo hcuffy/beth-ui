@@ -51,6 +51,23 @@ struct StoredFileProtectionTests {
         #expect(try text(paths.inboxTriage) == contents)
     }
 
+    @Test func aFileDamagedAfterLoadingIsReportedOnSave() throws {
+        let paths = try makePaths()
+        defer { try? FileManager.default.removeItem(atPath: paths.directory) }
+        let tasks = LocalTasksStore(storage: LocalTaskStorage(paths: paths))
+        let task = try tasks.add(LocalTaskDraft(title: "Kept", origin: .remoteConnector))
+        let inbox = InboxStore(storage: InboxTriageStorage(paths: paths))
+        inbox.load()
+        try "not json".write(toFile: paths.localTasks, atomically: true, encoding: .utf8)
+        try "not json".write(toFile: paths.inboxTriage, atomically: true, encoding: .utf8)
+        tasks.complete(id: task.id)
+        inbox.observe(InboxIssueObservation(issues: [], loadedSources: [.github]))
+        #expect(tasks.storageProblem == StoredFileProblem.damaged.message(path: paths.localTasks))
+        #expect(inbox.storageProblem == StoredFileProblem.damaged.message(path: paths.inboxTriage))
+        #expect(try text(paths.localTasks) == "not json")
+        #expect(try text(paths.inboxTriage) == "not json")
+    }
+
     @Test func anUnreadableFileIsReportedAndKept() throws {
         let paths = try makePaths()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }

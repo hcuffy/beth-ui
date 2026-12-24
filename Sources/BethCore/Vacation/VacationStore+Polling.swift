@@ -102,7 +102,7 @@ extension VacationStore {
     private func handle(_ input: FocusScanInput, poll: VacationPollContext) async {
         let channel = input.channel
         let key = VacationReplyKey.direct(channel.id)
-        if let attempt = attempts[key], adopts(attempt, in: input) {
+        if let attempt = attempts[key], adopts(attempt, in: input.messages, ownUserId: input.ownUserId) {
             markReplied(key, session: poll.session)
             recordScan(of: channel, messages: input.messages)
             return
@@ -116,10 +116,10 @@ extension VacationStore {
         if hasReplied(key) { recordScan(of: channel, messages: input.messages) }
     }
 
-    private func adopts(_ attempt: VacationSendAttempt, in input: FocusScanInput) -> Bool {
+    private func adopts(_ attempt: VacationSendAttempt, in messages: [SlackDirectMessage], ownUserId: String) -> Bool {
         let incomingValue = SlackTimestamp.value(attempt.incomingTs)
-        return input.messages.contains {
-            $0.userId == input.ownUserId && $0.text == attempt.text && SlackTimestamp.value($0.ts) > incomingValue
+        return messages.contains {
+            $0.userId == ownUserId && $0.text == attempt.text && SlackTimestamp.value($0.ts) > incomingValue
         }
     }
 
@@ -145,6 +145,10 @@ extension VacationStore {
                 continue
             }
             guard canContinue(poll.session) else { return }
+            if state == .delivered {
+                markReplied(key, session: poll.session)
+                continue
+            }
             if state == .answered {
                 answeredMentions.insert(mentionId)
                 continue
@@ -156,8 +160,11 @@ extension VacationStore {
     }
 
     private func threadState(of mention: SlackMentionMessage, poll: VacationPollContext) async throws(SlackError) -> VacationThreadState {
+        let attempt = attempts[VacationReplyKey.thread(channelId: mention.channelId, rootTs: mention.threadRoot)]
+        let since = [mention.ts, attempt?.incomingTs].compactMap(\.self).min { SlackTimestamp.value($0) < SlackTimestamp.value($1) }
         do {
-            let messages = try await poll.client.threadMessages(in: mention.channelId, rootTs: mention.threadRoot, since: mention.ts)
+            let messages = try await poll.client.threadMessages(in: mention.channelId, rootTs: mention.threadRoot, since: since ?? mention.ts)
+            if let attempt, adopts(attempt, in: messages, ownUserId: poll.account.userId) { return .delivered }
             let mentionedAt = SlackTimestamp.value(mention.ts)
             let isAnswered = messages.contains { $0.userId == poll.account.userId && SlackTimestamp.value($0.ts) > mentionedAt }
             return isAnswered ? .answered : .unanswered

@@ -1049,5 +1049,6 @@ Vacation Mode answers one-to-one Slack messages and mentions with an away note, 
 - The git config probe also lists `gpg.ssh.defaultKeyCommand`, `core.alternateRefsCommand`, `interactive.diffFilter`, `pager.*`, `hook.*` (config-based hooks ignore `core.hooksPath`), `difftool`/`mergetool` commands, trailer commands and `gc.recentObjectsHook`.
 - `local-tasks.json` and the Inbox triage file are never overwritten when they cannot be read, cannot be decoded or have a newer version. The storage checks again on every save, the store saves nothing for the rest of the run, and the Inbox shows the path. We refuse instead of moving the file aside, so a newer Beth finds its file where it left it.
 - A Focus reply is checked again right before the post: Focus still on, Vacation Mode not in charge, same Focus run.
-- A failed `users.info` lookup counts as external and is not cached.
+- A failed `users.info` lookup, or an unknown own or user team id, counts as external and is not cached.
+- A mention reply whose response was lost is adopted when the next thread read finds Beth's own note, so the thread is closed.
 - Vacation Mode reads a mention thread (`conversations.replies`) before it replies. Any failure sends nothing, except `missing_scope`: the history scopes are optional, so the reply goes out as before. After an unclear send failure a mention is tried at most 3 times with the thread check, and not at all without it. This replaces the accepted duplicate in B107.
