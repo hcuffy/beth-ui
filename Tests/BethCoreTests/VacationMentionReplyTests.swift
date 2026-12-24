@@ -102,6 +102,49 @@ struct VacationMentionReplyTests {
         fixture.incoming("1800000050.000100")
         await fixture.store.poll()
         #expect(fixture.client.posts.map(\.channelId) == ["D000A"])
-        #expect(fixture.store.status == .problem(.message("The Slack token lacks the search:read scope.")))
+        #expect(fixture.store.status == .active(replies: 1))
+        #expect(fixture.store.mentionsNote == VacationStore.mentionsScopeNote)
+        await fixture.store.poll()
+        #expect(fixture.client.mentionCalls == 1)
+    }
+
+    @Test func aKnownMissingSearchScopeSkipsMentionsWithASoftNote() async throws {
+        let fixture = try enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure {
+            $0.channels = [FocusFixtures.channel()]
+            $0.scopes = ["chat:write", "im:history"]
+        }
+        fixture.client.configure { $0.mentions = [VacationFixtures.mention("1800000050.000100")] }
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        #expect(fixture.client.mentionCalls == 0)
+        #expect(fixture.client.posts.map(\.channelId) == ["D000A"])
+        #expect(fixture.store.status == .active(replies: 1))
+        #expect(fixture.store.mentionsNote == "Direct messages are answered. Mentions need the Slack search:read scope.")
+    }
+
+    @Test func withSearchScopeMentionsAreAnsweredAndThereIsNoNote() async throws {
+        let fixture = try enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure { $0.scopes = ["chat:write", "search:read"] }
+        fixture.client.configure { $0.mentions = [VacationFixtures.mention("1800000050.000100")] }
+        await fixture.store.poll()
+        #expect(fixture.client.mentionCalls == 1)
+        #expect(fixture.client.posts.count == 1)
+        #expect(fixture.store.mentionsNote == nil)
+    }
+
+    @Test func checkingAgainRetriesMentionsAfterTheScopeIsAdded() async throws {
+        let fixture = try enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure { $0.scopes = ["chat:write"] }
+        fixture.client.configure { $0.mentions = [VacationFixtures.mention("1800000050.000100")] }
+        await fixture.store.poll()
+        #expect(fixture.client.posts.isEmpty)
+        fixture.client.direct.configure { $0.scopes = ["chat:write", "search:read"] }
+        fixture.store.retry()
+        #expect(await eventually { fixture.client.posts.count == 1 })
+        #expect(fixture.store.mentionsNote == nil)
     }
 }

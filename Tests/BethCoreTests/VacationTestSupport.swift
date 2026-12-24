@@ -14,6 +14,10 @@ enum VacationFixtures {
         return calendar.date(byAdding: .day, value: offset, to: start) ?? start
     }
 
+    static func returnDay(_ offset: Int) -> VacationReturnDay {
+        VacationReturnDay(date: day(offset), calendar: calendar)
+    }
+
     static func mention(
         _ ts: String, in channel: String = "C000A", from user: String? = "U000A", thread: String? = nil, text: String = "Hi <@U000ME>"
     ) -> SlackMentionMessage {
@@ -28,6 +32,8 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
         var mentions: [SlackMentionMessage] = []
         var mentionError: SlackError?
         var mentionCalls = 0
+        var postsStarted = 0
+        var postDelay: Duration?
     }
 
     let direct: FakeFocusSlack
@@ -39,6 +45,7 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
 
     var posts: [SlackOutgoingMessage] { direct.posts }
     var mentionCalls: Int { storage.withLock { $0.mentionCalls } }
+    var postsStarted: Int { storage.withLock { $0.postsStarted } }
 
     func configure(_ change: (inout State) -> Void) {
         storage.withLock { change(&$0) }
@@ -48,7 +55,14 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
     func firstName(ofUserId userId: String) async -> String? { await direct.firstName(ofUserId: userId) }
     func displayName(ofUserId userId: String) async -> String { await direct.displayName(ofUserId: userId) }
     func directChannels() async throws(SlackError) -> [SlackDirectChannel] { try await direct.directChannels() }
-    func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String { try await direct.post(message) }
+    func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String {
+        let delay = storage.withLock { state -> Duration? in
+            state.postsStarted += 1
+            return state.postDelay
+        }
+        if let delay { try? await Task.sleep(for: delay) }
+        return try await direct.post(message)
+    }
 
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
         try await direct.messages(in: channelId, since: timestamp)
@@ -74,7 +88,7 @@ struct VacationStoreFixture {
 
     static func make(
         directory existing: String? = nil, suite existingSuite: String? = nil, client existingClient: FakeVacationSlack? = nil,
-        supervision: FocusSupervision = FocusSupervision()
+        supervision: FocusSupervision = FocusSupervision(), timeZone: TimeZone = VacationFixtures.utc
     ) throws -> VacationStoreFixture {
         let suite = existingSuite ?? "io.github.hcuffy.beth.tests.vacation-\(UUID().uuidString)"
         let directory = existing ?? NSTemporaryDirectory() + "beth-vacation-store-\(UUID().uuidString)"
@@ -82,17 +96,17 @@ struct VacationStoreFixture {
         let settings = AppSettings(userDefaults: defaults)
         let client = existingClient ?? FakeVacationSlack()
         let clock = FocusTestClock()
-        return build(settings: settings, client: client, clock: clock, location: (suite, directory), supervision: supervision)
+        return build(settings: settings, client: client, clock: clock, location: (suite, directory), supervision: supervision, timeZone: timeZone)
     }
 
     static func build(
         settings: AppSettings, client: FakeVacationSlack, clock: FocusTestClock, location: (suite: String, directory: String),
-        supervision: FocusSupervision = FocusSupervision()
+        supervision: FocusSupervision = FocusSupervision(), timeZone: TimeZone = VacationFixtures.utc
     ) -> VacationStoreFixture {
         var dependencies = VacationStoreDependencies(
             makeClient: { client }, storage: VacationStorage(paths: BethSupportPaths(directory: location.directory)))
         dependencies.now = { clock.now }
-        dependencies.timeZone = VacationFixtures.utc
+        dependencies.timeZone = timeZone
         dependencies.locale = Locale(identifier: "en_GB")
         dependencies.interval = supervision.activeInterval
         dependencies.supervisor = supervision.supervisor

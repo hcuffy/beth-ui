@@ -19,6 +19,11 @@ struct VacationSettingsSection: View {
                     .foregroundStyle(.secondary)
                 VacationProblemRetryButton(store: store)
             }
+            if let note = store.mentionsNote {
+                Text(verbatim: note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Text(
                 "While Vacation Mode is on, Beth answers each new one-to-one Slack message and each new mention of you with your away note, "
                     + "as you. It answers each person or thread once. Vacation Mode replaces the Focus auto-reply while it is on. "
@@ -64,7 +69,7 @@ private struct VacationReturnDateFields: View {
         if settings.returnDateEnabled {
             DatePicker(
                 "Return date",
-                selection: Binding(get: { settings.returnDate ?? store.earliestReturnDate }, set: { settings.returnDate = $0 }),
+                selection: Binding(get: { store.returnDate }, set: { store.setReturnDate($0) }),
                 in: store.earliestReturnDate...,
                 displayedComponents: .date
             )

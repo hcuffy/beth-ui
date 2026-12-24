@@ -37,6 +37,12 @@ struct VacationReply {
     var threadTs: String?
 }
 
+struct VacationPollContext {
+    var client: any SlackVacationMessaging
+    var account: SlackAccount
+    var session: Int
+}
+
 struct VacationSendAttempt {
     var text: String
     var incomingTs: String

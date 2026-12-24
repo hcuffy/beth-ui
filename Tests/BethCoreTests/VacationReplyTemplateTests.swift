@@ -4,8 +4,8 @@ import Testing
 @testable import BethCore
 
 struct VacationReplyTemplateTests {
-    private func context(message: String? = nil, returnDate: Date? = nil, locale: String = "en_GB") -> VacationReplyContext {
-        VacationReplyContext(message: message, returnDate: returnDate, timeZone: VacationFixtures.utc, locale: Locale(identifier: locale))
+    private func context(message: String? = nil, returnDay: VacationReturnDay? = nil, locale: String = "en_GB") -> VacationReplyContext {
+        VacationReplyContext(message: message, returnDay: returnDay, timeZone: VacationFixtures.utc, locale: Locale(identifier: locale))
     }
 
     @Test func theDefaultReplyHasNoReturnDate() {
@@ -21,19 +21,19 @@ struct VacationReplyTemplateTests {
     }
 
     @Test func theReturnDateIsAddedAsASecondSentence() {
-        let text = VacationReplyTemplate.text(for: context(returnDate: VacationFixtures.day(10)))
+        let text = VacationReplyTemplate.text(for: context(returnDay: VacationFixtures.returnDay(10)))
         #expect(text == "I'm currently on vacation and away from Slack. I'll be back on Monday, 25 January 2027.")
     }
 
     @Test func theDateFollowsTheLocale() {
-        let text = VacationReplyTemplate.text(for: context(returnDate: VacationFixtures.day(10), locale: "en_US"))
+        let text = VacationReplyTemplate.text(for: context(returnDay: VacationFixtures.returnDay(10), locale: "en_US"))
         #expect(text.hasSuffix("I'll be back on Monday, January 25, 2027."))
     }
 
     @Test func aMessageWithoutAFinalStopGetsOneBeforeTheDate() {
-        let text = VacationReplyTemplate.text(for: context(message: "Away", returnDate: VacationFixtures.day(10)))
+        let text = VacationReplyTemplate.text(for: context(message: "Away", returnDay: VacationFixtures.returnDay(10)))
         #expect(text == "Away. I'll be back on Monday, 25 January 2027.")
-        let excited = VacationReplyTemplate.text(for: context(message: "Away!", returnDate: VacationFixtures.day(10)))
+        let excited = VacationReplyTemplate.text(for: context(message: "Away!", returnDay: VacationFixtures.returnDay(10)))
         #expect(excited == "Away! I'll be back on Monday, 25 January 2027.")
     }
 

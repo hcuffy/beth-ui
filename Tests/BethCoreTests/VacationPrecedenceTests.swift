@@ -97,7 +97,7 @@ struct VacationPrecedenceTests {
     @Test func focusAnswersAgainWhenVacationExpires() async throws {
         let pair = try makePair()
         defer { pair.cleanUp() }
-        pair.focus.settings.vacation.returnDate = VacationFixtures.day(2)
+        pair.focus.settings.vacation.returnDay = VacationFixtures.returnDay(2)
         pair.focus.settings.vacation.returnDateEnabled = true
         pair.focus.store.setEnabled(true)
         pair.vacation.store.setEnabled(true)

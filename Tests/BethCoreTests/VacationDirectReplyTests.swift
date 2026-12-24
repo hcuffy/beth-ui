@@ -28,7 +28,7 @@ struct VacationDirectReplyTests {
         defer { fixture.cleanUp() }
         fixture.settings.vacation.message = "Out of office"
         fixture.store.setReturnDateEnabled(true)
-        fixture.settings.vacation.returnDate = VacationFixtures.day(10)
+        fixture.settings.vacation.returnDay = VacationFixtures.returnDay(10)
         fixture.incoming("1800000050.000100")
         await fixture.store.poll()
         #expect(fixture.client.posts.map(\.text) == ["Out of office. I'll be back on Monday, 25 January 2027."])

@@ -28,22 +28,30 @@ extension VacationStore {
             record(error)
             return
         }
-        guard canContinue else { return }
+        let poll = VacationPollContext(client: client, account: resolved, session: sessionId)
+        guard canContinue(poll.session) else { return }
         do {
-            try await replyToDirectMessages(using: client, account: resolved)
+            try await replyToDirectMessages(poll)
         } catch {
             record(error)
         }
-        guard canContinue else { return }
+        guard canContinue(poll.session), mentionsNote == nil else { return }
         do {
-            try await replyToMentions(using: client, account: resolved)
+            try await replyToMentions(poll)
         } catch {
-            record(error)
+            if case .missingScope = error {
+                mentionsNote = Self.mentionsScopeNote
+            } else {
+                record(error)
+            }
         }
     }
 
-    var canContinue: Bool {
-        isActive && !sendsAreBlocked
+    static let mentionsScopeNote = "Direct messages are answered. Mentions need the Slack search:read scope."
+    static let searchScope = "search:read"
+
+    func canContinue(_ session: Int) -> Bool {
+        session == sessionId && isActive && !sendsAreBlocked
     }
 
     var isRateLimited: Bool {
@@ -54,7 +62,8 @@ extension VacationStore {
         replied.contains { $0.key == key }
     }
 
-    func markReplied(_ key: String) {
+    func markReplied(_ key: String, session: Int) {
+        guard session == sessionId else { return }
         attempts[key] = nil
         guard !hasReplied(key) else { return }
         replied.append(VacationRepliedEntry(key: key, repliedAt: dependencies.now()))
@@ -65,12 +74,16 @@ extension VacationStore {
     private func resolveAccount(_ client: any SlackVacationMessaging) async throws(SlackError) -> SlackAccount {
         if let account { return account }
         let resolved = try await client.account()
-        if let scopes = resolved.grantedScopes, !scopes.contains(FocusStore.sendScope) { blockSends(.needsSendScope) }
+        if let scopes = resolved.grantedScopes {
+            if !scopes.contains(FocusStore.sendScope) { blockSends(.needsSendScope) }
+            mentionsNote = scopes.contains(Self.searchScope) ? nil : Self.mentionsScopeNote
+        }
         account = resolved
         return resolved
     }
 
-    private func replyToDirectMessages(using client: any SlackVacationMessaging, account: SlackAccount) async throws(SlackError) {
+    private func replyToDirectMessages(_ poll: VacationPollContext) async throws(SlackError) {
+        let (client, account) = (poll.client, poll.account)
         let started = startedAt ?? dependencies.now()
         let channels = try await client.directChannels().filter { channel in
             FocusDirectMessageFilter.isEligible(channel, ownUserId: account.userId) && !hasReplied(VacationReplyKey.direct(channel.id))
@@ -80,17 +93,17 @@ extension VacationStore {
         let outcome = await FocusDirectFetcher.fetch(due, using: client)
         if let failure = outcome.firstFailure { record(failure) }
         for (channel, messages) in outcome.messages {
-            guard canContinue else { return }
+            guard canContinue(poll.session) else { return }
             let input = FocusScanInput(channel: channel, messages: messages, ownUserId: account.userId, focusStartedAt: started)
-            await handle(input, client: client)
+            await handle(input, poll: poll)
         }
     }
 
-    private func handle(_ input: FocusScanInput, client: any SlackVacationMessaging) async {
+    private func handle(_ input: FocusScanInput, poll: VacationPollContext) async {
         let channel = input.channel
         let key = VacationReplyKey.direct(channel.id)
         if let attempt = attempts[key], adopts(attempt, in: input) {
-            markReplied(key)
+            markReplied(key, session: poll.session)
             recordScan(of: channel, messages: input.messages)
             return
         }
@@ -99,7 +112,7 @@ extension VacationStore {
             return
         }
         guard canSend(key) else { return }
-        await send(VacationReply(key: key, channelId: channel.id, incomingTs: incoming.ts), client: client)
+        await send(VacationReply(key: key, channelId: channel.id, incomingTs: incoming.ts), poll: poll)
         if hasReplied(key) { recordScan(of: channel, messages: input.messages) }
     }
 
@@ -110,18 +123,19 @@ extension VacationStore {
         }
     }
 
-    private func replyToMentions(using client: any SlackVacationMessaging, account: SlackAccount) async throws(SlackError) {
+    private func replyToMentions(_ poll: VacationPollContext) async throws(SlackError) {
+        let (client, account) = (poll.client, poll.account)
         let started = startedAt ?? dependencies.now()
         let mentions = try await client.mentionMessages(ofUserId: account.userId).sorted {
             SlackTimestamp.value($0.ts) < SlackTimestamp.value($1.ts)
         }
         for mention in mentions {
-            guard canContinue else { return }
+            guard canContinue(poll.session) else { return }
             let key = VacationReplyKey.thread(channelId: mention.channelId, rootTs: mention.threadRoot)
             guard VacationMentionFilter.isEligible(mention, ownUserId: account.userId, startedAt: started), !hasReplied(key), canSend(key)
             else { continue }
             let reply = VacationReply(key: key, channelId: mention.channelId, incomingTs: mention.ts, threadTs: mention.threadRoot)
-            await send(reply, client: client)
+            await send(reply, poll: poll)
         }
     }
 

@@ -19,6 +19,12 @@ struct VacationMenuBarToggle: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+            if let note = store.mentionsNote {
+                Text(verbatim: note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
             VacationProblemRetryButton(store: store)
         }
         .padding(.horizontal, store.isEnabled ? 8 : 0)

@@ -15,9 +15,23 @@ struct VacationSettingsPersistenceTests {
         let settings = VacationSettings(userDefaults: try defaults(suite))
         #expect(!settings.isEnabled)
         #expect(!settings.returnDateEnabled)
-        #expect(settings.returnDate == nil)
+        #expect(settings.returnDay == nil)
         #expect(settings.customMessage == nil)
-        #expect(settings.effectiveReturnDate == nil)
+        #expect(settings.effectiveReturnDay == nil)
+    }
+
+    @Test func theReturnDayIsStoredAsACalendarDay() throws {
+        let suite = "io.github.hcuffy.beth.tests.vacation-day-\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = try defaults(suite)
+        VacationSettings(userDefaults: store).returnDay = VacationReturnDay(year: 2027, month: 1, day: 5)
+        #expect(store.string(forKey: VacationSettings.returnDateKey) == "2027-01-05")
+        #expect(VacationSettings(userDefaults: store).returnDay == VacationReturnDay(year: 2027, month: 1, day: 5))
+    }
+
+    @Test(arguments: ["", "garbage", "2027-13-01", "2027-01-40", "2027-01", "0000-01-01"])
+    func aBrokenStoredDayReadsAsNone(value: String) {
+        #expect(VacationReturnDay(storedValue: value) == nil)
     }
 
     @Test func theToggleSurvivesARestart() throws {
@@ -34,24 +48,24 @@ struct VacationSettingsPersistenceTests {
         let suite = "io.github.hcuffy.beth.tests.vacation-fields-\(UUID().uuidString)"
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let first = VacationSettings(userDefaults: try defaults(suite))
-        let date = VacationFixtures.day(10)
+        let day = VacationFixtures.returnDay(10)
         first.message = "  Out until later.  "
-        first.returnDate = date
+        first.returnDay = day
         first.returnDateEnabled = true
         let second = VacationSettings(userDefaults: try defaults(suite))
         #expect(second.message == "  Out until later.  ")
         #expect(second.customMessage == "Out until later.")
-        #expect(second.returnDate == date)
-        #expect(second.effectiveReturnDate == date)
+        #expect(second.returnDay == day)
+        #expect(second.effectiveReturnDay == day)
     }
 
     @Test func aDisabledReturnDateIsIgnored() throws {
         let suite = "io.github.hcuffy.beth.tests.vacation-ignored-\(UUID().uuidString)"
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let settings = VacationSettings(userDefaults: try defaults(suite))
-        settings.returnDate = VacationFixtures.day(10)
+        settings.returnDay = VacationFixtures.returnDay(10)
         settings.returnDateEnabled = false
-        #expect(settings.effectiveReturnDate == nil)
+        #expect(settings.effectiveReturnDay == nil)
         #expect(!settings.hasEnded(at: VacationFixtures.day(30), calendar: VacationFixtures.calendar))
     }
 
@@ -72,9 +86,9 @@ struct VacationSettingsPersistenceTests {
         let now = FocusFixtures.started
         settings.setReturnDateEnabled(true, now: now, calendar: VacationFixtures.calendar)
         #expect(settings.returnDateEnabled)
-        #expect(settings.returnDate == VacationFixtures.day(7))
-        settings.returnDate = VacationFixtures.day(-3)
+        #expect(settings.returnDay == VacationFixtures.returnDay(7))
+        settings.returnDay = VacationFixtures.returnDay(-3)
         settings.setReturnDateEnabled(true, now: now, calendar: VacationFixtures.calendar)
-        #expect(settings.returnDate == VacationFixtures.day(7))
+        #expect(settings.returnDay == VacationFixtures.returnDay(7))
     }
 }

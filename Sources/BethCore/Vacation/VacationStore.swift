@@ -5,7 +5,7 @@ public struct VacationStoreDependencies: Sendable {
     public var makeClient: @MainActor @Sendable () -> (any SlackVacationMessaging)?
     public var storage: VacationStorage?
     public var now: @Sendable () -> Date = { Date() }
-    public var timeZone = TimeZone.current
+    public var timeZone = TimeZone.autoupdatingCurrent
     public var locale = Locale.current
     public var interval = Duration.seconds(60)
     public var supervisor: FeatureSupervisor?
@@ -25,11 +25,13 @@ public final class VacationStore {
 
     public internal(set) var replied: [VacationRepliedEntry] = []
     public internal(set) var slackProblem: FocusSlackProblem?
+    public internal(set) var mentionsNote: String?
 
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let dependencies: VacationStoreDependencies
     @ObservationIgnored let supervisor: FeatureSupervisor
     @ObservationIgnored var startedAt: Date?
+    @ObservationIgnored var sessionId = 0
     @ObservationIgnored var account: SlackAccount?
     @ObservationIgnored var pollProblem: FocusSlackProblem?
     @ObservationIgnored var sendsAreBlocked = false
@@ -59,7 +61,17 @@ public final class VacationStore {
     public var calendar: Calendar { VacationSchedule.calendar(in: dependencies.timeZone) }
     public var isActive: Bool { settings.vacation.isActive(at: dependencies.now(), calendar: calendar) }
     public var canEnable: Bool { !settings.vacation.hasEnded(at: dependencies.now(), calendar: calendar) }
-    public var earliestReturnDate: Date { VacationSchedule.earliestReturnDate(after: dependencies.now(), calendar: calendar) }
+    public var earliestReturnDate: Date {
+        VacationSchedule.earliestReturnDay(after: dependencies.now(), calendar: calendar).startOfDay(in: calendar)
+    }
+
+    public var returnDate: Date {
+        settings.vacation.returnDay?.startOfDay(in: calendar) ?? earliestReturnDate
+    }
+
+    public func setReturnDate(_ date: Date) {
+        settings.vacation.returnDay = VacationReturnDay(date: date, calendar: calendar)
+    }
 
     public var status: VacationStatus {
         guard isEnabled else { return .off }
@@ -72,12 +84,12 @@ public final class VacationStore {
     }
 
     public var returnDateText: String? {
-        settings.vacation.effectiveReturnDate.map { VacationReplyTemplate.dateText($0, context: replyContext) }
+        settings.vacation.effectiveReturnDay.map { VacationReplyTemplate.dateText($0, context: replyContext) }
     }
 
     var replyContext: VacationReplyContext {
         VacationReplyContext(
-            message: settings.vacation.customMessage, returnDate: settings.vacation.effectiveReturnDate, timeZone: dependencies.timeZone,
+            message: settings.vacation.customMessage, returnDay: settings.vacation.effectiveReturnDay, timeZone: dependencies.timeZone,
             locale: dependencies.locale)
     }
 
@@ -108,9 +120,7 @@ public final class VacationStore {
             guard canEnable else { return }
             settings.vacation.isEnabled = true
             startedAt = dependencies.now()
-            replied = []
-            attempts.removeAll()
-            resetProblems()
+            beginSession()
         } else {
             turnOff()
         }
@@ -123,7 +133,7 @@ public final class VacationStore {
     }
 
     public func retry() {
-        resetProblems()
+        resetForRetry()
         Task { await poll() }
     }
 
@@ -139,18 +149,24 @@ public final class VacationStore {
     private func turnOff() {
         settings.vacation.isEnabled = false
         startedAt = nil
-        replied = []
-        attempts.removeAll()
-        resetProblems()
+        beginSession()
     }
 
-    func resetProblems() {
-        slackProblem = nil
-        pollProblem = nil
-        sendsAreBlocked = false
+    private func beginSession() {
+        sessionId += 1
+        replied = []
+        attempts.removeAll()
         rateLimitedUntil = nil
         backoff.removeAll()
         channelScans.removeAll()
+        resetForRetry()
+    }
+
+    func resetForRetry() {
+        slackProblem = nil
+        pollProblem = nil
+        mentionsNote = nil
+        sendsAreBlocked = false
         account = nil
     }
 

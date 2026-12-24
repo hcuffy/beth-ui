@@ -8,15 +8,16 @@ extension VacationStore {
         return !sendsInFlight.contains(key)
     }
 
-    func send(_ reply: VacationReply, client: any SlackVacationMessaging) async {
+    func send(_ reply: VacationReply, poll: VacationPollContext) async {
         sendsInFlight.insert(reply.key)
         defer { sendsInFlight.remove(reply.key) }
         let text = VacationReplyTemplate.text(for: replyContext)
         attempts[reply.key] = VacationSendAttempt(text: text, incomingTs: reply.incomingTs)
         do {
-            _ = try await client.post(SlackOutgoingMessage(channelId: reply.channelId, text: text, threadTs: reply.threadTs))
-            markReplied(reply.key)
+            _ = try await poll.client.post(SlackOutgoingMessage(channelId: reply.channelId, text: text, threadTs: reply.threadTs))
+            markReplied(reply.key, session: poll.session)
         } catch {
+            guard poll.session == sessionId else { return }
             handleSendFailure(error, key: reply.key)
         }
     }

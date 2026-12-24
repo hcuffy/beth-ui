@@ -26,8 +26,8 @@ public final class VacationSettings {
         didSet { userDefaults.set(returnDateEnabled, forKey: Self.returnDateEnabledKey) }
     }
 
-    public var returnDate: Date? {
-        didSet { userDefaults.set(returnDate, forKey: Self.returnDateKey) }
+    public var returnDay: VacationReturnDay? {
+        didSet { userDefaults.set(returnDay?.storedValue, forKey: Self.returnDateKey) }
     }
 
     public init(userDefaults: UserDefaults) {
@@ -35,7 +35,7 @@ public final class VacationSettings {
         isEnabled = userDefaults.bool(forKey: Self.modeKey)
         message = String((userDefaults.string(forKey: Self.messageKey) ?? "").prefix(VacationReplyTemplate.maximumLength))
         returnDateEnabled = userDefaults.bool(forKey: Self.returnDateEnabledKey)
-        returnDate = userDefaults.object(forKey: Self.returnDateKey) as? Date
+        returnDay = userDefaults.string(forKey: Self.returnDateKey).flatMap(VacationReturnDay.init(storedValue:))
     }
 
     public var customMessage: String? {
@@ -43,8 +43,8 @@ public final class VacationSettings {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    public var effectiveReturnDate: Date? {
-        returnDateEnabled ? returnDate : nil
+    public var effectiveReturnDay: VacationReturnDay? {
+        returnDateEnabled ? returnDay : nil
     }
 
     public func resetMessage() {
@@ -52,14 +52,14 @@ public final class VacationSettings {
     }
 
     public func setReturnDateEnabled(_ enabled: Bool, now: Date, calendar: Calendar) {
-        if enabled, returnDate == nil || returnDate.map({ VacationSchedule.hasEnded(returnDate: $0, at: now, calendar: calendar) }) == true {
-            returnDate = VacationSchedule.suggestedReturnDate(after: now, calendar: calendar)
+        if enabled, returnDay == nil || VacationSchedule.hasEnded(returnDay: returnDay, at: now, calendar: calendar) {
+            returnDay = VacationSchedule.suggestedReturnDay(after: now, calendar: calendar)
         }
         returnDateEnabled = enabled
     }
 
     public func hasEnded(at now: Date, calendar: Calendar) -> Bool {
-        VacationSchedule.hasEnded(returnDate: effectiveReturnDate, at: now, calendar: calendar)
+        VacationSchedule.hasEnded(returnDay: effectiveReturnDay, at: now, calendar: calendar)
     }
 
     public func isActive(at now: Date, calendar: Calendar) -> Bool {

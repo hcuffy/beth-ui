@@ -69,6 +69,37 @@ struct VacationSendFailureTests {
         #expect(fixture.store.replied.map(\.key) == ["dm:D000A"])
     }
 
+    @Test func checkingAgainKeepsTheBackoffOfAFailedMentionReply() async throws {
+        let fixture = try VacationStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.store.setEnabled(true)
+        fixture.client.configure { $0.mentions = [VacationFixtures.mention("1800000050.000100")] }
+        fixture.client.direct.configure { $0.postError = .transport(message: "The connection was lost.") }
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+        fixture.store.retry()
+        await settle()
+        fixture.store.retry()
+        await settle()
+        #expect(fixture.client.posts.count == 1)
+        fixture.client.direct.configure { $0.postError = nil }
+        fixture.clock.advance(by: VacationStore.failureBackoff + 1)
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 2)
+    }
+
+    @Test func checkingAgainKeepsTheRateLimit() async throws {
+        let fixture = try enabled()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure { $0.readError = .rateLimited(retryAfterSeconds: 120) }
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        let calls = fixture.client.direct.directChannelCalls
+        fixture.store.retry()
+        await settle()
+        #expect(fixture.client.direct.directChannelCalls == calls)
+    }
+
     @Test func aRejectedTokenStopsSendingAndShowsTheProblem() async throws {
         let fixture = try enabled()
         defer { fixture.cleanUp() }

@@ -8,7 +8,7 @@ struct VacationExpiryTests {
     private func enabled(returningIn days: Int) throws -> VacationStoreFixture {
         let fixture = try VacationStoreFixture.make()
         fixture.client.direct.configure { $0.channels = [FocusFixtures.channel()] }
-        fixture.settings.vacation.returnDate = VacationFixtures.day(days)
+        fixture.settings.vacation.returnDay = VacationFixtures.returnDay(days)
         fixture.settings.vacation.returnDateEnabled = true
         fixture.store.setEnabled(true)
         return fixture
@@ -66,7 +66,7 @@ struct VacationExpiryTests {
     @Test func aReturnDateInThePastBlocksTurningVacationOn() throws {
         let fixture = try VacationStoreFixture.make()
         defer { fixture.cleanUp() }
-        fixture.settings.vacation.returnDate = VacationFixtures.day(-1)
+        fixture.settings.vacation.returnDay = VacationFixtures.returnDay(-1)
         fixture.settings.vacation.returnDateEnabled = true
         #expect(!fixture.store.canEnable)
         fixture.store.setEnabled(true)
@@ -76,7 +76,7 @@ struct VacationExpiryTests {
     @Test func aReturnDateTodayBlocksTurningVacationOn() throws {
         let fixture = try VacationStoreFixture.make()
         defer { fixture.cleanUp() }
-        fixture.settings.vacation.returnDate = VacationFixtures.day(0)
+        fixture.settings.vacation.returnDay = VacationFixtures.returnDay(0)
         fixture.settings.vacation.returnDateEnabled = true
         fixture.store.setEnabled(true)
         #expect(!fixture.store.isEnabled)
