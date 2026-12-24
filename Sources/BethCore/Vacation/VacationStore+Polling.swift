@@ -132,10 +132,38 @@ extension VacationStore {
         for mention in mentions {
             guard canContinue(poll.session) else { return }
             let key = VacationReplyKey.thread(channelId: mention.channelId, rootTs: mention.threadRoot)
-            guard VacationMentionFilter.isEligible(mention, ownUserId: account.userId, startedAt: started), !hasReplied(key), canSend(key)
+            let mentionId = "\(key):\(mention.ts)"
+            guard VacationMentionFilter.isEligible(mention, ownUserId: account.userId, startedAt: started), !hasReplied(key), canSend(key),
+                !answeredMentions.contains(mentionId)
             else { continue }
-            let reply = VacationReply(key: key, channelId: mention.channelId, incomingTs: mention.ts, threadTs: mention.threadRoot)
+            let state: VacationThreadState
+            do {
+                state = try await threadState(of: mention, poll: poll)
+            } catch {
+                record(error)
+                if case .rateLimited = error { return }
+                continue
+            }
+            guard canContinue(poll.session) else { return }
+            if state == .answered {
+                answeredMentions.insert(mentionId)
+                continue
+            }
+            var reply = VacationReply(key: key, channelId: mention.channelId, incomingTs: mention.ts, threadTs: mention.threadRoot)
+            reply.isThreadVerified = state == .unanswered
             await send(reply, poll: poll)
+        }
+    }
+
+    private func threadState(of mention: SlackMentionMessage, poll: VacationPollContext) async throws(SlackError) -> VacationThreadState {
+        do {
+            let messages = try await poll.client.threadMessages(in: mention.channelId, rootTs: mention.threadRoot, since: mention.ts)
+            let mentionedAt = SlackTimestamp.value(mention.ts)
+            let isAnswered = messages.contains { $0.userId == poll.account.userId && SlackTimestamp.value($0.ts) > mentionedAt }
+            return isAnswered ? .answered : .unanswered
+        } catch {
+            guard case .missingScope = error else { throw error }
+            return .unverifiable
         }
     }
 

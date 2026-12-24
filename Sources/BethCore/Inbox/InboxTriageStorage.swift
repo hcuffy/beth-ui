@@ -50,13 +50,14 @@ public struct InboxTriageStorage: Sendable {
         return records.filter { $0.value.recordedAt >= cutoff }
     }
 
-    public func load(now: Date) -> InboxMemory {
-        guard let data = FileManager.default.contents(atPath: filePath) else { return .empty }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let document = try? decoder.decode(InboxTriageDocument.self, from: data), document.version <= InboxTriageDocument.currentVersion else {
-            return .empty
-        }
+    var path: String { filePath }
+
+    private func storedDocument() throws(StoredFileProblem) -> InboxTriageDocument? {
+        try StoredFile.read(InboxTriageDocument.self, at: filePath, currentVersion: InboxTriageDocument.currentVersion)
+    }
+
+    public func load(now: Date) throws(StoredFileProblem) -> InboxMemory {
+        guard let document = try storedDocument() else { return .empty }
         var memory = InboxMemory(
             records: document.records, knownIssues: document.knownIssues ?? [:], baselinedSources: Set(document.baselinedSources ?? []))
         memory.seen = document.seen ?? [:]
@@ -64,6 +65,7 @@ public struct InboxTriageStorage: Sendable {
     }
 
     public func save(_ memory: InboxMemory, now: Date) throws {
+        _ = try storedDocument()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

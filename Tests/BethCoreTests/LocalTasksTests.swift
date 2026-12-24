@@ -37,22 +37,22 @@ struct LocalTasksTests {
     @Test func storageRoundTripsWithRestrictedPermissions() throws {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
-        #expect(storage.load().isEmpty)
+        #expect(try storage.load().isEmpty)
         let tasks = [LocalTask(id: "a", title: "A", note: "n", createdAt: now, origin: .remoteConnector)]
         try storage.save(tasks)
-        #expect(storage.load() == tasks)
+        #expect(try storage.load() == tasks)
         let file = try FileManager.default.attributesOfItem(atPath: paths.localTasks)
         #expect((file[.posixPermissions] as? Int) == 0o600)
         let folder = try FileManager.default.attributesOfItem(atPath: paths.directory)
         #expect((folder[.posixPermissions] as? Int) == 0o700)
     }
 
-    @Test func corruptFileLoadsEmpty() throws {
+    @Test func corruptFileIsReported() throws {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         try FileManager.default.createDirectory(atPath: paths.directory, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: URL(fileURLWithPath: paths.localTasks))
-        #expect(storage.load().isEmpty)
+        #expect(throws: StoredFileProblem.damaged) { try storage.load() }
     }
 
     @Test func storeAddsNewestFirstPersistsAndCompletes() throws {
@@ -65,7 +65,7 @@ struct LocalTasksTests {
         #expect(LocalTasksStore(storage: storage).loaded().tasks.map(\.id) == [second.id, first.id])
         store.complete(id: second.id)
         #expect(store.tasks.map(\.id) == [first.id])
-        #expect(storage.load().map(\.id) == [first.id])
+        #expect(try storage.load().map(\.id) == [first.id])
     }
 
     @Test func storeEnforcesTheCapAndValidation() throws {

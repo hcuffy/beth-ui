@@ -349,7 +349,7 @@ While Vacation Mode is on, Beth answers new Slack messages for you, sent as you:
 - Each new one-to-one message gets your away note in the same chat.
 - Each new message that mentions you in a channel or a group message gets your away note as a reply in the thread of that message.
 
-Beth answers each person once, and each thread once. Follow-up messages in the same chat or thread get no second reply. If you turn Vacation Mode off and on again, Beth forgets who it answered, so everyone can get one new reply. Beth only answers messages that arrive after you turned Vacation Mode on, and not when you already answered yourself. It does not answer bots, Slackbot, system messages, your own messages, or chats and channels shared with people outside your workspace.
+Beth answers each person once, and each thread once. Follow-up messages in the same chat or thread get no second reply. If you turn Vacation Mode off and on again, Beth forgets who it answered, so everyone can get one new reply. Beth only answers messages that arrive after you turned Vacation Mode on, and not when you already answered yourself. For a mention, Beth reads the thread first and stays quiet if you wrote there after the mention. That check needs the scopes `channels:history`, `groups:history` and `mpim:history`; without them Beth cannot see your reply and answers anyway, and it does not retry a reply that may or may not have been sent. With them, Beth tries such a reply at most three times. It does not answer bots, Slackbot, system messages, your own messages, or chats and channels shared with people outside your workspace.
 
 In Settings → Notifications, under Vacation Mode:
 
@@ -369,7 +369,7 @@ Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notification
 
 You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is He / him or She / her (He / him is the default; an earlier They / them choice becomes He / him). It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "he's", "she's"), {object} (him, her) and {activity} (the task part, empty when "Include task name" is off). Your text is sent as you typed it, instead of the default sentence. Leave it empty, or only spaces, to use the default text; the field shows the default text while it is empty. "Use the default text" clears it. It holds at most 500 characters on one line, and the preview below it shows the result at once.
 
-Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace, and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
+Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace (if Slack cannot say whether someone is from outside, for example without the `users:read` scope, Beth does not answer them), and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
 This needs the optional Slack user token scope `chat:write`. When you turn Focus on, Beth checks the scopes of the token. Without `chat:write` it sends nothing and says so in the panel and in Settings. After you add the scope, or fix any other Slack problem, press "Check again" in the panel or in Settings.
 
@@ -380,6 +380,10 @@ When you switch your TMetric task, start a timer, or stop it, Beth checks who yo
 To save requests to Slack, Beth skips chats with no new activity, asks Slack only for messages newer than the last ones it saw, follows at most 50 waiting people, and pauses all Slack checks while Slack asks Beth to slow down.
 
 Notifications are on by default. Message text in the notification is off by default; you can turn that preview on if you want it. If the token does not include history access, Beth shows only "New message" instead of the preview.
+
+## Your saved files
+
+If Beth cannot read its file of local tasks or of Inbox choices (done and snoozed items), or the file is damaged or from a newer Beth, Beth leaves the file as it is and saves nothing to it. The Inbox shows a warning with the file's path. Quit Beth, move or repair the file, then open Beth again.
 
 ## Quiet hours
 

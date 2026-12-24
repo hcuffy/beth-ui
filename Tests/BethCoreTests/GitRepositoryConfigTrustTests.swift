@@ -31,6 +31,9 @@ struct GitRepositoryConfigTrustTests {
         ("remote.o.uploadpack", "/tmp/x"), ("remote.o.receivepack", "/tmp/x"), ("remote.o.vcs", "ext"), ("protocol.ext.allow", "always"),
         ("url.http://evil/.insteadOf", "https://good/"), ("http.proxy", "http://evil"), ("http.https://h/.proxy", "http://evil"),
         ("filter.a.clean", "/tmp/x"), ("submodule.a.update", "!/tmp/x"),
+        ("gpg.ssh.defaultKeyCommand", "/tmp/x"), ("filter.a.smudge", "/tmp/x"), ("core.alternateRefsCommand", "/tmp/x"),
+        ("interactive.diffFilter", "/tmp/x"), ("pager.status", "/tmp/x"), ("hook.a.command", "/tmp/x"), ("difftool.a.cmd", "/tmp/x"),
+        ("mergetool.a.cmd", "/tmp/x"), ("trailer.a.command", "/tmp/x"), ("gc.recentObjectsHook", "/tmp/x"),
     ])
     func localKeyMakesTheRepositoryNeedApproval(key: String, value: String) async throws {
         let workspace = try GitTestWorkspace()
@@ -84,6 +87,24 @@ struct GitRepositoryConfigTrustTests {
         guard case .succeeded = pulled else { throw GitTestError(message: "\(pulled)") }
         let stashed = await workspace.service.perform(.stash(StashRequest()), in: repository)
         guard case .succeeded = stashed else { throw GitTestError(message: "\(stashed)") }
+        #expect(!FileManager.default.fileExists(atPath: marker))
+    }
+
+    @Test func aHostileDefaultKeyCommandNeverRunsBeforeApproval() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await repositoryWithCommit(workspace)
+        let (script, marker) = try markerScript(workspace)
+        for (key, value) in [("gpg.format", "ssh"), ("commit.gpgsign", "true"), ("gpg.ssh.defaultKeyCommand", script)] {
+            try await workspace.git(["config", "--local", key, value], in: path)
+        }
+        try await workspace.git(["-c", "commit.gpgsign=true", "commit", "--allow-empty", "-m", "x"], in: path, allowFailure: true)
+        #expect(FileManager.default.fileExists(atPath: marker))
+        try FileManager.default.removeItem(atPath: marker)
+        let repository = await workspace.repositoryModel(at: path)
+        #expect(repository.trust == .needsApproval)
+        let outcome = await workspace.service.perform(.stash(StashRequest()), in: repository)
+        guard case .refused = outcome else { throw GitTestError(message: "\(outcome)") }
         #expect(!FileManager.default.fileExists(atPath: marker))
     }
 

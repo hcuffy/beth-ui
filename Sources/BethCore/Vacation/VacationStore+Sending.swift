@@ -12,17 +12,19 @@ extension VacationStore {
         sendsInFlight.insert(reply.key)
         defer { sendsInFlight.remove(reply.key) }
         let text = VacationReplyTemplate.text(for: replyContext)
-        attempts[reply.key] = VacationSendAttempt(text: text, incomingTs: reply.incomingTs)
+        let count = (attempts[reply.key]?.count ?? 0) + 1
+        attempts[reply.key] = VacationSendAttempt(text: text, incomingTs: reply.incomingTs, count: count)
         do {
             _ = try await poll.client.post(SlackOutgoingMessage(channelId: reply.channelId, text: text, threadTs: reply.threadTs))
             markReplied(reply.key, session: poll.session)
         } catch {
             guard poll.session == sessionId else { return }
-            handleSendFailure(error, key: reply.key)
+            handleSendFailure(error, reply: reply)
         }
     }
 
-    private func handleSendFailure(_ error: SlackError, key: String) {
+    private func handleSendFailure(_ error: SlackError, reply: VacationReply) {
+        let key = reply.key
         let retryAt = dependencies.now().addingTimeInterval(Self.failureBackoff)
         switch error {
         case .missingScope:
@@ -34,10 +36,18 @@ extension VacationStore {
         case .transport, .http, .decoding:
             backoff[key] = retryAt
             raise(.message(error.message))
+            giveUpOnUnclearMention(reply)
         case .missingToken, .remote:
             attempts[key] = nil
             backoff[key] = retryAt
             raise(.message(error.message))
         }
+    }
+
+    private func giveUpOnUnclearMention(_ reply: VacationReply) {
+        guard reply.threadTs != nil else { return }
+        let count = attempts[reply.key]?.count ?? 0
+        guard !reply.isThreadVerified || count >= Self.maximumMentionAttempts else { return }
+        markReplied(reply.key, session: sessionId)
     }
 }

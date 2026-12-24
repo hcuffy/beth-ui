@@ -74,17 +74,29 @@ struct InsightT3OutOfProcessReaderTests {
         let fixture = try HelperScriptFixture()
         defer { fixture.remove() }
         let path = try fixture.script("echo $$ > \"\(fixture.directory)/pid.txt\"\nexec sleep 30")
-        let task = Task { await reader(path, timeout: 30).read(request) }
-        try await Task.sleep(for: .milliseconds(500))
+        let task = Task { await reader(path, timeout: 120).read(request) }
+        let pidFile = fixture.directory + "/pid.txt"
+        let isRunning = await waitUntil(.seconds(60)) {
+            (try? String(contentsOfFile: pidFile, encoding: .utf8))?.hasSuffix("\n") == true
+        }
+        #expect(isRunning)
         let started = ContinuousClock.now
         task.cancel()
         let result = await task.value
         #expect(result.outcome == .cancelled)
         #expect(ContinuousClock.now - started < .seconds(5))
         let pid = try #require(
-            Int32(String(contentsOfFile: fixture.directory + "/pid.txt", encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
-        try await Task.sleep(for: .milliseconds(1500))
-        #expect(kill(pid, 0) != 0)
+            Int32(String(contentsOfFile: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        #expect(await waitUntil(.seconds(30)) { kill(pid, 0) != 0 })
+    }
+
+    private func waitUntil(_ limit: Duration, _ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while ContinuousClock.now < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
     }
 
     @Test func aMissingHelperIsAFailure() async {

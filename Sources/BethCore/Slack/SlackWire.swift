@@ -56,6 +56,7 @@ struct SlackPostMessageWire: Decodable, Equatable, Sendable {
 
 struct SlackHistoryWire: Decodable, Equatable, Sendable {
     var messages: [SlackMessageWire]?
+    var responseMetadata: SlackCursorWire?
 }
 
 struct SlackSearchChannelWire: Decodable, Equatable, Sendable {

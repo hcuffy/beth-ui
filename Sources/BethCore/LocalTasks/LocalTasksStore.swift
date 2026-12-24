@@ -5,12 +5,14 @@ public enum LocalTaskError: Error, Equatable, Sendable {
     case invalid(LocalTaskValidationError)
     case tooManyTasks
     case storage
+    case protectedFile(String)
 
     public var message: String {
         switch self {
         case .invalid(let error): error.message
         case .tooManyTasks: "There are already \(LocalTaskValidator.maximumTasks) open tasks in Beth."
         case .storage: "The task could not be saved."
+        case .protectedFile(let message): message
         }
     }
 }
@@ -19,6 +21,7 @@ public enum LocalTaskError: Error, Equatable, Sendable {
 @Observable
 public final class LocalTasksStore {
     public private(set) var tasks: [LocalTask] = []
+    public private(set) var storageProblem: String?
 
     @ObservationIgnored private let storage: LocalTaskStorage?
 
@@ -31,7 +34,12 @@ public final class LocalTasksStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
-        tasks = Self.sorted(storage?.load() ?? [])
+        guard let storage else { return }
+        do {
+            tasks = Self.sorted(try storage.load())
+        } catch {
+            storageProblem = error.message(path: storage.path)
+        }
     }
 
     @discardableResult
@@ -58,6 +66,7 @@ public final class LocalTasksStore {
     }
 
     private func persist(_ updated: [LocalTask]) throws(LocalTaskError) {
+        if let storageProblem { throw .protectedFile(storageProblem) }
         do {
             try storage?.save(updated)
         } catch {

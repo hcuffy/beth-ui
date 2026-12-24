@@ -55,10 +55,10 @@ struct SlackExternalDirectTests {
         #expect(try await slack.directChannels().first?.isExtShared == false)
     }
 
-    @Test func aFailedLookupFallsBackToTheListFlags() async throws {
+    @Test func aFailedLookupTreatsTheUserAsExternal() async throws {
         let listing = channels(#"{"id":"D000A","is_im":true,"user":"U000A","updated":1800000300000}"#)
         let (slack, _) = client(listing: listing) { _ in #"{"ok":false,"error":"missing_scope","needed":"users:read"}"# }
-        #expect(try await slack.directChannels().first?.isExtShared == false)
+        #expect(try await slack.directChannels().first?.isExtShared == true)
     }
 
     @Test func theVerdictIsCachedPerUser() async throws {

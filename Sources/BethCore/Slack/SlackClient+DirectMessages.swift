@@ -67,13 +67,14 @@ extension SlackClient: SlackDirectMessaging {
         do {
             let history: SlackHistoryWire = try await call(
                 "conversations.history", query: ["channel": channelId, "oldest": timestamp, "limit": String(Self.directHistoryLimit)])
-            return (history.messages ?? []).map {
-                SlackDirectMessage(
-                    ts: $0.ts, userId: $0.user, botId: $0.botId, appId: $0.appId, subtype: $0.subtype, text: $0.text ?? "")
-            }
+            return (history.messages ?? []).map(Self.directMessage)
         } catch {
             throw Self.slackError(error)
         }
+    }
+
+    static func directMessage(_ wire: SlackMessageWire) -> SlackDirectMessage {
+        SlackDirectMessage(ts: wire.ts, userId: wire.user, botId: wire.botId, appId: wire.appId, subtype: wire.subtype, text: wire.text ?? "")
     }
 
     public func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String {

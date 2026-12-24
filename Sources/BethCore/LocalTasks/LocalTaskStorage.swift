@@ -16,17 +16,18 @@ public struct LocalTaskStorage: Sendable {
         filePath = paths.localTasks
     }
 
-    public func load() -> [LocalTask] {
-        guard let data = FileManager.default.contents(atPath: filePath) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let document = try? decoder.decode(LocalTaskDocument.self, from: data), document.version <= LocalTaskDocument.currentVersion else {
-            return []
-        }
-        return document.tasks
+    var path: String { filePath }
+
+    public func load() throws(StoredFileProblem) -> [LocalTask] {
+        try document()?.tasks ?? []
+    }
+
+    private func document() throws(StoredFileProblem) -> LocalTaskDocument? {
+        try StoredFile.read(LocalTaskDocument.self, at: filePath, currentVersion: LocalTaskDocument.currentVersion)
     }
 
     public func save(_ tasks: [LocalTask]) throws {
+        _ = try document()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

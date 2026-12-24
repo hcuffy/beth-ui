@@ -27,7 +27,7 @@ extension SlackClient {
         if let ownTeamId, let contextTeamId = wire.contextTeamId, contextTeamId != ownTeamId { return true }
         guard let userId = wire.user, !userId.isEmpty else { return false }
         if let known = users.externalVerdict(for: userId) { return known }
-        guard let info: SlackUserInfoWire = try? await call("users.info", query: ["user": userId]) else { return false }
+        guard let info: SlackUserInfoWire = try? await call("users.info", query: ["user": userId]) else { return true }
         let isOtherTeam = ownTeamId.flatMap { own in info.user.teamId.map { $0 != own } } ?? false
         let verdict = info.user.isStranger == true || isOtherTeam
         users.storeExternalVerdict(verdict, for: userId)

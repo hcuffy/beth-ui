@@ -32,6 +32,8 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
         var mentions: [SlackMentionMessage] = []
         var mentionError: SlackError?
         var mentionCalls = 0
+        var threads: [String: [SlackDirectMessage]] = [:]
+        var threadError: SlackError?
         var postsStarted = 0
         var postDelay: Duration?
     }
@@ -66,6 +68,13 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
 
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
         try await direct.messages(in: channelId, since: timestamp)
+    }
+
+    func threadMessages(in channelId: String, rootTs: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage] {
+        try storage.withLock { state throws(SlackError) in
+            if let error = state.threadError { throw error }
+            return state.threads["\(channelId):\(rootTs)"] ?? []
+        }
     }
 
     func mentionMessages(ofUserId userId: String) async throws(SlackError) -> [SlackMentionMessage] {

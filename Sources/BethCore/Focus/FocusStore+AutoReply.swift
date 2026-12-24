@@ -5,6 +5,7 @@ struct FocusReplyJob {
     var senderUserId: String
     var channelId: String
     var ownerName: String?
+    var focusStartedAt: Date?
 }
 
 struct FocusReplyRecord {
@@ -18,7 +19,8 @@ extension FocusStore {
     static let failureBackoff: TimeInterval = 300
 
     func replyToNewMessages(using client: any SlackDirectMessaging, context: FocusPollContext) async throws(SlackError) {
-        let startedAt = focusStartedAt ?? dependencies.now()
+        let session = focusStartedAt
+        let startedAt = session ?? dependencies.now()
         let ownUserId = context.account.userId
         let pendingChannelIds = Set(pendingEntries.map(\.channelId))
         let channels = try await client.directChannels().filter { channel in
@@ -31,7 +33,7 @@ extension FocusStore {
                 channel: channel, messages: messages, ownUserId: ownUserId, focusStartedAt: startedAt,
                 dismissedThroughValue: dismissedThrough[channel.id].map(SlackTimestamp.value) ?? 0)
             let hadTrigger = FocusDirectMessageFilter.triggeringMessage(input) != nil
-            await handle(input, context: context, client: client)
+            await handle(input, context: context, using: (client, session))
             if !hadTrigger || pendingEntries.contains(where: { $0.channelId == channel.id }) {
                 recordScan(of: channel, messages: messages)
             }
@@ -46,7 +48,10 @@ extension FocusStore {
         return outcome.messages
     }
 
-    private func handle(_ input: FocusScanInput, context: FocusPollContext, client: any SlackDirectMessaging) async {
+    private func handle(
+        _ input: FocusScanInput, context: FocusPollContext, using sender: (client: any SlackDirectMessaging, session: Date?)
+    ) async {
+        let client = sender.client
         let channelId = input.channel.id
         if let attempt = attempts[channelId], let replyTs = adoptedReplyTimestamp(for: attempt, in: input) {
             let record = FocusReplyRecord(
@@ -57,7 +62,9 @@ extension FocusStore {
         guard let incoming = FocusDirectMessageFilter.triggeringMessage(input), let senderUserId = incoming.userId,
             canSend(to: channelId)
         else { return }
-        let job = FocusReplyJob(incoming: incoming, senderUserId: senderUserId, channelId: channelId, ownerName: context.ownerName)
+        let job = FocusReplyJob(
+            incoming: incoming, senderUserId: senderUserId, channelId: channelId, ownerName: context.ownerName,
+            focusStartedAt: sender.session)
         await sendReply(job, client: client)
     }
 
@@ -76,6 +83,7 @@ extension FocusStore {
     }
 
     private func sendReply(_ job: FocusReplyJob, client: any SlackDirectMessaging) async {
+        guard isEnabled, !isYieldingToVacation, !sendsAreBlocked, focusStartedAt == job.focusStartedAt else { return }
         sendsInFlight.insert(job.channelId)
         defer { sendsInFlight.remove(job.channelId) }
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
