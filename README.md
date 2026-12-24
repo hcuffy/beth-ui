@@ -4,7 +4,7 @@ Beth is a personal productivity companion for your Mac, in the menu bar and in a
 
 Everything Beth connects to is optional. It shows only what you have set up, and each section appears once its service is connected. It is written in Swift and SwiftUI. Secrets stay in the macOS Keychain, and nothing leaves your Mac unless you confirm it.
 
-Status: early development. What works today:
+Status: early development, shipped as betas. What works today:
 
 - Claude Code sessions across all config folders, with notifications when one works, waits for you or needs permission, plus optional hooks and herdr support
 - An Inbox that ranks everything that needs you, with done and snooze
@@ -12,12 +12,13 @@ Status: early development. What works today:
 - A built-in terminal with tabs, and a `beth` command for any terminal
 - A command palette (⌘K), push-to-talk voice input and a global hotkey
 - Tasks from GitHub, GitLab and Linear, with labels, sorting, editing and a Start task flow that creates a branch and opens Claude
-- Unread Slack direct messages and mentions, marked read in Slack when you open them, and an optional Focus auto-reply that answers new direct messages while you focus
+- Unread Slack direct messages and mentions, marked read in Slack when you open them, and an optional Focus auto-reply that answers new direct messages while you focus, in your own words and with the pronoun you pick
 - Meeting reminders from the calendars in macOS Calendar, with one-click join
 - A time tracker timer through a local MCP server (TMetric today)
 - Any MCP server, added by hand or discovered in Claude Code, Cursor and Claude Desktop configs, with tools in the palette, pinned widgets and login for remote servers (OAuth)
 - Claude Code plugins and skills, productivity insights with local Privacy Guard masking, and a remote connector that lets a remote MCP client read a summary of your day
 - Voice replies to agents, a full uninstall, and a menu bar icon that follows your menu bar color until something needs you
+- Crash resilience: Safe Mode after two failed starts in a row, macOS crash reports and system diagnostics in Settings → Diagnostics, every background check supervised on its own so one failing part is paused with a Resume button instead of taking Beth down, and the T3 Code insights read in a separate helper process
 
 Planned: more connector tools, a list of Linear issues that are ready for you, and a signed and notarized download. See [`docs/PLAN.md`](docs/PLAN.md).
 
