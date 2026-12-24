@@ -35,12 +35,9 @@ struct SupervisedPollerTests {
             sleeper.wake()
         }
         #expect(await eventually { supervisor.health(of: .slack).isFaulted })
-        #expect(sleeper.durations == [.seconds(30), .seconds(120), .seconds(600), .seconds(1800)])
+        #expect(await eventually { sleeper.durations == [.seconds(30), .seconds(120), .seconds(300), .seconds(300), .seconds(300)] })
         #expect(operation.callCount == 5)
-        #expect(await eventually { !poller.isRunning })
-        sleeper.wake()
-        await settle()
-        #expect(operation.callCount == 5)
+        poller.stop()
     }
 
     @Test func rateLimitSleepsTheServerDelay() async {

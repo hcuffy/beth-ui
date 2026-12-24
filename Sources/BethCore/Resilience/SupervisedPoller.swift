@@ -32,6 +32,7 @@ public final class SupervisedPoller {
 
     private let loop: Loop
     private var task: Task<Void, Never>?
+    private var cancelledTask: Task<Void, Never>?
     private var generation = 0
     private var wantsToRun = false
 
@@ -54,7 +55,11 @@ public final class SupervisedPoller {
         generation += 1
         let current = generation
         let loop = loop
+        let previous = cancelledTask
+        cancelledTask = nil
         task = Task { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
             await Self.run(loop)
             self?.finish(generation: current)
         }
@@ -62,7 +67,10 @@ public final class SupervisedPoller {
 
     public func stop() {
         wantsToRun = false
-        task?.cancel()
+        if let task {
+            task.cancel()
+            cancelledTask = task
+        }
         task = nil
     }
 
@@ -81,7 +89,7 @@ public final class SupervisedPoller {
 
     private func resumeIfWanted() {
         guard wantsToRun else { return }
-        start()
+        restart()
     }
 
     private func finish(generation finished: Int) {
@@ -93,10 +101,14 @@ public final class SupervisedPoller {
         let feature = loop.configuration.feature
         guard await waitForScheduledRetry(loop) else { return }
         if loop.configuration.initialDelay > .zero {
-            guard loop.supervisor.isAllowed(feature) else { return }
+            guard loop.supervisor.isAllowed(feature) || loop.supervisor.probeDelay(for: feature) != nil else { return }
             guard await sleep(loop.configuration.initialDelay, with: loop.configuration) else { return }
         }
         while !Task.isCancelled {
+            if let probeDelay = loop.supervisor.probeDelay(for: feature) {
+                guard await sleep(probeDelay, with: loop.configuration) else { return }
+                loop.supervisor.beginProbe(feature)
+            }
             guard loop.supervisor.isAllowed(feature) else { return }
             let delay: Duration
             do {
@@ -107,7 +119,7 @@ public final class SupervisedPoller {
                 delay = loop.configuration.interval()
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
-                guard case .retry(let retryDelay) = loop.supervisor.report(error, for: feature) else { return }
+                guard case .retry(let retryDelay) = loop.supervisor.report(error, for: feature) else { continue }
                 delay = retryDelay
             }
             guard await sleep(delay, with: loop.configuration) else { return }

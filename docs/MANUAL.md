@@ -609,7 +609,7 @@ macOS also tells Beth about hangs (the window stops answering), crashes, heavy C
 
 ## When a part stops working
 
-Beth checks Slack on its own. If Slack fails for a short time (no network, a Slack outage), Beth tries again after 30 seconds, then 2 minutes, 10 minutes and 30 minutes. If Slack tells Beth to wait, Beth waits that long. After five failures in a row, Beth stops asking.
+Beth checks Slack on its own. If Slack fails for a short time (no network, a Slack outage), Beth tries again after 30 seconds, then 2 minutes, then every 5 minutes. If Slack tells Beth to wait, Beth waits that long. After five failures in a row, Beth says Slack has stopped, but still tries once every 5 minutes and carries on by itself when Slack answers again.
 
 If Slack rejects the token or the token is missing a permission, Beth stops at once. It does not keep asking Slack with a token that cannot work.
 
@@ -623,7 +623,7 @@ When Slack has stopped:
 
 Settings → Diagnostics → Feature health lists the parts Beth watches and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
 
-Beth watches its other background checks the same way: tasks, TMetric, calendar reminders, MCP widgets, Focus, Vacation Mode, Claude Code sessions, Insights and update checks. They also stop when Safe Mode pauses them, and **Resume** starts them again. Tasks and TMetric also stop after repeated failures or a rejected token. Update checks, calendar reminders, MCP widgets, Focus and sessions never stop on their own because of a failed check; they try again at the next time.
+Beth watches its other background checks the same way: tasks, TMetric, calendar reminders, MCP widgets, Focus, Vacation Mode, Claude Code sessions, Insights and update checks. They also stop when Safe Mode pauses them, and **Resume** starts them again. Tasks and TMetric also stop after repeated failures or a rejected token. After repeated failures they keep trying every 5 minutes; after a rejected token they wait for you. Update checks, calendar reminders, MCP widgets, Focus and sessions never stop on their own because of a failed check; they try again at the next time.
 
 ### The helper, the remote connector and MCP servers
 

@@ -68,6 +68,12 @@ public struct LaunchJournal: Sendable {
         }
     }
 
+    public func leave() throws {
+        try updateCurrent { phase in
+            if case .starting = phase { phase = .starting(nil) }
+        }
+    }
+
     public func markStable() throws {
         try updateCurrent { phase in
             if case .starting = phase { phase = .stable }

@@ -70,5 +70,6 @@ public final class StartupSequence {
         guard startedFeatures.insert(step.feature).inserted else { return }
         session.enter(step.feature)
         await step.start()
+        session.leave()
     }
 }

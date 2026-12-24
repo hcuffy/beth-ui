@@ -144,6 +144,7 @@ public final class TasksStore {
         isRefreshing = true
         defer { isRefreshing = false }
         load()
+        let previousStates = sourceStates
         var clients: [TaskSource: any TaskClient] = [:]
         for source in TaskSource.allCases {
             if let client = dependencies.makeClient(source) {
@@ -157,6 +158,10 @@ public final class TasksStore {
             }
         }
         let results = await Self.load(clients)
+        guard !Task.isCancelled else {
+            for source in clients.keys { sourceStates[source] = previousStates[source] }
+            throw CancellationError()
+        }
         var fresh: [WorkItem] = []
         var commented: [WorkItem] = []
         var changes: [WorkItemChange] = []

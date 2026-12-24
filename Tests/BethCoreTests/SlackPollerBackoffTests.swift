@@ -115,6 +115,17 @@ struct SlackPollerBackoffTests {
         #expect(!store.latestItems.isEmpty)
     }
 
+    @Test func aCancelledRefreshShowsNoError() async {
+        let client = ScriptedSlackClient(.failure(.transport(message: "cancelled")))
+        let store = store(client)
+        let refresh = Task { await store.refresh() }
+        refresh.cancel()
+        await refresh.value
+        #expect(client.callCount == 1)
+        #expect(store.state == .notConfigured)
+        #expect(supervisor.health(of: .slack) == .running)
+    }
+
     @Test func theStoreRegistersSlackAsSupervised() {
         let fresh = FeatureSupervisor.untracked()
         #expect(fresh.visibleFeatures.isEmpty)

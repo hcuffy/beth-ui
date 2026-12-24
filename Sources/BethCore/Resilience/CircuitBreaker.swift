@@ -4,22 +4,28 @@ public enum BreakerDecision: Equatable, Sendable {
 }
 
 public struct CircuitBreaker: Sendable {
-    private static let backoffLadder: [Duration] = [.seconds(30), .seconds(120), .seconds(600), .seconds(1800)]
+    private static let backoffLadder: [Duration] = [.seconds(30), .seconds(120), .seconds(300)]
     private static let transientFailureLimit = 5
+    private static let probeInterval: Duration = .seconds(300)
 
     private var failureCount = 0
     private var transientFailureCount = 0
     private var isOpen = false
+    private var isPermanent = false
 
     public init() {}
+
+    public var probeDelay: Duration? { isOpen && !isPermanent ? Self.probeInterval : nil }
 
     public mutating func recordSuccess() {
         failureCount = 0
         transientFailureCount = 0
         isOpen = false
+        isPermanent = false
     }
 
     public mutating func recordFailure(_ kind: FailureKind) -> BreakerDecision {
+        if kind == .permanent { isPermanent = true }
         guard !isOpen else { return .open }
         failureCount = min(failureCount + 1, Self.backoffLadder.count)
         let step = Self.backoffLadder[failureCount - 1]

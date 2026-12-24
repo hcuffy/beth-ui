@@ -72,6 +72,8 @@ jobs:
         run: |
           echo "Signing secrets are not set. A release tag must be signed and notarized. Beta tags (v<version>-beta.<number>) may be unsigned." >&2
           exit 1
+      - name: Release test
+        run: make test-release
       - name: Compile before the signing identity is available
         run: make universal
       - name: Import the signing certificate
