@@ -59,3 +59,9 @@ public enum MuteDuration: CaseIterable, Sendable {
         }
     }
 }
+
+extension AppSettings {
+    public var quietHours: QuietHours {
+        QuietHours(isEnabled: quietHoursEnabled, startMinute: quietHoursStartMinute, endMinute: quietHoursEndMinute, mutedUntil: mutedUntil)
+    }
+}

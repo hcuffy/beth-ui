@@ -5,7 +5,7 @@ public struct FocusStoreDependencies: Sendable {
     public var makeClient: @MainActor @Sendable () -> (any SlackDirectMessaging)?
     public var storage: FocusPendingStorage?
     public var now: @Sendable () -> Date = { Date() }
-    public var timeZone = TimeZone.current
+    public var timeZone = TimeZone.autoupdatingCurrent
     public var locale = Locale.current
     public var activeInterval = Duration.seconds(60)
     public var idleInterval = Duration.seconds(120)
@@ -86,6 +86,11 @@ public final class FocusStore {
     }
 
     public var isEnabled: Bool { settings.focusAutoReplyEnabled }
+
+    public var isYieldingToVacation: Bool {
+        let calendar = VacationSchedule.calendar(in: dependencies.timeZone)
+        return settings.vacation.isActive(at: dependencies.now(), calendar: calendar) && supervisor.isAllowed(.vacation)
+    }
     public var isActive: Bool { isEnabled || !pendingEntries.isEmpty }
     public var showsReminder: Bool { isReminderActive && !pendingEntries.isEmpty }
 
@@ -166,6 +171,11 @@ public final class FocusStore {
         channelBackoff.removeAll()
         channelScans.removeAll()
         context = nil
+    }
+
+    func holdFocusStart() {
+        focusStartedAt = dependencies.now()
+        persist()
     }
 
     func persist() {

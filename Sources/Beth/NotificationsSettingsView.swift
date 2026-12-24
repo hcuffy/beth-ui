@@ -33,6 +33,7 @@ struct NotificationsSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            VacationSettingsSection(coordinator: focusCoordinator.vacation)
             FocusSettingsSection(coordinator: focusCoordinator)
             SectionAlertsSettingsView(alerts: settings.alerts)
         }

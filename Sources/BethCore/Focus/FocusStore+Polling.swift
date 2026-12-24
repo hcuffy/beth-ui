@@ -25,6 +25,10 @@ extension FocusStore {
             let resolved = try await resolveContext(client)
             await removeAnswered(using: client, ownUserId: resolved.account.userId)
             guard isEnabled, !sendsAreBlocked else { return }
+            guard !isYieldingToVacation else {
+                holdFocusStart()
+                return
+            }
             try await replyToNewMessages(using: client, context: resolved)
         } catch {
             record(error)

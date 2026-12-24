@@ -63,6 +63,7 @@ struct SlackSearchChannelWire: Decodable, Equatable, Sendable {
     var name: String?
     var isIm: Bool?
     var isMpim: Bool?
+    var isExtShared: Bool?
 }
 
 struct SlackSearchMatchWire: Decodable, Equatable, Sendable {
@@ -71,6 +72,10 @@ struct SlackSearchMatchWire: Decodable, Equatable, Sendable {
     var username: String?
     var text: String?
     var permalink: String?
+    var botId: String?
+    var appId: String?
+    var subtype: String?
+    var threadTs: String?
     var channel: SlackSearchChannelWire
 }
 

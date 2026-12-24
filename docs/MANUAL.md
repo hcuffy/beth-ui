@@ -55,6 +55,7 @@ Click the Beth icon in the menu bar to open a compact panel. Agents always come 
 - Your TMetric timer, with Start and Stop
 - Unread Slack messages
 - The Focus auto-reply switch, with its status (when Slack is set up)
+- The Vacation Mode switch, with its status. While it is on, the switch is orange with an umbrella, so you always see it (when Slack is set up)
 - Pinned MCP widgets
 
 A number next to the menu bar icon shows how many Inbox items you have not seen yet. It goes down when you open an item or mark it done. It is hidden when there are none, and shows "99+" above 99.
@@ -335,9 +336,32 @@ GitHub and GitLab can also use a different server if you are not on github.com o
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply (see below).
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply and Vacation Mode (see below).
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
+
+### Vacation Mode
+
+Turn on "Vacation Mode" in the menu bar panel or in Settings → Notifications, above Focus. It is off by default and stays on, even after you quit and open Beth again, until you turn it off or your return date starts. While it is on, the menu bar panel shows the switch in orange with an umbrella, and the main window shows a banner with a "Turn off" button.
+
+While Vacation Mode is on, Beth answers new Slack messages for you, sent as you:
+
+- Each new one-to-one message gets your away note in the same chat.
+- Each new message that mentions you in a channel or a group message gets your away note as a reply in the thread of that message.
+
+Beth answers each person once, and each thread once. Follow-up messages in the same chat or thread get no second reply. If you turn Vacation Mode off and on again, Beth forgets who it answered, so everyone can get one new reply. Beth only answers messages that arrive after you turned Vacation Mode on, and not when you already answered yourself. It does not answer bots, Slackbot, system messages, your own messages, or chats and channels shared with people outside your workspace.
+
+In Settings → Notifications, under Vacation Mode:
+
+- "Away message" is the note. Leave it empty for "I'm currently on vacation and away from Slack." It holds at most 500 characters on one line. "Use the default text" clears it.
+- "Say when I am back" adds your return date to the note, for example "I'm currently on vacation and away from Slack. I'll be back on Monday, 5 January 2026." The date follows your Mac's region settings. You can pick tomorrow or any later day.
+- The preview shows the exact note, with the date when you turned that on.
+
+With a return date, Vacation Mode turns itself off when that day starts, at midnight on your Mac. Beth saves the day itself, for example 5 January, not a moment in time. If you travel to another time zone, the day stays 5 January, in the reply and for the switch-off, and midnight is the midnight of the time zone your Mac is in. For a return date of Monday, Beth answers until Sunday night and is off on Monday morning, so nobody gets an away note after you are back. Beth checks every minute, and also when it starts, so this also works if Beth was closed on that day. If you turn "Say when I am back" off, Vacation Mode keeps running until you turn it off. You cannot turn Vacation Mode on while the return date is today or earlier.
+
+If Focus auto-reply is on too, Vacation Mode answers and Focus stays quiet, so nobody gets two replies. Focus answers again after Vacation Mode ends, but only to messages that arrive after that. Messages that came during your vacation do not get a Focus reply.
+
+Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. Without `chat:write` it sends nothing and says so in the panel and in Settings. Without `search:read` it still answers one-to-one messages and shows a note that mentions need that scope; the status keeps counting replies. "Check again" tries mentions again after you add the scope. "Check again" does not skip a wait that Beth set after a failed send or a Slack rate limit. After you fix a Slack problem, press "Check again". Safe Mode pauses Vacation Mode, so it sends nothing until you press Resume. Beth saves who it answered (chat and thread ids and times, no message text) in `vacation.json` under `~/Library/Application Support/Beth/`, and removes it when Vacation Mode turns off.
 
 ### Focus auto-reply
 
@@ -522,7 +546,7 @@ Settings is a section in the main window. Open it from the sidebar, the menu bar
 - Workspace: terminal appearance and font size, projects folder and how deep to look, protected branches, and the editor Beth opens projects in.
 - Agents: monitoring, the terminal app, Claude Code hooks and the agent notification switch.
 - Models: an optional Claude model for launched sessions and for background runs, and the AI features: AI resolve in the conflict resolver and the Ask Claude tab on tasks.
-- Notifications: the notification permission notice, notification switches, quiet hours, a test notification, Focus auto-reply (with its reply text and spoken reminders) and Silence for each section.
+- Notifications: the notification permission notice, notification switches, quiet hours, a test notification, Vacation Mode (with its away message, return date and preview), Focus auto-reply (with its reply text and spoken reminders) and Silence for each section.
 - Calendar: reminders, lead time and which calendars to include.
 - Voice: voice input, push-to-talk key, language and permissions.
 - Insights: the on/off switch, sources, schedule, folders and Privacy Guard.
@@ -545,7 +569,7 @@ Tokens and other secrets live in the macOS Keychain, the password store on your 
 
 Do not delete the `beth.vault` item unless you want to lose every saved token at once. To remove one token, use the Remove button in Settings → Accounts. Beth then rewrites the item without that token.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`) are saved under `~/Library/Application Support/Beth/`.
 
 ## Updates
 
@@ -595,7 +619,7 @@ When Slack has stopped:
 
 Settings → Diagnostics → Feature health lists the parts Beth watches and any part that is paused or stopped. It says if each one is running, trying again, stopped or paused. **Resume** starts a stopped or paused part again. **Copy report** is there when Beth has a report for it.
 
-Beth watches its other background checks the same way: tasks, TMetric, calendar reminders, MCP widgets, Focus, Claude Code sessions, Insights and update checks. They also stop when Safe Mode pauses them, and **Resume** starts them again. Tasks and TMetric also stop after repeated failures or a rejected token. Update checks, calendar reminders, MCP widgets, Focus and sessions never stop on their own because of a failed check; they try again at the next time.
+Beth watches its other background checks the same way: tasks, TMetric, calendar reminders, MCP widgets, Focus, Vacation Mode, Claude Code sessions, Insights and update checks. They also stop when Safe Mode pauses them, and **Resume** starts them again. Tasks and TMetric also stop after repeated failures or a rejected token. Update checks, calendar reminders, MCP widgets, Focus and sessions never stop on their own because of a failed check; they try again at the next time.
 
 ### The helper, the remote connector and MCP servers
 
@@ -684,7 +708,7 @@ Beth always opens to the menu bar, also after a crash. It never stops at a quest
 | What happened | What Beth does |
 | --- | --- |
 | One failed start | Pauses only the part that was starting, if Beth knows which one |
-| Two failed starts in a row | Safe Mode: pauses Slack, tasks, TMetric, calendar, MCP servers and widgets, the remote connector, Focus, Insights, plugins and voice |
+| Two failed starts in a row | Safe Mode: pauses Slack, tasks, TMetric, calendar, MCP servers and widgets, the remote connector, Focus, Vacation Mode, Insights, plugins and voice |
 | Three failed starts in a row | Pauses more: only updates and the terminal start by themselves |
 | Four or more | The same, and Beth suggests resetting your settings. It never resets them by itself |
 

@@ -54,6 +54,7 @@ public final class AppSettings {
     @ObservationIgnored public let insights: InsightsSettings
     @ObservationIgnored public let tasks: TaskSettings
     @ObservationIgnored public let focusReply: FocusReplySettings
+    @ObservationIgnored public let vacation: VacationSettings
     @ObservationIgnored public let alerts: SectionAlertSettings
     @ObservationIgnored public let ignoredProjects: IgnoredProjectSettings
     @ObservationIgnored public let preferences: AppPreferences
@@ -112,10 +113,6 @@ public final class AppSettings {
 
     public var mutedUntil: Date? {
         didSet { userDefaults.set(mutedUntil, forKey: Self.mutedUntilKey) }
-    }
-
-    public var quietHours: QuietHours {
-        QuietHours(isEnabled: quietHoursEnabled, startMinute: quietHoursStartMinute, endMinute: quietHoursEndMinute, mutedUntil: mutedUntil)
     }
 
     public var notifyOnSlack: Bool {
@@ -202,6 +199,7 @@ public final class AppSettings {
         insights = InsightsSettings(userDefaults: userDefaults)
         tasks = TaskSettings(userDefaults: userDefaults)
         focusReply = FocusReplySettings(userDefaults: userDefaults)
+        vacation = VacationSettings(userDefaults: userDefaults)
         alerts = SectionAlertSettings(userDefaults: userDefaults)
         ignoredProjects = IgnoredProjectSettings(userDefaults: userDefaults)
         preferences = AppPreferences(userDefaults: userDefaults)

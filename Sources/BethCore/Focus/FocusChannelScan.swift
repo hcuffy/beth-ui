@@ -17,6 +17,23 @@ struct FocusChannelFetch {
     var since: String
 }
 
+struct FocusScanWindow {
+    var startedAt: Date
+    var now: Date
+}
+
+enum FocusChannelPlanner {
+    static func due(_ channels: [SlackDirectChannel], scans: [String: FocusChannelScan], window: FocusScanWindow) -> [FocusChannelFetch] {
+        let startedValue = window.startedAt.timeIntervalSince1970
+        return channels.compactMap { channel in
+            let scan = scans[channel.id]
+            if let scan, scan.isFresh(for: channel, now: window.now) { return nil }
+            let floor = max(startedValue, scan?.lastMessageValue ?? 0)
+            return FocusChannelFetch(channel: channel, since: String(format: "%.6f", floor))
+        }
+    }
+}
+
 extension FocusStore {
     static let maximumPendingEntries = 50
     nonisolated static let sendScope = "chat:write"
@@ -26,14 +43,7 @@ extension FocusStore {
     }
 
     func channelsDueForScan(_ channels: [SlackDirectChannel], startedAt: Date) -> [FocusChannelFetch] {
-        let current = dependencies.now()
-        let startedValue = startedAt.timeIntervalSince1970
-        return channels.compactMap { channel in
-            let scan = channelScans[channel.id]
-            if let scan, scan.isFresh(for: channel, now: current) { return nil }
-            let floor = max(startedValue, scan?.lastMessageValue ?? 0)
-            return FocusChannelFetch(channel: channel, since: String(format: "%.6f", floor))
-        }
+        FocusChannelPlanner.due(channels, scans: channelScans, window: FocusScanWindow(startedAt: startedAt, now: dependencies.now()))
     }
 
     func recordScan(of channel: SlackDirectChannel, messages: [SlackDirectMessage]) {

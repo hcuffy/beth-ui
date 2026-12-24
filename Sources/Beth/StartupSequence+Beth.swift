@@ -75,6 +75,7 @@ extension BethApp {
             },
             StartupStep(feature: .tmetric) { tmetricStore.accountsDidLoad() },
             StartupStep(feature: .focus) { focusCoordinator.start() },
+            StartupStep(feature: .vacation) { focusCoordinator.vacation.start() },
             StartupStep(feature: .calendar) { calendarCoordinator.start() },
         ]
     }

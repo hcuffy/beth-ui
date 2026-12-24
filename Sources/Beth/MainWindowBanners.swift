@@ -16,6 +16,7 @@ struct MainWindowBanners: View {
             UpdateBanner(store: updateStore)
             BethCommandInstallBanner(model: commandInstall)
             McpDiscoveryBanner(store: discoveryStore, tmetricStore: tmetricStore)
+            VacationActiveBanner(coordinator: focusCoordinator.vacation)
             FocusPendingBanner(coordinator: focusCoordinator)
         }
     }
