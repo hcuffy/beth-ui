@@ -6,6 +6,11 @@ extension TMetricStore {
         return .succeeded
     }
 
+    public func stopTimerOutcome() async -> StartTaskStepOutcome {
+        guard await stopTimer() else { return Self.startTimerOutcome(for: state) }
+        return .succeeded
+    }
+
     public nonisolated static func startTimerOutcome(for state: TMetricConnectionState) -> StartTaskStepOutcome {
         switch state {
         case .connected: .succeeded

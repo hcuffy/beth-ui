@@ -38,13 +38,7 @@ public struct CustomAccountsStorage: Sendable {
     }
 
     public func saveConfirmedCommands(_ hashes: Set<String>) throws {
-        let manager = FileManager.default
-        if !manager.fileExists(atPath: directory) {
-            try manager.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        }
-        let data = try JSONEncoder().encode(hashes.sorted())
-        try data.write(to: URL(fileURLWithPath: confirmedCommandsPath), options: .atomic)
-        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: confirmedCommandsPath)
+        try replace(confirmedCommandsPath, with: try JSONEncoder().encode(hashes.sorted()))
     }
 
     public func save(_ accounts: [CustomAccount]) throws {
@@ -61,8 +55,12 @@ public struct CustomAccountsStorage: Sendable {
         } catch {
             throw CustomAccountsError.writeFailed("\(error)")
         }
+        try replace(filePath, with: data)
+    }
+
+    private func replace(_ path: String, with data: Data) throws {
         let manager = FileManager.default
-        let temporaryPath = filePath + ".tmp"
+        let temporaryPath = path + ".tmp"
         do {
             if !manager.fileExists(atPath: directory) {
                 try manager.createDirectory(
@@ -72,7 +70,7 @@ public struct CustomAccountsStorage: Sendable {
             guard manager.createFile(atPath: temporaryPath, contents: data, attributes: [.posixPermissions: 0o600]) else {
                 throw CustomAccountsError.writeFailed("Could not create the temporary file.")
             }
-            guard rename(temporaryPath, filePath) == 0 else {
+            guard rename(temporaryPath, path) == 0 else {
                 throw CustomAccountsError.writeFailed(String(cString: strerror(errno)))
             }
         } catch let error as CustomAccountsError {

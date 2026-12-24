@@ -88,7 +88,9 @@ public final class TMetricStore {
     }
 
     public func confirmCommandAndRefresh() async {
-        if case .needsConfirmation(let line) = state { accounts.confirmCommandLine(line) }
+        if case .needsConfirmation(let line) = state, let account = linkedAccount, accounts.commandLineNeedingConfirmation(for: account) == line {
+            accounts.confirmCommandLine(for: account)
+        }
         await refreshTimer()
     }
 
@@ -145,16 +147,18 @@ public final class TMetricStore {
         return true
     }
 
-    public func stopTimer() async {
-        guard let service = prepareService() else { return }
+    @discardableResult
+    public func stopTimer() async -> Bool {
+        guard let service = prepareService() else { return false }
         do {
             _ = try await service.connect()
             try await service.stopTimer()
         } catch {
             state = .failed(message: Self.message(for: error))
-            return
+            return false
         }
         await refreshTimer()
+        return true
     }
 
     public func runTest() async {

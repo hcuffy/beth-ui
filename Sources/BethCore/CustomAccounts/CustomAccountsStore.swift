@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import Observation
 
@@ -136,18 +135,14 @@ public final class CustomAccountsStore {
     }
 
     public func commandLineNeedingConfirmation(for account: CustomAccount) -> String? {
-        guard case .mcp(let config) = account.kind, case .stdio(let command, let arguments, _) = config.transport else { return nil }
-        let line = McpCommandLine.display(command: command, arguments: arguments)
-        return confirmedCommandHashes.contains(Self.hash(line)) ? nil : line
+        guard let approval = CommandApproval(account: account) else { return nil }
+        return confirmedCommandHashes.contains(approval.hash) ? nil : approval.prompt
     }
 
-    public func confirmCommandLine(_ line: String) {
+    public func confirmCommandLine(for account: CustomAccount) {
+        guard let approval = CommandApproval(account: account) else { return }
         load()
-        confirmedCommandHashes.insert(Self.hash(line))
+        confirmedCommandHashes.insert(approval.hash)
         try? storage.saveConfirmedCommands(confirmedCommandHashes)
-    }
-
-    private static func hash(_ line: String) -> String {
-        SHA256.hash(data: Data(line.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

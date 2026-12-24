@@ -36,6 +36,10 @@ struct TMetricStoreTests {
         UserDefaults().removePersistentDomain(forName: fixture.suite)
     }
 
+    private func confirm(_ accounts: CustomAccountsStore) throws {
+        accounts.confirmCommandLine(for: try #require(accounts.accounts.first))
+    }
+
     private func addServer(to accounts: CustomAccountsStore) throws -> UUID {
         var draft = CustomAccountDraft(kind: .mcpStdio)
         draft.name = "tmetric"
@@ -81,7 +85,7 @@ struct TMetricStoreTests {
         defer { cleanUp(fixture) }
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
         await fixture.store.refreshTimer()
-        #expect(fixture.store.state == .needsConfirmation(commandLine: "node /path/to/server.js"))
+        #expect(fixture.store.state == .needsConfirmation(commandLine: "node /path/to/server.js\nEnvironment variables: TMETRIC_API_TOKEN"))
         #expect(fixture.client.calls.isEmpty)
         await fixture.store.confirmCommandAndRefresh()
         #expect(fixture.store.state == .connected(toolCount: 3))
@@ -92,7 +96,7 @@ struct TMetricStoreTests {
         let fixture = try makeFixture(answer: #"{"running":false,"timer":null}"#)
         defer { cleanUp(fixture) }
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
-        fixture.accounts.confirmCommandLine("node /path/to/server.js")
+        try confirm(fixture.accounts)
         await fixture.store.runTest()
         #expect(
             fixture.store.testResult
@@ -104,7 +108,7 @@ struct TMetricStoreTests {
         let fixture = try makeFixture(answer: "garbage")
         defer { cleanUp(fixture) }
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
-        fixture.accounts.confirmCommandLine("node /path/to/server.js")
+        try confirm(fixture.accounts)
         await fixture.store.refreshTimer()
         #expect(fixture.store.state == .failed(message: TMetricError.unreadableOutput.message))
     }
@@ -121,7 +125,7 @@ struct TMetricStoreTests {
         let fixture = try makeFixture(pollInterval: .milliseconds(50))
         defer { cleanUp(fixture) }
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
-        fixture.accounts.confirmCommandLine("node /path/to/server.js")
+        try confirm(fixture.accounts)
         fixture.store.viewerAppeared()
         fixture.store.viewerAppeared()
         #expect(await waitUntil { fixture.client.calls.count >= 2 })
@@ -138,7 +142,7 @@ struct TMetricStoreTests {
     private func linkedFixture(answer: String) throws -> Fixture {
         let fixture = try makeFixture(answer: answer)
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
-        fixture.accounts.confirmCommandLine("node /path/to/server.js")
+        try confirm(fixture.accounts)
         return fixture
     }
 
@@ -171,8 +175,16 @@ struct TMetricStoreTests {
     @Test func aStartedTimerIsNotReportedAsFailedWhenTheRefreshFails() async throws {
         let fixture = try linkedFixture(answer: "null")
         defer { cleanUp(fixture) }
-        fixture.client.answerAfterStart("garbage")
+        fixture.client.answer("garbage", after: TMetricService.startTimerTool)
         #expect(await fixture.store.startTimerOutcome(note: "ABC-1") == .succeeded)
+        #expect(fixture.store.state == .failed(message: TMetricError.unreadableOutput.message))
+    }
+
+    @Test func aStoppedTimerIsNotReportedAsFailedWhenTheRefreshFails() async throws {
+        let fixture = try linkedFixture(answer: "null")
+        defer { cleanUp(fixture) }
+        fixture.client.answer("garbage", after: TMetricService.stopTimerTool)
+        #expect(await fixture.store.stopTimerOutcome() == .succeeded)
         #expect(fixture.store.state == .failed(message: TMetricError.unreadableOutput.message))
     }
 

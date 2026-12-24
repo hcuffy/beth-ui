@@ -16,12 +16,12 @@ struct FocusReplyPronounTests {
         return FocusReplyTemplate.text(for: context)
     }
 
-    @Test func onlyHimAndHerExist() {
+    @Test func theyHimAndHerExist() {
         #expect(FocusReplyPronoun.allCases == [.them, .him, .her])
         #expect(FocusReplyPronoun.allCases.map(\.label) == ["They / them", "He / him", "She / her"])
     }
 
-    @Test func legacyAndUnknownStoredValuesFallBackToHim() throws {
+    @Test func unknownStoredValuesFallBackToThey() throws {
         for stored in ["they", "them", "", "nonsense", "HER "] {
             let defaults = try makeDefaults()
             defaults.set(stored, forKey: "focusReplyPronoun")

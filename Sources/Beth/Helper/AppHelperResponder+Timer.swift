@@ -9,8 +9,7 @@ extension AppHelperResponder {
             await store.refreshTimer()
             return Self.status(of: store)
         case .stop:
-            await store.stopTimer()
-            return Self.outcome(of: store, success: "Timer stopped.")
+            return Self.response(for: await store.stopTimerOutcome(), success: "Timer stopped.")
         case .start(let identifier):
             let note =
                 HelperMatching.task(identifier: identifier, in: dependencies.tasksCoordinator.store.items).map(TimerNote.make(for:))
@@ -22,10 +21,6 @@ extension AppHelperResponder {
     private static func status(of store: TMetricStore) -> HelperResponse {
         if case .connected = store.state { return .success([store.timer?.menuBarLine() ?? "No timer running."]) }
         return failure(for: store.state)
-    }
-
-    private static func outcome(of store: TMetricStore, success: String) -> HelperResponse {
-        response(for: TMetricStore.startTimerOutcome(for: store.state), success: success)
     }
 
     private static func response(for outcome: StartTaskStepOutcome, success: String) -> HelperResponse {

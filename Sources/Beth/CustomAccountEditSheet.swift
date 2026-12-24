@@ -121,7 +121,7 @@ struct CustomAccountEditSheet: View {
 
     private func confirmAndTest() {
         guard let submission = draft.build() else { return }
-        if let line = pendingCommandLine { store.confirmCommandLine(line) }
+        if pendingCommandLine != nil { store.confirmCommandLine(for: submission.account) }
         pendingCommandLine = nil
         runTest(submission)
     }

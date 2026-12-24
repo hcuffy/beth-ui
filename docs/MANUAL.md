@@ -435,7 +435,7 @@ You can also add or import servers later in Settings → Accounts, under Custom:
 - Add a custom MCP server, either a local program or an address on the network
 - Add a custom service if you only need to store a token
 
-When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart and asks again when the command changes.
+When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes, and lists the variable names. A new value for a secret you already stored does not ask again.
 
 You can test a server after you add it. A test checks that Beth can connect and list the server's tools.
 
@@ -573,7 +573,7 @@ Tokens and other secrets live in the macOS Keychain, the password store on your 
 
 Do not delete the `beth.vault` item unless you want to lose every saved token at once. To remove one token, use the Remove button in Settings → Accounts. Beth then rewrites the item without that token.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`), which server commands you confirmed (as hashes, `confirmed-commands.json`) are saved under `~/Library/Application Support/Beth/`.
 
 ## Updates
 
