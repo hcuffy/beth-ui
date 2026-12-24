@@ -12,20 +12,23 @@ public struct CircuitBreaker: Sendable {
     private var transientFailureCount = 0
     private var isOpen = false
     private var isPermanent = false
+    private var serverDelay: Duration = .zero
 
     public init() {}
 
-    public var probeDelay: Duration? { isOpen && !isPermanent ? Self.probeInterval : nil }
+    public var probeDelay: Duration? { isOpen && !isPermanent ? max(Self.probeInterval, serverDelay) : nil }
 
     public mutating func recordSuccess() {
         failureCount = 0
         transientFailureCount = 0
         isOpen = false
         isPermanent = false
+        serverDelay = .zero
     }
 
     public mutating func recordFailure(_ kind: FailureKind) -> BreakerDecision {
         if kind == .permanent { isPermanent = true }
+        if case .rateLimited(let seconds) = kind { serverDelay = .seconds(seconds ?? 0) } else { serverDelay = .zero }
         guard !isOpen else { return .open }
         failureCount = min(failureCount + 1, Self.backoffLadder.count)
         let step = Self.backoffLadder[failureCount - 1]

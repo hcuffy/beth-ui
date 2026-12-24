@@ -61,7 +61,7 @@ public final class SlackStore {
     }
 
     private var isFaulted: Bool {
-        supervisor.health(of: .slack).isFaulted
+        supervisor.health(of: .slack).isFaulted || supervisor.isProbing(.slack)
     }
 
     public func load() {

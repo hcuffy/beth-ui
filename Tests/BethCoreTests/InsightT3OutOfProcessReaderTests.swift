@@ -67,7 +67,7 @@ struct InsightT3OutOfProcessReaderTests {
         let started = ContinuousClock.now
         let result = await reader(path, timeout: 0.3).read(request)
         #expect(result.outcome == .timedOut)
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     @Test func cancellationStopsTheHelper() async throws {

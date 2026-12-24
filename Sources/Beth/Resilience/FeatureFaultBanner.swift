@@ -7,7 +7,7 @@ struct FeatureFaultBanner: View {
     @Environment(FeatureSupervisor.self) private var supervisor
 
     var body: some View {
-        if let report = supervisor.health(of: feature).faultReport {
+        if let report = supervisor.faultReport(for: feature) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
                 Text(verbatim: report.bannerText)

@@ -44,4 +44,14 @@ struct CircuitBreakerBackoffTests {
         #expect(decisions.last == .retry(after: .seconds(300)))
         #expect(!decisions.contains(.open))
     }
+
+    @Test(arguments: [(900, 900), (7, 300)])
+    func aRateLimitedProbeWaitsAtLeastTheServerDelay(seconds: Int, expected: Int) {
+        var breaker = CircuitBreaker()
+        for _ in 1...5 { _ = breaker.recordFailure(.transient) }
+        #expect(breaker.recordFailure(.rateLimited(seconds: seconds)) == .open)
+        #expect(breaker.probeDelay == .seconds(expected))
+        _ = breaker.recordFailure(.transient)
+        #expect(breaker.probeDelay == .seconds(300))
+    }
 }
