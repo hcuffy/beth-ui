@@ -1084,3 +1084,12 @@ Voice control mode, step 2 of 5.
 - "start timer <note>" and "stop timer" are confirm tier. Beth reads the timer before it shows the card and again after confirm, and refuses if it changed.
 - Undo stays one step. It restores done and snooze (also a new assignment or a completed Beth task) and removes an added task.
 - A task added by voice has the origin "Voice". Older versions show it as "Remote connector".
+
+## B112: Voice listening engine
+
+Voice control mode, step 3 of 5. No mode in the app yet.
+
+- `UtteranceEndpointer` ends a turn after 700 ms with unchanged text, or at 15 s. Only final text is returned. Pending partial text first asks for `finalize`; with no final result after 1 s the partial is dropped.
+- `VoiceControlSession` stops capture while suspended, so push-to-talk gets the microphone and Beth does not hear itself. An open confirmation or decision is restored on resume. It accepts English and German only, through `SpeechAnalyzer`.
+- A stream that ends, an `ended` event, or 3 s without an audio level is a failure, in both sessions. Push-to-talk then shows the error and drops the words, because a cut-off sentence must not run as a command. The heartbeat uses `SuspendingClock`, so Mac sleep does not count.
+- A device change builds a new `AVAudioEngine`, with 3 attempts 300 ms apart. Only when all fail is a fault reported.

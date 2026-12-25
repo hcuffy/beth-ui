@@ -35,16 +35,20 @@ actor OnDeviceRecognizerCapture: SpeechCapturing {
                 continuation.yield(.transcript(result.bestTranscription.formattedString, isFinal: result.isFinal))
                 if result.isFinal { continuation.finish() }
             } else if error != nil {
+                continuation.yield(.ended(.failed("Speech recognition stopped. Try again.")))
                 continuation.finish()
             }
         }
         let box = RequestBox(request: request)
         let tap = MicrophoneTap()
         do {
-            try tap.start { buffer in
-                continuation.yield(.level(MicrophoneTap.level(of: buffer)))
-                box.request.append(buffer)
-            }
+            try tap.start(
+                MicrophoneHandlers(
+                    buffer: { buffer in
+                        continuation.yield(.level(MicrophoneTap.level(of: buffer)))
+                        box.request.append(buffer)
+                    },
+                    failure: { continuation.yield(.ended($0)) }))
         } catch {
             continuation.finish()
             throw error

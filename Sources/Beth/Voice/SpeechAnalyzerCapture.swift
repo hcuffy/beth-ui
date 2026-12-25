@@ -2,7 +2,7 @@ import AVFoundation
 import BethCore
 import Speech
 
-actor SpeechAnalyzerCapture: SpeechCapturing {
+actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
     private struct Active {
         let analyzer: SpeechAnalyzer
         let tap: MicrophoneTap
@@ -18,6 +18,14 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
     }
 
     func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
+        try await start(language: language, contextualStrings: [])
+    }
+
+    func finalize() async {
+        try? await active?.analyzer.finalize(through: nil)
+    }
+
+    func start(language: SpeechLanguage, contextualStrings: [String]) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         guard SpeechTranscriber.isAvailable else { throw .onDeviceUnavailable(language) }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) else {
             throw .languageUnsupported(language)
@@ -33,6 +41,11 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let (audioStream, audio) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let (events, eventContinuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
+        if !contextualStrings.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = contextualStrings
+            try? await analyzer.setContext(context)
+        }
         do {
             try await analyzer.start(inputSequence: audioStream)
         } catch {
@@ -44,18 +57,21 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
                     eventContinuation.yield(.transcript(String(result.text.characters), isFinal: result.isFinal))
                 }
             } catch {
-                eventContinuation.yield(.transcript("", isFinal: true))
+                eventContinuation.yield(.ended(.failed("Speech recognition stopped. Try again.")))
             }
             eventContinuation.finish()
         }
         let tap = MicrophoneTap()
         let converters = ConverterCache(target: format)
         do {
-            try tap.start { buffer in
-                eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
-                guard let converted = converters.convert(buffer) else { return }
-                audio.yield(AnalyzerInput(buffer: converted))
-            }
+            try tap.start(
+                MicrophoneHandlers(
+                    buffer: { buffer in
+                        eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
+                        guard let converted = converters.convert(buffer) else { return }
+                        audio.yield(AnalyzerInput(buffer: converted))
+                    },
+                    failure: { eventContinuation.yield(.ended($0)) }))
         } catch {
             audio.finish()
             eventContinuation.finish()

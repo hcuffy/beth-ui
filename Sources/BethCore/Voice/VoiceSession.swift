@@ -11,6 +11,9 @@ public final class VoiceSession {
 
     @ObservationIgnored private let permissions: any VoicePermissionProviding
     @ObservationIgnored private let capture: any SpeechCapturing
+    @ObservationIgnored private let clock: VoiceClock
+    @ObservationIgnored private var heartbeat: MicrophoneHeartbeat
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var finalSegments: [String] = []
     @ObservationIgnored private var volatileSegment = ""
     @ObservationIgnored private var endRequested = false
@@ -19,10 +22,16 @@ public final class VoiceSession {
     @ObservationIgnored private var endTask: Task<Void, Never>?
     @ObservationIgnored private var isStarting = false
 
-    public init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, language: SpeechLanguage) {
+    public convenience init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, language: SpeechLanguage) {
+        self.init(permissions: permissions, capture: capture, configuration: VoiceSessionConfiguration(language: language))
+    }
+
+    public init(permissions: any VoicePermissionProviding, capture: any SpeechCapturing, configuration: VoiceSessionConfiguration) {
         self.permissions = permissions
         self.capture = capture
-        self.language = language
+        language = configuration.language
+        clock = configuration.clock
+        heartbeat = MicrophoneHeartbeat(now: configuration.clock.now())
     }
 
     public func press() {
@@ -75,6 +84,7 @@ public final class VoiceSession {
         endRequested = true
         guard phase == .listening else { return }
         phase = .finishing
+        watchTask?.cancel()
         await capture.stop()
         await consumeTask?.value
         consumeTask = nil
@@ -85,6 +95,7 @@ public final class VoiceSession {
         endRequested = true
         consumeTask?.cancel()
         consumeTask = nil
+        watchTask?.cancel()
         await capture.stop()
         resetTranscript()
         phase = .idle
@@ -117,11 +128,14 @@ public final class VoiceSession {
         do {
             let events = try await capture.start(language: language)
             phase = .listening
+            startWatching()
             consumeTask = Task { [weak self] in
                 for await event in events {
                     guard !Task.isCancelled else { break }
-                    self?.handle(event)
+                    if case .ended(let error) = event { await self?.stopEarly(error) } else { self?.handle(event) }
                 }
+                guard !Task.isCancelled else { return }
+                await self?.stopEarly(.microphoneStopped)
             }
             if endRequested { await end() }
         } catch {
@@ -133,9 +147,35 @@ public final class VoiceSession {
         }
     }
 
+    public func checkMicrophone() async {
+        guard phase == .listening, heartbeat.isDead(at: clock.now()) else { return }
+        await stopEarly(.microphoneStopped)
+    }
+
+    private func startWatching() {
+        heartbeat = MicrophoneHeartbeat(now: clock.now())
+        watchTask?.cancel()
+        watchTask = Task { [weak self, clock] in
+            while (try? await clock.sleep()) != nil, self != nil {
+                await self?.checkMicrophone()
+            }
+        }
+    }
+
+    private func stopEarly(_ error: VoiceError) async {
+        guard phase == .listening else { return }
+        phase = .failed(error.message)
+        level = 0
+        watchTask?.cancel()
+        consumeTask?.cancel()
+        consumeTask = nil
+        await capture.stop()
+    }
+
     private func handle(_ event: VoiceCaptureEvent) {
         switch event {
         case .level(let value):
+            heartbeat.beat(at: clock.now())
             level = value
         case .transcript(let text, let isFinal):
             if isFinal {
@@ -146,6 +186,8 @@ public final class VoiceSession {
             }
             transcript = (finalSegments + [volatileSegment]).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
                 .joined(separator: " ")
+        case .ended:
+            break
         }
     }
 

@@ -4,7 +4,7 @@ import Testing
 
 @testable import BethCore
 
-private final class FakePermissions: VoicePermissionProviding {
+final class FakePermissions: VoicePermissionProviding {
     let state: Mutex<VoicePermissions>
     let afterRequest: VoicePermissions
     let requests = Mutex(0)
@@ -23,7 +23,7 @@ private final class FakePermissions: VoicePermissionProviding {
     }
 }
 
-private final class FakeCapture: SpeechCapturing {
+final class FakeCapture: SpeechCapturing {
     let continuation = Mutex<AsyncStream<VoiceCaptureEvent>.Continuation?>(nil)
     let startError: VoiceError?
     let starts = Mutex(0)
@@ -58,10 +58,13 @@ private final class FakeCapture: SpeechCapturing {
 
 @MainActor
 struct VoiceSessionTests {
+    private let clock = FakeClock()
     private let granted = VoicePermissions(microphone: .granted, speechRecognition: .granted)
 
     private func session(_ permissions: FakePermissions, _ capture: FakeCapture) -> VoiceSession {
-        VoiceSession(permissions: permissions, capture: capture, language: .english)
+        VoiceSession(
+            permissions: permissions, capture: capture,
+            configuration: VoiceSessionConfiguration(language: .english, clock: clock.voiceClock))
     }
 
     private func hold(_ voice: VoiceSession) async {
