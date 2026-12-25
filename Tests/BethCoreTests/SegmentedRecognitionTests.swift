@@ -44,19 +44,31 @@ private final class FakeSegment: RecognitionSegment {
 private final class Segments: Sendable {
     let opened = Mutex<[FakeSegment]>([])
     let stuck: Set<Int>
-    let expiries: AsyncStream<Void>
-    private let expire: AsyncStream<Void>.Continuation
+    private let expiries = Mutex(0)
 
     init(stuck: Set<Int> = []) {
         self.stuck = stuck
-        (expiries, expire) = AsyncStream.makeStream(of: Void.self)
     }
 
     func open() -> FakeSegment {
         opened.withLock { list in
-            let segment = FakeSegment(isStuck: stuck.contains(list.count)) { self.expire.yield() }
+            let segment = FakeSegment(isStuck: stuck.contains(list.count)) { self.expiries.withLock { $0 += 1 } }
             list.append(segment)
             return segment
+        }
+    }
+
+    func deadline() async {
+        while !claimExpiry() {
+            do { try await Task.sleep(for: .milliseconds(1)) } catch { return }
+        }
+    }
+
+    private func claimExpiry() -> Bool {
+        expiries.withLock { pending in
+            guard pending > 0 else { return false }
+            pending -= 1
+            return true
         }
     }
 
@@ -74,10 +86,7 @@ private struct Recognition {
         self.segments = segments
         recognition = SegmentedRecognition(
             output: continuation,
-            deadline: {
-                var iterator = segments.expiries.makeAsyncIterator()
-                _ = await iterator.next()
-            },
+            deadline: { await segments.deadline() },
             open: { segments.open() })
         finals = Task {
             var heard: [String] = []
