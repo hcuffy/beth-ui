@@ -61,6 +61,24 @@ struct VoiceConfirmationStoreTests {
         #expect(store.take(.voice(utterance: 4)) == subject)
     }
 
+    @Test func returnGuardRestartsWhenThePanelBecomesKeyAgain() {
+        let store = pendingStore(focusOn)
+        clock.advance(5)
+        store.markKeyFocus()
+        clock.advance(0.59)
+        #expect(store.take(.returnKey) == nil)
+        clock.advance(0.02)
+        #expect(store.take(.returnKey) == focusOn)
+    }
+
+    @Test func keyFocusIsClaimedOncePerConfirmation() {
+        let store = pendingStore(focusOn)
+        #expect(store.claimKeyFocus())
+        #expect(!store.claimKeyFocus())
+        store.request(focusOn, effect: "Effect", utterance: 5)
+        #expect(store.claimKeyFocus())
+    }
+
     @Test func cancelDiscards() {
         let store = pendingStore(focusOn)
         store.cancel()

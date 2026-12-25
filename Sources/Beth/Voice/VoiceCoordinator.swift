@@ -13,13 +13,11 @@ final class VoiceCoordinator {
     @ObservationIgnored private var settings: AppSettings?
     @ObservationIgnored private var monitor: PushToTalkMonitor?
     @ObservationIgnored private var isKeyHeld = false
-    @ObservationIgnored private var dismissTask: Task<Void, Never>?
+    @ObservationIgnored private lazy var presenter = VoiceCapsulePresenter(session: session, confirmations: confirmations.store)
     @ObservationIgnored private let panel = VoiceCapsulePanel()
     @ObservationIgnored private weak var appModel: AppModel?
     @ObservationIgnored var openMainWindow: (() -> Void)?
     @ObservationIgnored private var textTarget: VoiceTextTarget?
-
-    private static let noticeSeconds: Duration = .seconds(5)
 
     init() {
         session = VoiceSession(permissions: SystemVoicePermissions(), capture: SpeechCaptureRouter(), language: .english)
@@ -31,9 +29,9 @@ final class VoiceCoordinator {
         self.settings = settings
         panel.actions = actions
         panel.onEscape = { [weak self] in self?.closeCapsule() }
+        panel.onBecomeKey = { [weak self] in self?.confirmations.store.markKeyFocus() }
         apply()
-        trackPhase()
-        trackConfirmation()
+        presenter.start(surface)
     }
 
     func attach(appModel: AppModel) {
@@ -84,7 +82,7 @@ final class VoiceCoordinator {
     private func press() {
         guard isEnabled, !isKeyHeld else { return }
         isKeyHeld = true
-        dismissTask?.cancel()
+        presenter.cancelAutoDismiss()
         textTarget = VoiceTextTarget.current()
         Task {
             if await permissions.current().access == .needsPrompt { NSApplication.shared.activate() }
@@ -169,57 +167,16 @@ final class VoiceCoordinator {
         return true
     }
 
-    private func trackPhase() {
-        withObservationTracking {
-            _ = session.phase
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.phaseChanged()
-                self?.trackPhase()
-            }
-        }
+    private func showPanel(takesKeyFocus: Bool) {
+        panel.show(VoiceCapsuleContent(session: session, confirmations: confirmations, takesKeyFocus: takesKeyFocus))
     }
 
-    private func showPanel() {
-        panel.show(session: session, confirmations: confirmations)
-    }
-
-    private func trackConfirmation() {
-        withObservationTracking {
-            _ = confirmations.store.pending
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.confirmationChanged()
-                self?.trackConfirmation()
-            }
-        }
-    }
-
-    private func confirmationChanged() {
-        if session.phase == .idle, confirmations.card == nil {
-            panel.hide()
-        } else {
-            showPanel()
-        }
-    }
-
-    private func phaseChanged() {
-        dismissTask?.cancel()
-        switch session.phase {
-        case .idle where confirmations.card == nil:
-            panel.hide()
-        case .review(let text) where handled(text):
-            break
-        case .notice:
-            showPanel()
-            dismissTask = Task { [weak self] in
-                try? await Task.sleep(for: Self.noticeSeconds)
-                guard !Task.isCancelled else { return }
-                self?.session.dismiss()
-            }
-        default:
-            showPanel()
-        }
-        VoiceAnnouncer.announce(session.phase)
+    private var surface: VoiceCapsulePresenter.Surface {
+        var surface = VoiceCapsulePresenter.Surface(
+            handleReview: { [weak self] text in self?.handled(text) ?? false },
+            show: { [weak self] takesKeyFocus in self?.showPanel(takesKeyFocus: takesKeyFocus) },
+            hide: { [weak self] in self?.panel.hide() })
+        surface.announce = { VoiceAnnouncer.announce($0) }
+        return surface
     }
 }

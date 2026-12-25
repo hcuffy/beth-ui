@@ -2,20 +2,21 @@ import BethCore
 import Foundation
 import Observation
 
+struct VoiceConfirmationHandlers {
+    var perform: @MainActor () -> Void
+    var cancel: @MainActor () -> Void = {}
+}
+
 @MainActor
 @Observable
 final class VoiceConfirmationController {
     let store = VoiceConfirmationStore()
     @ObservationIgnored private(set) var utterance = 0
-    @ObservationIgnored private var perform: (@MainActor () -> Void)?
+    @ObservationIgnored private var handlers: VoiceConfirmationHandlers?
     @ObservationIgnored private var undoLast: (@MainActor () -> Void)?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
-    var card: VoiceConfirmation? {
-        guard let pending = store.pending else { return nil }
-        if case .agentReply = pending.subject { return nil }
-        return pending
-    }
+    var card: VoiceConfirmation? { store.card }
 
     var isPending: Bool { store.pending != nil }
 
@@ -23,8 +24,8 @@ final class VoiceConfirmationController {
         utterance += 1
     }
 
-    func ask(_ subject: VoiceConfirmation.Subject, effect: String, perform: @escaping @MainActor () -> Void) {
-        self.perform = perform
+    func ask(_ subject: VoiceConfirmation.Subject, effect: String, handlers: VoiceConfirmationHandlers) {
+        self.handlers = handlers
         store.request(subject, effect: effect, utterance: utterance)
         VoiceAnnouncer.announce("\(effect) Say confirm or cancel.")
         expiry?.cancel()
@@ -37,7 +38,7 @@ final class VoiceConfirmationController {
 
     func confirm(_ input: VoiceConfirmation.Input) {
         guard store.take(input) != nil else { return }
-        let action = perform
+        let action = handlers?.perform
         clear()
         action?()
     }
@@ -66,13 +67,16 @@ final class VoiceConfirmationController {
     func handle(_ control: VoiceAction) {
         switch control {
         case .confirm: confirm(.voice(utterance: utterance))
-        case .cancel, .stopListening: cancel()
+        case .cancel, .stopListening:
+            let dismiss = handlers?.cancel
+            cancel()
+            dismiss?()
         default: break
         }
     }
 
     private func clear() {
-        perform = nil
+        handlers = nil
         expiry?.cancel()
         expiry = nil
     }

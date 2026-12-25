@@ -44,6 +44,24 @@ struct VoiceActionPlannerTests {
         #expect(VoiceActionPlanner.plan(for: .screenTask(task), state: state()) == .showScreen(task))
     }
 
+    @Test func aConfirmTierActionIsNeverPerformed() {
+        let actions: [VoiceAction] = [.setFocus(true), .setFocus(false), .setVacation(true), .setVacation(false)]
+        for action in actions {
+            #expect(action.risk == .confirm)
+            let current = state(isFocusEnabled: action == .setFocus(false), isVacationEnabled: action == .setVacation(false))
+            #expect(needsConfirmation(action, current))
+        }
+    }
+
+    @Test func aChangedReturnDateStopsTheConfirm() {
+        var asked = state()
+        asked.vacationReturnText = "Monday"
+        var current = asked
+        #expect(VoiceActionPlanner.refusal(for: .setVacation(true), askedIn: asked, current: current) == nil)
+        current.vacationReturnText = "Friday"
+        #expect(VoiceActionPlanner.refusal(for: .setVacation(true), askedIn: asked, current: current) != nil)
+    }
+
     @Test func riskTiers() {
         #expect(VoiceAction.navigate(.inbox).risk == .immediate)
         #expect(VoiceAction.setTerminal(isVisible: true).risk == .undoable)

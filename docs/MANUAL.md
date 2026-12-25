@@ -415,11 +415,13 @@ Phrases you can say with "Run commands":
 - The exact title of a command palette item, such as "jump to waiting agent", "refresh tasks" or "close terminal tab". For a task or project, say the whole title.
 - "Turn focus on", "turn focus off", "turn vacation on" and "turn vacation off". "Focus" or "toggle focus" alone does nothing.
 
-Some things ask first. Focus, Vacation Mode, closing a terminal tab, starting Claude in a project and toggling the Dock icon show a card that says exactly what will happen. Let go of the key, then hold it again and say "confirm", or click Confirm. Return also works, after the card has been open for a moment. Say "cancel", "stop listening", press Esc or click Cancel to drop it. The card closes by itself after 15 seconds and nothing changes. Saying "turn focus on confirm" in one go does nothing.
+Some things ask first. Focus, Vacation Mode, closing a terminal tab, starting Claude in a project and toggling the Dock icon show a card that says exactly what will happen. Let go of the key, then hold it again and say "confirm", or click Confirm. Return also works while the card has keyboard focus, after a short moment. If you click somewhere else, Beth does not take the keyboard back; click the card first. Before it closes a terminal tab, the card names the tab, and Beth closes nothing if you switched to another one. Say "cancel", "stop listening", press Esc or click Cancel to drop it. The card closes by itself after 15 seconds and nothing changes. Saying "turn focus on confirm" in one go does nothing.
 
 Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insights data or resets or drops anything in git. Saying "add token" or "uninstall Beth" only opens the right screen.
 
-- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
+You can also reply to an agent, control the timer and speak German:
+
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
 - "Start timer" or "Stop timer", when a TMetric timer is linked. Beth asks for a note or a confirm first.
 - In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "starte Timer" or "antworte an <Agent>: weiter".
 

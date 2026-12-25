@@ -1068,7 +1068,7 @@ Voice control mode, step 1 of 5. Supersedes the part of B52 that rejected a sepa
 - `VoiceAction` is a closed enum. Each case has one `VoiceActionRisk`: immediate, undoable, confirm or screenOnly. ⌘K items get their tier from the allow-list `PaletteVoicePolicy`. An item without a tier never runs. This replaces the deny-list, which let every new item (and "focus" for Toggle Focus) run from voice.
 - The drift B52 feared is covered by `VoiceRiskCoverageTests`: it reads the palette source files and fails when an item id has no tier, or when `VoiceSection` or `VoiceSettingsTab` differ from the app's enums.
 - `VoiceGrammar` matches whole phrases only: control words, then grammar phrases, then exact palette titles. No match does nothing and never opens the palette. Ask Claude is typed, not spoken.
-- Focus and Vacation Mode need a confirmation in both directions. `VoiceConfirmation` expires after 15 s, needs a later utterance, and ignores Return for the first 600 ms. Agent replies accept "confirm" or a click, never Return (B83). The executor checks live state again before it acts.
+- Focus and Vacation Mode need a confirmation in both directions. `VoiceConfirmation` expires after 15 s, needs a later utterance, and ignores Return for 600 ms after the card appears or gets the keyboard again. The capsule takes the keyboard once per card. Closing a terminal tab is bound to the tab named on the card. Agent replies accept "confirm" or a click, never Return (B83). The executor checks live state again before it acts.
 - Screen-only actions only open a screen.
 - Still push-to-talk. No always-on microphone and no model fallback.
 

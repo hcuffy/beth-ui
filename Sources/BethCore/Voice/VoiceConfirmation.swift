@@ -20,6 +20,7 @@ public struct VoiceConfirmation: Equatable, Sendable {
     public let effect: String
     public let utterance: Int
     public let createdAt: Date
+    public internal(set) var keyedAt: Date?
 
     public var expiresAt: Date { createdAt.addingTimeInterval(Self.lifetime) }
 
@@ -36,7 +37,7 @@ public struct VoiceConfirmation: Equatable, Sendable {
         switch input {
         case .voice(let confirming): return confirming > utterance
         case .click: return true
-        case .returnKey: return acceptsReturnKey && date.timeIntervalSince(createdAt) >= Self.returnKeyGuard
+        case .returnKey: return acceptsReturnKey && date.timeIntervalSince(keyedAt ?? createdAt) >= Self.returnKeyGuard
         }
     }
 }

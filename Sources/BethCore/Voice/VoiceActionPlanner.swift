@@ -20,12 +20,19 @@ public enum VoiceActionPlan: Equatable, Sendable {
 public enum VoiceActionPlanner {
     public static func plan(for action: VoiceAction, state: VoiceLiveState) -> VoiceActionPlan {
         if let refusal = refusal(for: action, state: state) { return .refuse(refusal) }
-        switch action {
-        case .screenTask(let task): return .showScreen(task)
-        case .setFocus(let isOn): return .askConfirmation(effect: focusEffect(isOn))
-        case .setVacation(let isOn): return .askConfirmation(effect: vacationEffect(isOn, state: state))
-        case .navigate, .openSettings, .setTerminal, .confirm, .cancel, .undo, .stopListening: return .perform
+        switch action.risk {
+        case .screenOnly:
+            guard case .screenTask(let task) = action else { return .refuse("Beth does not do this by voice.") }
+            return .showScreen(task)
+        case .confirm: return .askConfirmation(effect: effect(of: action, state: state))
+        case .immediate, .undoable: return .perform
         }
+    }
+
+    public static func refusal(for action: VoiceAction, askedIn asked: VoiceLiveState, current: VoiceLiveState) -> String? {
+        if let refusal = refusal(for: action, state: current) { return refusal }
+        guard action == .setVacation(true), asked.vacationReturnText != current.vacationReturnText else { return nil }
+        return "The return date changed. Say the command again."
     }
 
     public static func refusal(for action: VoiceAction, state: VoiceLiveState) -> String? {
@@ -40,6 +47,14 @@ public enum VoiceActionPlanner {
             return state.canEnableVacation ? nil : "The return date has passed. Pick a new one first."
         default:
             return nil
+        }
+    }
+
+    private static func effect(of action: VoiceAction, state: VoiceLiveState) -> String {
+        switch action {
+        case .setFocus(let isOn): focusEffect(isOn)
+        case .setVacation(let isOn): vacationEffect(isOn, state: state)
+        default: "Run this command."
         }
     }
 

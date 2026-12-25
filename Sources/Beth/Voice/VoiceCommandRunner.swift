@@ -33,9 +33,10 @@ enum VoiceCommandRunner {
                     sessionId: targetId, paneId: snapshot.paneId ?? "", agentTitle: PaletteEntryBuilder.clean(snapshot.title),
                     detail: PaletteEntryBuilder.clean("\(snapshot.projectName) · \(snapshot.configLabel)"), message: message)
                 let appModel = context.appModel
-                VoiceCoordinator.shared.confirmations.ask(.agentReply(sessionId: targetId), effect: "Send this text to the agent.") {
-                    appModel.agentReplySendRequest += 1
-                }
+                let handlers = VoiceConfirmationHandlers(
+                    perform: { appModel.agentReplySendRequest += 1 }, cancel: { appModel.pendingAgentReply = nil })
+                VoiceCoordinator.shared.confirmations.ask(
+                    .agentReply(sessionId: targetId), effect: "Send this text to the agent.", handlers: handlers)
             }
         case .unknownAgent(let spoken):
             VoiceCoordinator.shared.announce(spoken.isEmpty ? "Beth did not hear which agent." : "No agent matches \"\(spoken)\".")

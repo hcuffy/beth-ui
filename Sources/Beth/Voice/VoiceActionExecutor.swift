@@ -19,10 +19,12 @@ struct VoiceActionExecutor {
     }
 
     func run(_ action: VoiceAction) {
-        switch VoiceActionPlanner.plan(for: action, state: liveState) {
+        let asked = liveState
+        switch VoiceActionPlanner.plan(for: action, state: asked) {
         case .perform: perform(action)
         case .askConfirmation(let effect):
-            confirmations.ask(.action(action), effect: effect) { performIfStillAllowed(action) }
+            let handlers = VoiceConfirmationHandlers(perform: { performIfStillAllowed(action, askedIn: asked) })
+            confirmations.ask(.action(action), effect: effect, handlers: handlers)
         case .showScreen(let task):
             show(section: task.section, tab: task.settingsTab)
             voice.announce("Beth does not do this by voice. Use the screen.")
@@ -37,17 +39,30 @@ struct VoiceActionExecutor {
         }
         switch PaletteVoicePolicy.risk(forItemId: item.id) {
         case .immediate, .undoable: performItem(item)
+        case .confirm where item.id == "action:close-tab": askToCloseTab(item)
         case .confirm:
-            confirmations.ask(.paletteItem(id: item.id, title: item.title), effect: PaletteVoicePolicy.effect(forItemTitle: item.title)) {
-                performItem(item)
-            }
+            let handlers = VoiceConfirmationHandlers(perform: { performItem(item) })
+            confirmations.ask(
+                .paletteItem(id: item.id, title: item.title), effect: PaletteVoicePolicy.effect(forItemTitle: item.title), handlers: handlers)
         case .screenOnly: voice.announce("Beth does not run \"\(item.title)\" by voice.")
         case nil: voice.announce("Beth cannot run that by voice.")
         }
     }
 
-    private func performIfStillAllowed(_ action: VoiceAction) {
-        if let reason = VoiceActionPlanner.refusal(for: action, state: liveState) {
+    private func askToCloseTab(_ item: PaletteItem) {
+        let store = context.opener.terminalStore
+        guard let target = VoiceTabClose(store: store) else {
+            voice.announce("No terminal tab is open.")
+            return
+        }
+        let handlers = VoiceConfirmationHandlers(perform: {
+            if let reason = target.close(in: store) { voice.announce(reason) }
+        })
+        confirmations.ask(.paletteItem(id: item.id, title: item.title), effect: target.effect, handlers: handlers)
+    }
+
+    private func performIfStillAllowed(_ action: VoiceAction, askedIn asked: VoiceLiveState) {
+        if let reason = VoiceActionPlanner.refusal(for: action, askedIn: asked, current: liveState) {
             voice.announce(reason)
         } else {
             perform(action)
@@ -62,7 +77,9 @@ struct VoiceActionExecutor {
         case .setFocus(let isOn): context.focus.store.setEnabled(isOn)
         case .setVacation(let isOn): context.focus.vacation.store.setEnabled(isOn)
         case .confirm: voice.announce("Nothing to confirm.")
-        case .cancel, .stopListening: confirmations.cancel()
+        case .cancel, .stopListening:
+            context.appModel.pendingAgentReply = nil
+            confirmations.cancel()
         case .undo: if !confirmations.undo() { voice.announce("Nothing to undo.") }
         case .screenTask: break
         }
@@ -80,8 +97,9 @@ struct VoiceActionExecutor {
     private func setTerminal(_ isVisible: Bool) {
         let store = context.opener.terminalStore
         guard store.isDrawerVisible != isVisible else { return }
+        let restore = store.drawerRestorer()
         store.toggleDrawer()
-        confirmations.rememberUndo { store.toggleDrawer() }
+        confirmations.rememberUndo(restore)
     }
 
     private func performItem(_ item: PaletteItem) {
@@ -97,8 +115,7 @@ struct VoiceActionExecutor {
     private func rememberUndo(forItemId id: String) {
         guard PaletteVoicePolicy.risk(forItemId: id) == .undoable else { return }
         if id == "action:toggle-terminal" {
-            let store = context.opener.terminalStore
-            confirmations.rememberUndo { store.toggleDrawer() }
+            confirmations.rememberUndo(context.opener.terminalStore.drawerRestorer())
         } else {
             let settings = context.settings
             let previous = settings.mutedUntil
