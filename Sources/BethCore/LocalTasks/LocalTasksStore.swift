@@ -59,10 +59,30 @@ public final class LocalTasksStore {
         return task
     }
 
-    public func complete(id: String) {
+    @discardableResult
+    public func complete(id: String) -> LocalTask? {
         load()
-        guard tasks.contains(where: { $0.id == id }) else { return }
-        try? persist(tasks.filter { $0.id != id })
+        guard let task = tasks.first(where: { $0.id == id }) else { return nil }
+        do {
+            try persist(tasks.filter { $0.id != id })
+        } catch {
+            return nil
+        }
+        return task
+    }
+
+    @discardableResult
+    public func restore(_ task: LocalTask) -> Bool {
+        load()
+        guard !tasks.contains(where: { $0.id == task.id }), tasks.count < LocalTaskValidator.maximumTasks else { return false }
+        var updated = tasks
+        updated.insert(task, at: Self.insertionIndex(of: task, in: updated))
+        do {
+            try persist(updated)
+        } catch {
+            return false
+        }
+        return true
     }
 
     private func persist(_ updated: [LocalTask]) throws(LocalTaskError) {

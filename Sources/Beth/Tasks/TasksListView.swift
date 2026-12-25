@@ -4,7 +4,6 @@ import SwiftUI
 struct TasksListView: View {
     let coordinator: TasksCoordinator
     @Bindable var appModel: AppModel
-    @State private var searchText = ""
 
     private var store: TasksStore { coordinator.store }
     private var taskSettings: TaskSettings { coordinator.settings.tasks }
@@ -52,7 +51,7 @@ struct TasksListView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Search tasks", text: $searchText)
+                TextField("Search tasks", text: $appModel.filters.tasks)
                     .textFieldStyle(.plain)
             }
             .padding(8)
@@ -89,7 +88,7 @@ struct TasksListView: View {
 
     @ViewBuilder
     private var content: some View {
-        let found = appModel.tasksScope.apply(to: store.filtered(matching: searchText))
+        let found = appModel.tasksScope.apply(to: store.filtered(matching: appModel.filters.tasks))
         let matching = appModel.taskFilter.apply(to: found, rules: taskSettings.labelRules)
         if matching.isEmpty && !found.isEmpty {
             filteredOutState
@@ -123,8 +122,8 @@ struct TasksListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            ContentUnavailableView.search(text: searchText)
+        if !appModel.filters.tasks.trimmingCharacters(in: .whitespaces).isEmpty {
+            ContentUnavailableView.search(text: appModel.filters.tasks)
         } else if store.isRefreshing && store.lastRefresh == nil {
             ProgressView("Loading tasks")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -23,6 +23,11 @@ public struct InboxIssueObservation: Sendable {
     }
 }
 
+private struct MarkedAssignment {
+    let issueId: String
+    let previous: Date?
+}
+
 @MainActor
 @Observable
 public final class InboxStore {
@@ -32,6 +37,7 @@ public final class InboxStore {
     @ObservationIgnored private let storage: InboxTriageStorage?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored private var markedAssignments: [String: MarkedAssignment] = [:]
     private static let refreshAge: TimeInterval = 24 * 60 * 60
 
     public init(storage: InboxTriageStorage? = nil, now: @escaping () -> Date = { Date() }) {
@@ -115,6 +121,7 @@ public final class InboxStore {
         load()
         guard entry.reason != .focusPending else { return }
         if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
+            markedAssignments[entry.id] = MarkedAssignment(issueId: item.id, previous: memory.knownIssues[item.id])
             memory.knownIssues[item.id] = now()
             persist()
             return
@@ -130,7 +137,10 @@ public final class InboxStore {
 
     public func restore(id: String) {
         load()
-        guard memory.records.removeValue(forKey: id) != nil else { return }
+        let removed = memory.records.removeValue(forKey: id) != nil
+        let marked = markedAssignments.removeValue(forKey: id)
+        if let marked { memory.knownIssues[marked.issueId] = marked.previous }
+        guard removed || marked != nil else { return }
         persist()
     }
 

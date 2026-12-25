@@ -4,7 +4,6 @@ import SwiftUI
 struct PluginsListView: View {
     let services: PluginsServices
     @Bindable var appModel: AppModel
-    @State private var searchText = ""
 
     private var store: PluginsStore { services.store }
 
@@ -25,7 +24,7 @@ struct PluginsListView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Search plugins and skills", text: $searchText)
+                TextField("Search plugins and skills", text: $appModel.filters.plugins)
                     .textFieldStyle(.plain)
                 Button {
                     Task { await store.refresh() }
@@ -51,10 +50,10 @@ struct PluginsListView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let folder = store.selectedFolder?.filtered(matching: searchText) {
+        if let folder = store.selectedFolder?.filtered(matching: appModel.filters.plugins) {
             if folder.plugins.isEmpty && folder.standaloneSkills.isEmpty && folder.marketplacePlugins.isEmpty && folder.errors.isEmpty {
-                if !searchText.isEmpty {
-                    ContentUnavailableView.search(text: searchText)
+                if !appModel.filters.plugins.isEmpty {
+                    ContentUnavailableView.search(text: appModel.filters.plugins)
                 } else {
                     emptyFolder
                 }

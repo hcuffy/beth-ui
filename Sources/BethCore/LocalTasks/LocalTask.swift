@@ -3,15 +3,30 @@ import Foundation
 public struct LocalTaskOrigin: Equatable, Sendable {
     public static let clientNameLimit = 40
     public static let genericTitle = "Remote connector"
+    public static let voiceTitle = "Voice"
     public static let remoteConnector = LocalTaskOrigin(clientName: nil)
+    public static let voice = LocalTaskOrigin(kind: .voice)
+
+    enum Kind: String {
+        case remoteConnector
+        case voice
+    }
 
     public let clientName: String?
+    let kind: Kind
+
+    private init(kind: Kind) {
+        self.kind = kind
+        clientName = nil
+    }
 
     public init(clientName: String?) {
+        kind = .remoteConnector
         self.clientName = clientName.flatMap(Self.cleanedClientName)
     }
 
     public var title: String {
+        if kind == .voice { return Self.voiceTitle }
         guard let clientName else { return Self.genericTitle }
         return "\(Self.genericTitle) (\(clientName))"
     }
@@ -31,6 +46,10 @@ extension LocalTaskOrigin: Codable {
 
     public init(from decoder: any Decoder) throws {
         if let keyed = try? decoder.container(keyedBy: CodingKeys.self) {
+            if try keyed.decodeIfPresent(String.self, forKey: .kind) == Kind.voice.rawValue {
+                self = .voice
+                return
+            }
             self.init(clientName: try keyed.decodeIfPresent(String.self, forKey: .clientName))
             return
         }
@@ -39,7 +58,7 @@ extension LocalTaskOrigin: Codable {
 
     public func encode(to encoder: any Encoder) throws {
         var keyed = encoder.container(keyedBy: CodingKeys.self)
-        try keyed.encode("remoteConnector", forKey: .kind)
+        try keyed.encode(kind.rawValue, forKey: .kind)
         try keyed.encodeIfPresent(clientName, forKey: .clientName)
     }
 }

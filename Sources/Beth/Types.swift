@@ -5,7 +5,12 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    var selection: SidebarSection = .inbox
+    var selection: SidebarSection = .inbox {
+        didSet {
+            if selection != oldValue, let left = VoiceSection(rawValue: oldValue.rawValue) { filters.clear(left) }
+        }
+    }
+    var filters = ViewFilters()
     var settingsTab: SettingsTab = .general
     var selectedProjectId: String?
     var selectedSessionId: String?

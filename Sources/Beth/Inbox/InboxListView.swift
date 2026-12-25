@@ -4,13 +4,12 @@ import SwiftUI
 struct InboxListView: View {
     let context: InboxContext
     @Bindable var appModel: AppModel
-    @State private var filterText = ""
     @State private var timerCandidate: WorkItem?
     @State private var isConfirmingTimerStop = false
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
-        let entries = InboxFilter.filtered(context.entries, matching: filterText)
+        let entries = context.filteredList.entries
         VStack(spacing: 0) {
             filterField
             InboxSourceNotice(status: context.status, openSettings: context.openAccountsSettings)
@@ -76,11 +75,11 @@ struct InboxListView: View {
             Image(systemName: "line.3.horizontal.decrease")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField("Filter (/)", text: $filterText)
+            TextField("Filter (/)", text: $appModel.filters.inbox)
                 .textFieldStyle(.plain)
                 .focused($isFilterFocused)
                 .onKeyPress(.escape) {
-                    filterText = ""
+                    appModel.filters.inbox = ""
                     isFilterFocused = false
                     return .handled
                 }
@@ -92,10 +91,10 @@ struct InboxListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if filterText.trimmingCharacters(in: .whitespaces).isEmpty {
+        if appModel.filters.inbox.trimmingCharacters(in: .whitespaces).isEmpty {
             InboxEmptyView(status: context.status, openSettings: context.openAccountsSettings)
         } else {
-            ContentUnavailableView.search(text: filterText)
+            ContentUnavailableView.search(text: appModel.filters.inbox)
         }
     }
 
@@ -136,29 +135,16 @@ struct InboxListView: View {
         }
         Divider()
         if entry.reason == .focusPending {
-            Button("I replied elsewhere, dismiss (E)") { triage(entry, in: entries) { context.markDone(entry) } }
+            Button("I replied elsewhere, dismiss (E)") { context.apply(.done, to: entry) }
             Button("I'll get to it later") { context.focus.store.deferReminder() }
         } else {
-            Button("Done (E)") { triage(entry, in: entries) { context.markDone(entry) } }
-            Button("Snooze 1 hour (H)") { triage(entry, in: entries) { context.store.snooze(entry, until: InboxSnooze.oneHour(from: Date())) } }
-            Button("Snooze until tomorrow") {
-                triage(entry, in: entries) {
-                    context.store.snooze(entry, until: InboxSnooze.tomorrowMorning(from: Date(), calendar: .current))
-                }
-            }
+            Button("Done (E)") { context.apply(.done, to: entry) }
+            Button("Snooze 1 hour (H)") { context.apply(.snoozeOneHour, to: entry) }
+            Button("Snooze until tomorrow") { context.apply(.snoozeTomorrow, to: entry) }
         }
         if context.canCopyLink(entry) {
             Button("Copy link") { context.copyLink(entry) }
         }
-    }
-
-    private func triage(_ entry: InboxEntry, in entries: [InboxEntry], action: () -> Void) {
-        let ordered = InboxSummary.sections(entries).flatMap(\.entries)
-        if appModel.selectedInboxId == entry.id, let index = ordered.firstIndex(where: { $0.id == entry.id }) {
-            let remaining = ordered.filter { $0.id != entry.id }
-            appModel.selectedInboxId = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
-        }
-        action()
     }
 
     private func handle(_ press: KeyPress, in entries: [InboxEntry]) -> KeyPress.Result {
@@ -172,34 +158,22 @@ struct InboxListView: View {
             return .handled
         }
         guard press.modifiers.isEmpty else { return .ignored }
-        switch press.characters {
-        case "j", "k":
-            appModel.selectedInboxId = InboxSummary.adjacentId(in: entries, from: appModel.selectedInboxId, offset: press.characters == "j" ? 1 : -1)
-            return .handled
-        case "e", "h", "s", "t":
-            guard let entry = selected(in: entries) else { return .ignored }
-            return perform(press.characters, on: entry, in: entries)
-        default:
-            break
+        if let command = InboxCommand(key: press.characters) {
+            return context.run(command) == nil ? .ignored : .handled
         }
-        guard press.key == .return, let entry = selected(in: entries) else { return .ignored }
-        context.open(entry)
-        return .handled
+        if press.characters == "s" || press.characters == "t" {
+            guard let entry = selected(in: entries) else { return .ignored }
+            return perform(press.characters, on: entry)
+        }
+        guard press.key == .return else { return .ignored }
+        return context.run(.open) == nil ? .ignored : .handled
     }
 
-    private func perform(_ key: String, on entry: InboxEntry, in entries: [InboxEntry]) -> KeyPress.Result {
+    private func perform(_ key: String, on entry: InboxEntry) -> KeyPress.Result {
         guard InboxKeyPolicy.allows(key: key, for: entry.reason) else { return .ignored }
-        switch key {
-        case "e":
-            triage(entry, in: entries) { context.markDone(entry) }
-        case "h":
-            triage(entry, in: entries) { context.store.snooze(entry, until: InboxSnooze.oneHour(from: Date())) }
-        case "s":
-            guard let item = context.workItem(of: entry) else { return .ignored }
-            context.tasks.beginStart(item)
-        default:
-            return toggleTimer(for: entry)
-        }
+        guard key == "s" else { return toggleTimer(for: entry) }
+        guard let item = context.workItem(of: entry) else { return .ignored }
+        context.tasks.beginStart(item)
         return .handled
     }
 

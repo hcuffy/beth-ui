@@ -19,6 +19,7 @@ struct PaletteContext {
     let pluginsStore: PluginsStore
     let connectionStatus: ConnectionStatus
     let focus: FocusCoordinator
+    let inbox: InboxContext
     let insightStore: InsightStore
     let openSettings: () -> Void
 

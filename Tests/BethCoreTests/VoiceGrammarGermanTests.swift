@@ -34,7 +34,7 @@ struct VoiceGrammarGermanTests {
     @Test func germanPaletteWords() {
         #expect(parse("Springe zum wartenden Agenten") == .paletteItem(Self.jumpWaiting))
         #expect(parse("Starte Timer") == .paletteItem(Self.startTimer))
-        #expect(parse("Stoppe den Timer") == .paletteItem(Self.stopTimer))
+        #expect(parse("Stoppe den Timer") == .action(.stopTimer))
         #expect(parse("start timer") == .paletteItem(Self.startTimer))
     }
 
