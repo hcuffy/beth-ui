@@ -17,7 +17,7 @@ struct VoiceActionExecutor {
         state.vacationReturnText = context.focus.vacation.store.returnDateText
         state.section = VoiceSection(rawValue: context.appModel.selection.rawValue)
         state.hasTMetric = context.services.hasTMetric
-        state.timer = timerState
+        state.timer = context.inbox.tmetric.voiceTimerState
         return state
     }
 
@@ -78,7 +78,7 @@ struct VoiceActionExecutor {
             return
         }
         Task {
-            await context.inbox.tmetric.refreshTimer()
+            guard await readTimer() else { return }
             performIfStillAllowed(action, askedIn: asked)
         }
     }

@@ -52,9 +52,12 @@ public struct InboxList: Equatable, Sendable {
     }
 }
 
+public typealias InboxUndo = @MainActor () -> String?
+
 public struct InboxCommandOutcome {
     public var selectedId: String?
-    public var undo: (@MainActor () -> Void)?
+    public var undo: InboxUndo?
+    public var failure: String?
 }
 
 @MainActor
@@ -114,37 +117,43 @@ public struct InboxCommandRunner {
 
     public func apply(_ command: InboxCommand, to entry: InboxEntry, in list: InboxList) -> InboxCommandOutcome? {
         guard command.changesEntry, InboxKeyPolicy.allows(key: command == .done ? "e" : "h", for: entry.reason) else { return nil }
-        let selectedId = list.selection(afterRemoving: entry)
-        return InboxCommandOutcome(selectedId: selectedId, undo: command == .done ? markDone(entry) : snooze(entry, command: command))
-    }
-
-    @discardableResult
-    public func markDone(_ entry: InboxEntry) -> (@MainActor () -> Void)? {
-        switch entry.content {
-        case .localTask(let task):
-            let localTasks = dependencies.localTasks
-            guard let removed = localTasks.complete(id: task.id) else { return nil }
-            return { localTasks.restore(removed) }
-        case .focusPending(let pending):
+        var outcome = InboxCommandOutcome(selectedId: list.selection(afterRemoving: entry))
+        switch (command, entry.content) {
+        case (.done, .localTask(let task)):
+            guard let removed = dependencies.localTasks.complete(id: task.id) else {
+                let failure = dependencies.localTasks.storageProblem ?? "Beth could not save the task as done."
+                return InboxCommandOutcome(selectedId: list.selectedId, failure: failure)
+            }
+            outcome.undo = restorer(for: removed)
+        case (.done, .focusPending(let pending)):
             dependencies.dismissFocus(pending)
-            return nil
-        case .agent, .workItem, .slack:
-            dependencies.inbox.markDone(entry)
-            return restorer(for: entry)
+        case (.done, _):
+            outcome.undo = restorer(for: dependencies.inbox.markDone(entry))
+        default:
+            outcome.undo = restorer(for: snooze(entry, command: command))
         }
+        return outcome
     }
 
-    private func snooze(_ entry: InboxEntry, command: InboxCommand) -> (@MainActor () -> Void) {
+    private func snooze(_ entry: InboxEntry, command: InboxCommand) -> InboxChange? {
         let now = dependencies.now()
         let until =
             command == .snoozeTomorrow
             ? InboxSnooze.tomorrowMorning(from: now, calendar: dependencies.calendar) : InboxSnooze.oneHour(from: now)
-        dependencies.inbox.snooze(entry, until: until)
-        return restorer(for: entry)
+        return dependencies.inbox.snooze(entry, until: until)
     }
 
-    private func restorer(for entry: InboxEntry) -> (@MainActor () -> Void) {
+    private func restorer(for task: LocalTask) -> InboxUndo {
+        let localTasks = dependencies.localTasks
+        return { localTasks.restore(task) ? nil : "Beth could not restore the task \"\(task.title)\"." }
+    }
+
+    private func restorer(for change: InboxChange?) -> InboxUndo? {
+        guard let change else { return nil }
         let inbox = dependencies.inbox
-        return { inbox.restore(id: entry.id) }
+        return {
+            inbox.revert(change)
+            return nil
+        }
     }
 }

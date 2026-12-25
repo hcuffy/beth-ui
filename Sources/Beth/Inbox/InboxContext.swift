@@ -158,7 +158,7 @@ struct InboxContext {
     }
 
     func markDone(_ entry: InboxEntry) {
-        commands.markDone(entry)
+        _ = commands.apply(.done, to: entry, in: filteredList)
     }
 
     func openInboxSection(openWindow: () -> Void) {

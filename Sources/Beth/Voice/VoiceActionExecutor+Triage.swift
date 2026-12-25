@@ -2,19 +2,20 @@ import BethCore
 import Foundation
 
 extension VoiceActionExecutor {
-    var timerState: VoiceTimerState {
-        let store = context.inbox.tmetric
-        guard store.hasLoadedTimer else { return .unknown }
-        return store.timer.map(VoiceTimerState.running) ?? .stopped
-    }
-
     func afterReadingTimer(_ then: @escaping @MainActor () -> Void) {
         let utterance = VoiceCoordinator.shared.confirmations.utterance
         Task {
-            if context.services.hasTMetric { await context.inbox.tmetric.refreshTimer() }
+            let isFresh = await readTimer()
             guard utterance == VoiceCoordinator.shared.confirmations.utterance else { return }
-            then()
+            if isFresh { then() }
         }
+    }
+
+    func readTimer() async -> Bool {
+        guard context.services.hasTMetric else { return true }
+        if await context.inbox.tmetric.readTimerFresh() { return true }
+        VoiceCoordinator.shared.announce("Beth could not read the timer.")
+        return false
     }
 
     func triage(_ command: InboxCommand) {
@@ -25,13 +26,26 @@ extension VoiceActionExecutor {
             return
         }
         let previous = list.selected
-        guard let outcome = inbox.run(command), let undo = outcome.undo else { return }
+        guard let outcome = inbox.run(command) else { return }
+        if let failure = outcome.failure {
+            VoiceCoordinator.shared.announce(failure)
+            return
+        }
+        guard let undo = outcome.undo else { return }
+        rememberTriageUndo(undo, selecting: previous?.id)
+        VoiceCoordinator.shared.announce(command == .done ? "Done." : "Snoozed.")
+    }
+
+    private func rememberTriageUndo(_ undo: @escaping InboxUndo, selecting id: String?) {
         let appModel = context.appModel
         VoiceCoordinator.shared.confirmations.rememberUndo {
-            undo()
-            appModel.selectedInboxId = previous?.id
+            if let problem = undo() {
+                VoiceCoordinator.shared.announce(problem)
+                rememberTriageUndo(undo, selecting: id)
+            } else {
+                appModel.selectedInboxId = id
+            }
         }
-        VoiceCoordinator.shared.announce(command == .done ? "Done." : "Snoozed.")
     }
 
     func setFilter(_ text: String) {
@@ -58,8 +72,8 @@ extension VoiceActionExecutor {
 
     func startTimer(_ note: String) {
         Task {
-            let started = await context.inbox.tmetric.startTimer(note: TimerNote.limited(note))
-            VoiceCoordinator.shared.announce(started ? "Timer started." : "The timer did not start.")
+            let result = await context.inbox.tmetric.switchTimer(note: TimerNote.limited(note))
+            VoiceCoordinator.shared.announce(result.notice)
         }
     }
 

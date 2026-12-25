@@ -23,9 +23,9 @@ public struct InboxIssueObservation: Sendable {
     }
 }
 
-private struct MarkedAssignment {
-    let issueId: String
-    let previous: Date?
+public enum InboxChange: Equatable, Sendable {
+    case record(id: String, previous: InboxTriageRecord?)
+    case knownIssue(id: String, previous: Date?)
 }
 
 @MainActor
@@ -37,7 +37,6 @@ public final class InboxStore {
     @ObservationIgnored private let storage: InboxTriageStorage?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var isLoaded = false
-    @ObservationIgnored private var markedAssignments: [String: MarkedAssignment] = [:]
     private static let refreshAge: TimeInterval = 24 * 60 * 60
 
     public init(storage: InboxTriageStorage? = nil, now: @escaping () -> Date = { Date() }) {
@@ -117,30 +116,38 @@ public final class InboxStore {
         persist()
     }
 
-    public func markDone(_ entry: InboxEntry) {
+    @discardableResult
+    public func markDone(_ entry: InboxEntry) -> InboxChange? {
         load()
-        guard entry.reason != .focusPending else { return }
+        guard entry.reason != .focusPending else { return nil }
         if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
-            markedAssignments[entry.id] = MarkedAssignment(issueId: item.id, previous: memory.knownIssues[item.id])
+            let change = InboxChange.knownIssue(id: item.id, previous: memory.knownIssues[item.id])
             memory.knownIssues[item.id] = now()
             persist()
-            return
+            return change
         }
-        record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
+        return record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
     }
 
-    public func snooze(_ entry: InboxEntry, until date: Date) {
+    @discardableResult
+    public func snooze(_ entry: InboxEntry, until date: Date) -> InboxChange? {
         load()
-        guard entry.reason != .focusPending else { return }
-        record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
+        guard entry.reason != .focusPending else { return nil }
+        return record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
     }
 
     public func restore(id: String) {
         load()
-        let removed = memory.records.removeValue(forKey: id) != nil
-        let marked = markedAssignments.removeValue(forKey: id)
-        if let marked { memory.knownIssues[marked.issueId] = marked.previous }
-        guard removed || marked != nil else { return }
+        guard memory.records.removeValue(forKey: id) != nil else { return }
+        persist()
+    }
+
+    public func revert(_ change: InboxChange) {
+        load()
+        switch change {
+        case .record(let id, let previous): memory.records[id] = previous
+        case .knownIssue(let id, let previous): memory.knownIssues[id] = previous
+        }
         persist()
     }
 
@@ -148,9 +155,11 @@ public final class InboxStore {
         items.filter { $0.kind == .issue && ($0.source == .github || $0.source == .gitlab) }
     }
 
-    private func record(_ record: InboxTriageRecord, for id: String) {
+    private func record(_ record: InboxTriageRecord, for id: String) -> InboxChange {
+        let change = InboxChange.record(id: id, previous: memory.records[id])
         memory.records[id] = record
         persist()
+        return change
     }
 
     private func persist() {
