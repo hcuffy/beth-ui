@@ -5,13 +5,10 @@ import Speech
 actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
     private struct Active {
         let tap: MicrophoneTap
-        let feed: SpeechAudioFeed
-        let setup: SpeechSegmentSetup
-        var segment: SpeechSegment
+        let recognition: SegmentedRecognition<SpeechSegment>
     }
 
     private var active: Active?
-    private var isRotating = false
 
     static func supports(_ language: SpeechLanguage) async -> Bool {
         guard SpeechTranscriber.isAvailable else { return false }
@@ -23,22 +20,7 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
     }
 
     func finalize() async {
-        guard !isRotating else { return }
-        isRotating = true
-        await Task { await self.rotate() }.value
-        isRotating = false
-    }
-
-    private func rotate() async {
-        guard let current = active else { return }
-        do {
-            guard let next = try await SpeechSegment.open(current.setup, feed: current.feed, after: current.segment) else { return }
-            guard active?.feed === current.feed else { return await next.close(reportingTo: current.feed) }
-            active?.segment = next
-            await current.segment.close(reportingTo: current.feed)
-        } catch {
-            current.feed.events.yield(.ended(.failed("Speech recognition stopped. Try again.")))
-        }
+        await active?.recognition.rotate()
     }
 
     func start(language: SpeechLanguage, contextualStrings: [String]) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
@@ -56,9 +38,11 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
         }
         await stop()
         let (events, eventContinuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
-        let feed = SpeechAudioFeed(sampleRate: format.sampleRate, events: eventContinuation)
         let setup = SpeechSegmentSetup(locale: locale, format: format, contextualStrings: contextualStrings)
-        guard let segment = try? await SpeechSegment.open(setup, feed: feed, after: nil) else {
+        let recognition = SegmentedRecognition(output: eventContinuation) { try await SpeechSegment.open(setup) }
+        do {
+            try await recognition.start()
+        } catch {
             throw .failed("Speech recognition could not be started.")
         }
         let tap = MicrophoneTap()
@@ -69,16 +53,14 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
                     buffer: { buffer in
                         eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
                         guard let converted = converters.convert(buffer) else { return }
-                        feed.send(converted)
+                        recognition.send(converted)
                     },
                     failure: { eventContinuation.yield(.ended($0)) }))
         } catch {
-            feed.finish()
-            eventContinuation.finish()
-            await segment.analyzer.cancelAndFinishNow()
+            await recognition.stop()
             throw error
         }
-        active = Active(tap: tap, feed: feed, setup: setup, segment: segment)
+        active = Active(tap: tap, recognition: recognition)
         return events
     }
 
@@ -86,10 +68,7 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
         guard let current = active else { return }
         active = nil
         current.tap.stop()
-        current.feed.finish()
-        await current.segment.close(reportingTo: current.feed)
-        await current.segment.reader.value
-        current.feed.events.finish()
+        await current.recognition.stop()
     }
 
     func installModel(for language: SpeechLanguage) async throws(VoiceError) {

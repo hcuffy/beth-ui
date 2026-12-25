@@ -100,6 +100,13 @@ public final class VoiceControlSession {
             halt(.failed(.microphoneStopped))
             return
         }
+        if timeline.isDraining {
+            if timeline.finishDraining(at: now) {
+                endpointer.reset()
+                finalize()
+            }
+            return
+        }
         guard state != .deciding else { return }
         switch endpointer.poll(at: now) {
         case .finalize:
@@ -138,8 +145,7 @@ public final class VoiceControlSession {
     }
 
     private func markBoundary() {
-        timeline.markBoundary()
-        finalize()
+        if timeline.markBoundary(at: clock.now()) { finalize() }
     }
 
     private func open() {
@@ -157,13 +163,8 @@ public final class VoiceControlSession {
         var permission = await permissions.current()
         if permission.access == .needsPrompt { permission = await permissions.request() }
         guard current == generation else { return }
-        switch permission.access {
-        case .ready: break
-        case .blocked(let block):
-            halt(.failed(.failed(block.message)))
-            return
-        case .needsPrompt:
-            halt(.failed(.failed("Voice needs microphone and speech recognition access before it can listen.")))
+        if let refusal = permission.listeningError {
+            halt(.failed(refusal))
             return
         }
         do {
@@ -205,6 +206,7 @@ public final class VoiceControlSession {
             heartbeat.beat(at: clock.now())
             level = value
             endpointer.hear(level: value, at: clock.now())
+            timeline.hear(level: value, at: clock.now())
         case .position(let position):
             timeline.advance(to: position)
         case .transcript(let text, let isFinal, let audio):

@@ -10,32 +10,18 @@ public struct VoiceAudioRange: Equatable, Sendable {
     }
 }
 
-public struct VoiceAudioTimeline: Sendable {
-    private var position: Duration = .zero
-    private var boundary: Duration = .zero
-
-    public init() {}
-
-    public mutating func advance(to position: Duration) {
-        self.position = position
-    }
-
-    public mutating func markBoundary() {
-        boundary = position
-    }
-
-    public func admitted(_ text: String, isFinal: Bool, audio: VoiceAudioRange?) -> String? {
-        guard let audio else { return text }
-        guard audio.end > boundary else { return nil }
-        return isFinal && audio.start < boundary ? "" : text
-    }
-}
-
 public enum VoiceCaptureEvent: Equatable, Sendable {
     case level(Double)
     case transcript(String, isFinal: Bool, audio: VoiceAudioRange? = nil)
     case position(Duration)
     case ended(VoiceError)
+}
+
+extension VoiceCaptureEvent {
+    func shifted(by offset: Duration) -> VoiceCaptureEvent {
+        guard case .transcript(let text, let isFinal, let audio?) = self else { return self }
+        return .transcript(text, isFinal: isFinal, audio: VoiceAudioRange(start: offset + audio.start, end: offset + audio.end))
+    }
 }
 
 public enum VoiceError: Error, Equatable, Sendable {
@@ -124,4 +110,14 @@ public enum VoicePhase: Equatable, Sendable {
     }
 
     public var isCapturing: Bool { self == .preparing || self == .listening }
+}
+
+extension VoicePermissions {
+    var listeningError: VoiceError? {
+        switch access {
+        case .ready: nil
+        case .blocked(let block): .failed(block.message)
+        case .needsPrompt: .failed("Voice needs microphone and speech recognition access before it can listen.")
+        }
+    }
 }

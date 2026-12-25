@@ -9,8 +9,8 @@ struct VoiceControlBoundaryTests {
     }
 
     private func drain(_ harness: ControlHarness) async {
-        harness.capture.send(.level(0.5))
-        _ = await waitUntil { harness.session.level == 0.5 }
+        harness.capture.send(.level(0.15))
+        _ = await waitUntil { harness.session.level == 0.15 }
     }
 
     @Test func speechFromBeforeAConfirmationOpenedCannotConfirmIt() async {
