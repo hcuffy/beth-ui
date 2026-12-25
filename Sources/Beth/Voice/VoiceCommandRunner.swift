@@ -4,17 +4,18 @@ import Foundation
 @MainActor
 enum VoiceCommandRunner {
     static func run(_ text: String, context: PaletteContext) {
-        if handleReply(text, context: context) { return }
-        let entries = PaletteEntryBuilder(context: context).entries()
+        let executor = VoiceActionExecutor(context: context)
         let language = VoiceCoordinator.shared.session.language
-        switch VoiceCommandMatcher.decide(text, items: entries.map(\.item), language: language) {
-        case .run(let item):
-            guard let entry = entries.first(where: { $0.item.id == item.id }) else { return }
-            entry.run()
-            VoiceCoordinator.shared.announce(item.title)
-        case .palette(let query, let selectedId):
-            context.appModel.paletteSeed = PaletteSeed(query: query, selectedId: selectedId)
-            context.appModel.isPaletteVisible = true
+        if let control = VoiceGrammar.control(text, language: language) {
+            executor.run(control)
+            return
+        }
+        if handleReply(text, context: context) { return }
+        let items = PaletteEntryBuilder(context: context).entries().map(\.item)
+        switch VoiceGrammar.parse(text, items: items, language: language) {
+        case .action(let action): executor.run(action)
+        case .paletteItem(let item): executor.run(item)
+        case .noMatch: VoiceCoordinator.shared.announce("Beth did not understand \"\(PaletteEntryBuilder.clean(text))\".")
         }
     }
 
@@ -31,6 +32,10 @@ enum VoiceCommandRunner {
                 context.appModel.pendingAgentReply = PendingAgentReply(
                     sessionId: targetId, paneId: snapshot.paneId ?? "", agentTitle: PaletteEntryBuilder.clean(snapshot.title),
                     detail: PaletteEntryBuilder.clean("\(snapshot.projectName) · \(snapshot.configLabel)"), message: message)
+                let appModel = context.appModel
+                VoiceCoordinator.shared.confirmations.ask(.agentReply(sessionId: targetId), effect: "Send this text to the agent.") {
+                    appModel.agentReplySendRequest += 1
+                }
             }
         case .unknownAgent(let spoken):
             VoiceCoordinator.shared.announce(spoken.isEmpty ? "Beth did not hear which agent." : "No agent matches \"\(spoken)\".")

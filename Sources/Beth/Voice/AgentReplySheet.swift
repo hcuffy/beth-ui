@@ -4,6 +4,7 @@ import SwiftUI
 struct AgentReplySheet: View {
     let reply: PendingAgentReply
     let coordinator: AgentCoordinator
+    let sendRequest: Int
     let close: () -> Void
     @State private var failure: String?
     @State private var isSending = false
@@ -43,6 +44,9 @@ struct AgentReplySheet: View {
         }
         .padding(16)
         .frame(width: 460)
+        .onChange(of: sendRequest) {
+            if !isSending { send() }
+        }
     }
 
     private func send() {

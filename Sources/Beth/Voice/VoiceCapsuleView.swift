@@ -3,11 +3,15 @@ import SwiftUI
 
 struct VoiceCapsuleView: View {
     let session: VoiceSession
+    let confirmations: VoiceConfirmationController
     let actions: VoiceCapsuleActions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let card = confirmations.card {
+                VoiceConfirmCard(confirmation: card, confirm: { actions.confirm(.click) }, cancel: actions.cancelConfirmation)
+            }
             content
         }
         .padding(16)

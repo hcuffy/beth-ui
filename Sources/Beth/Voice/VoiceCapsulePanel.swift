@@ -3,18 +3,24 @@ import BethCore
 import SwiftUI
 
 struct VoiceCapsuleActions {
+    var confirm: (VoiceConfirmation.Input) -> Void
+    var cancelConfirmation: () -> Void
     var close: () -> Void
     var copy: () -> Void
     var finish: () -> Void
     var installModel: () -> Void
     var openSettings: (VoiceBlock) -> Void
 
-    static var none: VoiceCapsuleActions { VoiceCapsuleActions(close: {}, copy: {}, finish: {}, installModel: {}, openSettings: { _ in }) }
+    static var none: VoiceCapsuleActions {
+        VoiceCapsuleActions(
+            confirm: { _ in }, cancelConfirmation: {}, close: {}, copy: {}, finish: {}, installModel: {}, openSettings: { _ in })
+    }
 }
 
 final class CapsuleWindow: NSPanel {
     var acceptsKeyboard = false
     var onEscape: (() -> Void)?
+    var onReturn: (() -> Void)?
 
     override var canBecomeKey: Bool { acceptsKeyboard }
 
@@ -23,6 +29,10 @@ final class CapsuleWindow: NSPanel {
     }
 
     override func keyDown(with event: NSEvent) {
+        if Self.returnKeyCodes.contains(event.keyCode), let onReturn {
+            if !event.isARepeat { onReturn() }
+            return
+        }
         guard event.keyCode == Self.escapeKeyCode, let onEscape else {
             super.keyDown(with: event)
             return
@@ -31,6 +41,7 @@ final class CapsuleWindow: NSPanel {
     }
 
     private static let escapeKeyCode: UInt16 = 53
+    private static let returnKeyCodes: Set<UInt16> = [36, 76]
 }
 
 @MainActor
@@ -42,10 +53,13 @@ final class VoiceCapsulePanel {
     private var panel: CapsuleWindow?
     private var hosting: NSHostingView<VoiceCapsuleView>?
 
-    func show(session: VoiceSession) {
-        let view = VoiceCapsuleView(session: session, actions: actions)
+    func show(session: VoiceSession, confirmations: VoiceConfirmationController) {
+        let view = VoiceCapsuleView(session: session, confirmations: confirmations, actions: actions)
+        let confirm = actions.confirm
+        let onReturn: (() -> Void)? = confirmations.card == nil ? nil : { confirm(.returnKey) }
         if let hosting, let panel {
             hosting.rootView = view
+            panel.onReturn = onReturn
             resize(panel, hosting)
             present(panel, for: session.phase)
             return
@@ -63,6 +77,7 @@ final class VoiceCapsulePanel {
         created.hidesOnDeactivate = false
         created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         created.onEscape = onEscape
+        created.onReturn = onReturn
         panel = created
         hosting = host
         resize(created, host)

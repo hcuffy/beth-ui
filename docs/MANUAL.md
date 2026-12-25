@@ -404,16 +404,26 @@ Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), spea
 What happens when you let go:
 
 - If the cursor was in a Beth text field or the terminal when you started, the words are typed there. Beth never presses Return for you.
-- Otherwise, with "Run commands" (the default), Beth looks for a clear match in the command palette. Say things like "open inbox", "jump to waiting agent" or "refresh tasks". Anything that changes something, such as Start task, still shows its confirm step. If the match is unclear, the palette opens with your words, so you can pick or ask Claude.
+- Otherwise, with "Run commands" (the default), Beth runs the command you said. The whole sentence must match. If it does not, Beth says it did not understand and does nothing. It does not open the command palette with your words.
 - With "Dictate only", Beth shows the text so you can copy it.
 
-More things you can say with "Run commands":
+Phrases you can say with "Run commands":
 
-- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
+- "Open inbox", "show tasks", "go to agents" and the same for every section.
+- "Open voice settings" and the same for every Settings tab.
+- "Show terminal" and "hide terminal". "Undo" puts the terminal or the notification mute back.
+- The exact title of a command palette item, such as "jump to waiting agent", "refresh tasks" or "close terminal tab". For a task or project, say the whole title.
+- "Turn focus on", "turn focus off", "turn vacation on" and "turn vacation off". "Focus" or "toggle focus" alone does nothing.
+
+Some things ask first. Focus, Vacation Mode, closing a terminal tab, starting Claude in a project and toggling the Dock icon show a card that says exactly what will happen. Let go of the key, then hold it again and say "confirm", or click Confirm. Return also works, after the card has been open for a moment. Say "cancel", "stop listening", press Esc or click Cancel to drop it. The card closes by itself after 15 seconds and nothing changes. Saying "turn focus on confirm" in one go does nothing.
+
+Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insights data or resets or drops anything in git. Saying "add token" or "uninstall Beth" only opens the right screen.
+
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
 - "Start timer" or "Stop timer", when a TMetric timer is linked. Beth asks for a note or a confirm first.
-- In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "starte Timer" or "antworte an <Agent>: weiter".
+- In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "starte Timer" or "antworte an <Agent>: weiter".
 
-Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, and commands open the palette instead.
+Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, but commands are not understood.
 
 While the capsule shows a message or a result, Esc or its Close button closes it; Esc in other windows is never taken. While you speak, use Cancel or tap the key. Errors and blocked messages stay until you close them, and VoiceOver announces each step (listening, finishing, what you said, errors).
 
