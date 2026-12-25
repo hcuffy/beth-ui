@@ -4,7 +4,7 @@ public struct ReminderFormatter: Sendable {
     public var locale: Locale
     public var timeZone: TimeZone
 
-    public init(locale: Locale = .current, timeZone: TimeZone = .current) {
+    public init(locale: Locale = .current, timeZone: TimeZone = .autoupdatingCurrent) {
         self.locale = locale
         self.timeZone = timeZone
     }
@@ -24,7 +24,7 @@ public struct ReminderFormatter: Sendable {
     }
 
     public func time(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: .current, timeZone: timeZone))
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: .autoupdatingCurrent, timeZone: timeZone))
     }
 
     public func relativeLabel(for event: CalendarEvent, now: Date) -> String {

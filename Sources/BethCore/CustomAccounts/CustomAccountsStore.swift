@@ -14,7 +14,7 @@ public final class CustomAccountsStore {
     @ObservationIgnored private let tester: CustomAccountTester
     @ObservationIgnored public var oauthSessions: (any McpOAuthSessionEnding)?
     @ObservationIgnored private var isLoaded = false
-    @ObservationIgnored private var confirmedCommandLines: Set<String> = []
+    @ObservationIgnored private var confirmedCommandHashes: Set<String> = []
 
     public init(storage: CustomAccountsStorage, secretStore: any SecretStore, tester: CustomAccountTester) {
         self.storage = storage
@@ -25,6 +25,7 @@ public final class CustomAccountsStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
+        confirmedCommandHashes = storage.loadConfirmedCommands()
         do {
             accounts = try migratingSecrets(try storage.load())
         } catch CustomAccountsError.secretFailed {
@@ -134,12 +135,14 @@ public final class CustomAccountsStore {
     }
 
     public func commandLineNeedingConfirmation(for account: CustomAccount) -> String? {
-        guard case .mcp(let config) = account.kind, case .stdio(let command, let arguments, _) = config.transport else { return nil }
-        let line = McpCommandLine.display(command: command, arguments: arguments)
-        return confirmedCommandLines.contains(line) ? nil : line
+        guard let approval = CommandApproval(account: account) else { return nil }
+        return confirmedCommandHashes.contains(approval.hash) ? nil : approval.prompt
     }
 
-    public func confirmCommandLine(_ line: String) {
-        confirmedCommandLines.insert(line)
+    public func confirmCommandLine(for account: CustomAccount) {
+        guard let approval = CommandApproval(account: account) else { return }
+        load()
+        confirmedCommandHashes.insert(approval.hash)
+        try? storage.saveConfirmedCommands(confirmedCommandHashes)
     }
 }

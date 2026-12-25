@@ -361,13 +361,13 @@ With a return date, Vacation Mode turns itself off when that day starts, at midn
 
 If Focus auto-reply is on too, Vacation Mode answers and Focus stays quiet, so nobody gets two replies. Focus answers again after Vacation Mode ends, but only to messages that arrive after that. Messages that came during your vacation do not get a Focus reply.
 
-Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. Without `chat:write` it sends nothing and says so in the panel and in Settings. Without `search:read` it still answers one-to-one messages and shows a note that mentions need that scope; the status keeps counting replies. "Check again" tries mentions again after you add the scope. "Check again" does not skip a wait that Beth set after a failed send or a Slack rate limit. After you fix a Slack problem, press "Check again". Safe Mode pauses Vacation Mode, so it sends nothing until you press Resume. Beth saves who it answered (chat and thread ids and times, no message text) in `vacation.json` under `~/Library/Application Support/Beth/`, and removes it when Vacation Mode turns off.
+Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. Without `chat:write` it sends nothing and says so in the panel and in Settings. Without `search:read` it still answers one-to-one messages and shows a note that mentions need that scope; the status keeps counting replies. "Check again" tries mentions again after you add the scope. "Check again" does not skip a wait that Beth set after a failed send or a Slack rate limit. After you fix a Slack problem, press "Check again". Safe Mode pauses Vacation Mode, so it sends nothing until you press Resume. The banner and the status then say that it is paused. Beth saves who it answered (chat and thread ids and times, no message text) in `vacation.json` under `~/Library/Application Support/Beth/`, and removes it when Vacation Mode turns off.
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify him. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify him. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify them. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify them. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
 
-You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is He / him or She / her (He / him is the default; an earlier They / them choice becomes He / him). It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "he's", "she's"), {object} (him, her) and {activity} (the task part, empty when "Include task name" is off). Your text is sent as you typed it, instead of the default sentence. Leave it empty, or only spaces, to use the default text; the field shows the default text while it is empty. "Use the default text" clears it. It holds at most 500 characters on one line, and the preview below it shows the result at once.
+You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is They / them, He / him or She / her (They / them is the default). It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "they're", "he's", "she's"), {object} (them, him, her) and {activity} (the task part, empty when "Include task name" is off). Your text is sent as you typed it, instead of the default sentence. Leave it empty, or only spaces, to use the default text; the field shows the default text while it is empty. "Use the default text" clears it. It holds at most 500 characters on one line, and the preview below it shows the result at once.
 
 Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace (if Slack cannot say whether someone is from outside, for example without the `users:read` scope, Beth does not answer them), and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
@@ -435,7 +435,7 @@ You can also add or import servers later in Settings → Accounts, under Custom:
 - Add a custom MCP server, either a local program or an address on the network
 - Add a custom service if you only need to store a token
 
-When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time.
+When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes, and lists the variable names. A new value for a secret you already stored does not ask again.
 
 You can test a server after you add it. A test checks that Beth can connect and list the server's tools.
 
@@ -573,7 +573,7 @@ Tokens and other secrets live in the macOS Keychain, the password store on your 
 
 Do not delete the `beth.vault` item unless you want to lose every saved token at once. To remove one token, use the Remove button in Settings → Accounts. Beth then rewrites the item without that token.
 
-Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`) are saved under `~/Library/Application Support/Beth/`.
+Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`), which server commands you confirmed (as hashes, `confirmed-commands.json`) are saved under `~/Library/Application Support/Beth/`.
 
 ## Updates
 
@@ -731,8 +731,6 @@ A paused part does not fetch or check anything by itself. Your saved data stays 
 
 These are planned, but not built yet. Details live in [`docs/PLAN.md`](PLAN.md).
 
-- Recovery after startup crashes: Beth will pause the part that keeps failing. The groundwork is in place, but nothing changes in the app yet.
-- The same stop-and-retry care for the other parts that check things in the background (tasks, TMetric, calendar and more). Only Slack has it today.
 - More tools for the remote connector
 - A list of Linear issues that are ready for you
 - A signed download or Homebrew install, so macOS does not warn the first time

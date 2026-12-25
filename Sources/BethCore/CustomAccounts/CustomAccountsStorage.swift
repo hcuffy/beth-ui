@@ -10,10 +10,12 @@ struct CustomAccountsDocument: Codable, Equatable {
 public struct CustomAccountsStorage: Sendable {
     private let directory: String
     private let filePath: String
+    private let confirmedCommandsPath: String
 
     public init(paths: BethSupportPaths = BethSupportPaths()) {
         directory = paths.directory
         filePath = paths.customAccounts
+        confirmedCommandsPath = paths.confirmedCommands
     }
 
     public func load() throws -> [CustomAccount] {
@@ -26,6 +28,17 @@ public struct CustomAccountsStorage: Sendable {
             throw CustomAccountsError.unsupportedVersion(document.version)
         }
         return document.accounts
+    }
+
+    public func loadConfirmedCommands() -> Set<String> {
+        guard let data = FileManager.default.contents(atPath: confirmedCommandsPath),
+            let hashes = try? JSONDecoder().decode([String].self, from: data)
+        else { return [] }
+        return Set(hashes)
+    }
+
+    public func saveConfirmedCommands(_ hashes: Set<String>) throws {
+        try replace(confirmedCommandsPath, with: try JSONEncoder().encode(hashes.sorted()))
     }
 
     public func save(_ accounts: [CustomAccount]) throws {
@@ -42,8 +55,12 @@ public struct CustomAccountsStorage: Sendable {
         } catch {
             throw CustomAccountsError.writeFailed("\(error)")
         }
+        try replace(filePath, with: data)
+    }
+
+    private func replace(_ path: String, with data: Data) throws {
         let manager = FileManager.default
-        let temporaryPath = filePath + ".tmp"
+        let temporaryPath = path + ".tmp"
         do {
             if !manager.fileExists(atPath: directory) {
                 try manager.createDirectory(
@@ -53,7 +70,7 @@ public struct CustomAccountsStorage: Sendable {
             guard manager.createFile(atPath: temporaryPath, contents: data, attributes: [.posixPermissions: 0o600]) else {
                 throw CustomAccountsError.writeFailed("Could not create the temporary file.")
             }
-            guard rename(temporaryPath, filePath) == 0 else {
+            guard rename(temporaryPath, path) == 0 else {
                 throw CustomAccountsError.writeFailed(String(cString: strerror(errno)))
             }
         } catch let error as CustomAccountsError {

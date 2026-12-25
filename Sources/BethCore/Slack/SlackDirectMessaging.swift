@@ -82,6 +82,6 @@ public struct SlackMentionMessage: Equatable, Sendable {
 }
 
 public protocol SlackVacationMessaging: SlackDirectMessaging {
-    func mentionMessages(ofUserId userId: String) async throws(SlackError) -> [SlackMentionMessage]
+    func mentionMessages(ofUserId userId: String, since: Date) async throws(SlackError) -> [SlackMentionMessage]
     func threadMessages(in channelId: String, rootTs: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage]
 }

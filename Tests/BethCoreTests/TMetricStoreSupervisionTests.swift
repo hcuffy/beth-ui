@@ -69,7 +69,7 @@ struct TMetricStoreSupervisionTests {
         draft.argumentEntries = [CustomDraftEntry(value: "/path/to/server.js")]
         try accounts.save(try #require(draft.build()))
         store.link(serverId: draft.id)
-        accounts.confirmCommandLine("node /path/to/server.js")
+        accounts.confirmCommandLine(for: try #require(accounts.accounts.first))
         try await body(store, client)
     }
 

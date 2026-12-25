@@ -77,8 +77,17 @@ public final class VacationStore {
 
     public var status: VacationStatus {
         guard isEnabled else { return .off }
+        guard supervisor.isAllowed(.vacation) else { return .paused }
         if let slackProblem { return .problem(slackProblem) }
         return .active(replies: replied.count)
+    }
+
+    public var bannerText: String {
+        guard status != .paused else {
+            return "Vacation Mode is paused. Beth is not answering Slack messages or mentions. Resume it to start again."
+        }
+        let until = returnDateText.map { " until \($0)" } ?? ""
+        return "Vacation Mode is on\(until). Beth answers Slack messages and mentions for you."
     }
 
     public var replyPreview: String {

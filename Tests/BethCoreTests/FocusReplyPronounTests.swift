@@ -16,22 +16,22 @@ struct FocusReplyPronounTests {
         return FocusReplyTemplate.text(for: context)
     }
 
-    @Test func onlyHimAndHerExist() {
-        #expect(FocusReplyPronoun.allCases == [.him, .her])
-        #expect(FocusReplyPronoun.allCases.map(\.label) == ["He / him", "She / her"])
+    @Test func theyHimAndHerExist() {
+        #expect(FocusReplyPronoun.allCases == [.them, .him, .her])
+        #expect(FocusReplyPronoun.allCases.map(\.label) == ["They / them", "He / him", "She / her"])
     }
 
-    @Test func legacyAndUnknownStoredValuesFallBackToHim() throws {
+    @Test func unknownStoredValuesFallBackToThey() throws {
         for stored in ["they", "them", "", "nonsense", "HER "] {
             let defaults = try makeDefaults()
             defaults.set(stored, forKey: "focusReplyPronoun")
-            #expect(FocusReplySettings(userDefaults: defaults).pronoun == .him)
+            #expect(FocusReplySettings(userDefaults: defaults).pronoun == .them)
         }
-        #expect(FocusReplyPronoun(storedValue: nil) == .him)
+        #expect(FocusReplyPronoun(storedValue: nil) == .them)
     }
 
     @Test func earlierHeAndSheValuesKeepTheirMeaning() throws {
-        for (stored, expected) in [("he", FocusReplyPronoun.him), ("she", .her), ("him", .him), ("her", .her)] {
+        for (stored, expected) in [("he", FocusReplyPronoun.him), ("she", .her), ("him", .him), ("her", .her), ("they", .them), ("them", .them)] {
             let defaults = try makeDefaults()
             defaults.set(stored, forKey: "focusReplyPronoun")
             #expect(FocusReplySettings(userDefaults: defaults).pronoun == expected)
@@ -69,5 +69,10 @@ struct FocusReplyPronounTests {
         let settings = FocusReplySettings(userDefaults: try makeDefaults())
         settings.template = "  Away until 3.  "
         #expect(reply(pronoun: .him, customTemplate: settings.customTemplate) == "Away until 3.")
+    }
+
+    @Test func theDefaultReplyWithoutANameSaysTheyAreAndThem() {
+        let context = FocusReplyContext(timer: .stopped)
+        #expect(FocusReplyTemplate.text(for: context) == "Hey, they're focused right now. I will notify them. My name is Beth, by the way.")
     }
 }

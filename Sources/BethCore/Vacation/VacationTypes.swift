@@ -59,12 +59,14 @@ enum VacationThreadState {
 
 public enum VacationStatus: Equatable, Sendable {
     case off
+    case paused
     case problem(FocusSlackProblem)
     case active(replies: Int)
 
     public var line: String {
         switch self {
         case .off: "Off"
+        case .paused: "Paused. Beth is not answering Slack messages."
         case .problem(.notConnected): "Add a Slack token in Settings → Accounts."
         case .problem(.needsSendScope): "Vacation Mode needs the Slack chat:write scope."
         case .problem(.message(let message)): message

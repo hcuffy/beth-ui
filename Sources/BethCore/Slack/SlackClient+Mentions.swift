@@ -1,12 +1,20 @@
 import Foundation
 
 extension SlackClient: SlackVacationMessaging {
-    public func mentionMessages(ofUserId userId: String) async throws(SlackError) -> [SlackMentionMessage] {
+    public func mentionMessages(ofUserId userId: String, since: Date) async throws(SlackError) -> [SlackMentionMessage] {
         do {
-            let wire: SlackSearchWire = try await call(
-                "search.messages",
-                query: ["query": "<@\(userId)>", "sort": "timestamp", "sort_dir": "desc", "count": String(Self.mentionCount)])
-            return (wire.messages?.matches ?? []).map(Self.mentionMessage)
+            var messages: [SlackMentionMessage] = []
+            var query = ["query": "<@\(userId)>", "sort": "timestamp", "sort_dir": "desc", "count": String(Self.mentionPageSize)]
+            for page in 1...Self.mentionPageLimit {
+                query["page"] = String(page)
+                let wire: SlackSearchWire = try await call("search.messages", query: query)
+                let found = (wire.messages?.matches ?? []).map(Self.mentionMessage)
+                messages += found
+                guard let oldest = found.last, SlackTimestamp.value(oldest.ts) > since.timeIntervalSince1970,
+                    page < (wire.messages?.paging?.pages ?? 1)
+                else { break }
+            }
+            return messages
         } catch {
             throw Self.slackError(error)
         }

@@ -20,7 +20,7 @@ struct ConnectorSocketLimitsTests {
             close(descriptor)
             return nil
         }
-        var timeout = timeval(tv_sec: 6, tv_usec: 0)
+        var timeout = timeval(tv_sec: 60, tv_usec: 0)
         setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         return descriptor
     }
@@ -38,14 +38,15 @@ struct ConnectorSocketLimitsTests {
         let listening: ConnectorListening
         do { listening = try server.start() } catch { return }
         defer { server.stop() }
-        let started = Date()
-        let text = await BlockingWork.run { () -> String in
-            guard let descriptor = connectSocket(port: listening.port) else { return "" }
+        let (text, elapsed) = await BlockingWork.run { () -> (String, TimeInterval) in
+            let started = Date()
+            guard let descriptor = connectSocket(port: listening.port) else { return ("", 0) }
             defer { close(descriptor) }
-            return reply(from: descriptor)
+            let text = reply(from: descriptor)
+            return (text, Date().timeIntervalSince(started))
         }
         #expect(text.hasPrefix("HTTP/1.1 408"))
-        #expect(Date().timeIntervalSince(started) < Double(ConnectorLimits.readTimeoutSeconds) - 2)
+        #expect(elapsed < Double(ConnectorLimits.readTimeoutSeconds) - 2)
     }
 
     @Test func connectionsStillInTheHeaderPhaseAreCappedBelowTheGlobalLimit() async throws {

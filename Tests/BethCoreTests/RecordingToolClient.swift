@@ -14,6 +14,12 @@ final class RecordingToolClient: McpToolClient, Sendable {
         self.toolCount = toolCount
     }
 
+    private let lateAnswer = Mutex<(tool: String, text: String)?>(nil)
+
+    func answer(_ text: String, after tool: String) {
+        lateAnswer.withLock { $0 = (tool, text) }
+    }
+
     var calls: [McpToolCall] { storage.withLock { $0 } }
     var shutdownCount: Int { shutdowns.withLock { $0 } }
 
@@ -28,8 +34,12 @@ final class RecordingToolClient: McpToolClient, Sendable {
     }
 
     func callTool(_ call: McpToolCall) async throws -> String {
-        storage.withLock { $0.append(call) }
-        return answer
+        let earlier = storage.withLock { calls in
+            defer { calls.append(call) }
+            return calls.map(\.name)
+        }
+        guard let late = lateAnswer.withLock({ $0 }), earlier.contains(late.tool) else { return answer }
+        return late.text
     }
 
     func shutdown() async {

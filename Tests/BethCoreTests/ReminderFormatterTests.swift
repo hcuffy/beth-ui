@@ -7,6 +7,14 @@ struct ReminderFormatterTests {
     private let now = CalendarFixtures.reference
     private let formatter = ReminderFormatter(locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC") ?? .gmt)
 
+    @MainActor @Test func defaultsFollowTheSystemTimeZone() {
+        #expect(ReminderFormatter().timeZone == .autoupdatingCurrent)
+        let source = FakeCalendarEventSource(state: .granted, accessResult: .granted)
+        let dependencies = CalendarStoreDependencies(source: source, poster: RecordingReminderPoster())
+        #expect(dependencies.calendar == .autoupdatingCurrent)
+        #expect(dependencies.formatter.timeZone == .autoupdatingCurrent)
+    }
+
     @Test func upcomingTitleUsesMinutes() {
         let event = CalendarFixtures.event("a", startingIn: 290)
         let title = formatter.title(for: ReminderDecision(event: event, kind: .upcoming), now: now)

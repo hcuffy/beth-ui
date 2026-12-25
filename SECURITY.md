@@ -37,6 +37,7 @@ Out of scope: the services and tools Beth talks to (GitHub, GitLab, Linear and S
 - **Updates:** Beth asks `api.github.com` for the release list about once a day and sends no personal data. It downloads only from GitHub hosts over HTTPS, installs only a disk image whose Ed25519 signature matches the public key built into the app, then checks the code signature, bundle identifier and version of the app inside. A release without a valid signature is never installed by Beth. Both switches are in Settings → General → Updates.
 - **Insights:** off by default. Local readers scan your skills, AI session files, git history and installed apps on your Mac. Privacy Guard masks personal data locally before anything is shown or can be sent. Content goes to a model only after you see it and confirm it, every time.
 - **Focus auto-reply:** off by default. It sends a short Slack message as you only while Focus is on, and stores only names and timestamps of waiting people.
+- **Vacation Mode:** off by default. While on, it posts your away note to Slack as you, without asking per message, in answer to new one-to-one messages and mentions. It sends at most one reply per person or thread, does not answer bots, Slackbot, your own messages or chats shared outside your workspace, stops on the return date, and sends nothing while Safe Mode pauses it. It stores chat and thread ids and times only, no message text.
 
 ## Supported versions
 

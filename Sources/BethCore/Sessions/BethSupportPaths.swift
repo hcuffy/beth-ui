@@ -14,6 +14,7 @@ public struct BethSupportPaths: Sendable, Equatable {
     public var hookScript: String { directory + "/hook.sh" }
     public var events: String { directory + "/events.tsv" }
     public var customAccounts: String { directory + "/custom-accounts.json" }
+    public var confirmedCommands: String { directory + "/confirmed-commands.json" }
     public var taskSeen: String { directory + "/task-seen.json" }
     public var inboxTriage: String { directory + "/inbox-triage.json" }
     public var localTasks: String { directory + "/local-tasks.json" }

@@ -127,7 +127,7 @@ public final class McpServersStore {
     public func confirmAndConnect(id: UUID) async {
         guard let account = enabledServers.first(where: { $0.id == id }) else { return }
         supervisor.clear(.mcpServers)
-        if let line = accounts.commandLineNeedingConfirmation(for: account) { accounts.confirmCommandLine(line) }
+        accounts.confirmCommandLine(for: account)
         await connect(id: id)
     }
 

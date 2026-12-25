@@ -12,7 +12,7 @@ struct VacationActiveBanner: View {
                     Image(systemName: "beach.umbrella.fill")
                         .foregroundStyle(.orange)
                         .accessibilityHidden(true)
-                    Text(verbatim: message(store))
+                    Text(verbatim: store.bannerText)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button("Turn off") { store.setEnabled(false) }
@@ -27,10 +27,5 @@ struct VacationActiveBanner: View {
                 Divider()
             }
         }
-    }
-
-    private func message(_ store: VacationStore) -> String {
-        guard let day = store.returnDateText else { return "Vacation Mode is on. Beth answers Slack messages and mentions for you." }
-        return "Vacation Mode is on until \(day). Beth answers Slack messages and mentions for you."
     }
 }

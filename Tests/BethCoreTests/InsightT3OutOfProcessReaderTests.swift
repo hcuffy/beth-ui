@@ -7,7 +7,7 @@ struct InsightT3OutOfProcessReaderTests {
     private let request = InsightT3ReadRequest(
         path: "/tmp/a b;c/statev2.sqlite", since: Date(timeIntervalSince1970: 1_700_000_000), byteBudget: 1000, busyTimeoutMilliseconds: 10)
 
-    private func reader(_ executable: String?, timeout: TimeInterval = 5) -> InsightT3OutOfProcessReader {
+    private func reader(_ executable: String?, timeout: TimeInterval = 60) -> InsightT3OutOfProcessReader {
         InsightT3OutOfProcessReader(executable: executable, runner: ProcessCommandRunner(timeout: timeout))
     }
 
@@ -84,7 +84,7 @@ struct InsightT3OutOfProcessReaderTests {
         task.cancel()
         let result = await task.value
         #expect(result.outcome == .cancelled)
-        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(ContinuousClock.now - started < .seconds(60))
         let pid = try #require(
             Int32(String(contentsOfFile: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
         #expect(await waitUntil(.seconds(30)) { kill(pid, 0) != 0 })

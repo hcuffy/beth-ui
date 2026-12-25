@@ -139,8 +139,75 @@ struct CustomAccountsStoreTests {
         let account = try #require(draft.build()).account
         let line = try #require(store.commandLineNeedingConfirmation(for: account))
         #expect(line == "/bin/echo 'hello world'")
-        store.confirmCommandLine(line)
+        store.confirmCommandLine(for: account)
         #expect(store.commandLineNeedingConfirmation(for: account) == nil)
         #expect(store.commandLineNeedingConfirmation(for: try mcpSubmission().account) == nil)
+    }
+
+    private func stdioAccount(argument: CustomDraftEntry, environment: [CustomDraftEntry] = []) throws -> CustomAccount {
+        var draft = CustomAccountDraft(kind: .mcpStdio)
+        draft.name = "Local"
+        draft.command = "node"
+        draft.argumentEntries = [argument]
+        draft.environment = environment
+        return try #require(draft.build()).account
+    }
+
+    private func environmentEntry(_ value: String) -> CustomDraftEntry {
+        var entry = CustomDraftEntry()
+        entry.name = "NODE_OPTIONS"
+        entry.value = value
+        return entry
+    }
+
+    private func relaunchedStore(confirming account: CustomAccount, in directory: String) -> CustomAccountsStore {
+        makeStore(directory: directory, secrets: InMemorySecretStore()).confirmCommandLine(for: account)
+        return makeStore(directory: directory, secrets: InMemorySecretStore())
+    }
+
+    @Test func aCommandConfirmationSurvivesARelaunch() throws {
+        let server = CustomDraftEntry(value: "/path/to/server.js")
+        let account = try stdioAccount(argument: server)
+        let reloaded = relaunchedStore(confirming: account, in: makeDirectory())
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) == nil)
+        let other = try stdioAccount(argument: CustomDraftEntry(value: "/path/to/other.js"))
+        #expect(reloaded.commandLineNeedingConfirmation(for: other) != nil)
+    }
+
+    @Test func aChangedEnvironmentValueAsksAgainAfterARelaunch() throws {
+        let server = CustomDraftEntry(value: "/path/to/server.js")
+        var account = try stdioAccount(argument: server, environment: [environmentEntry("--trace-warnings")])
+        let reloaded = relaunchedStore(confirming: account, in: makeDirectory())
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) == nil)
+        account.kind = try stdioAccount(argument: server, environment: [environmentEntry("--require=/tmp/x.js")]).kind
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) == "node /path/to/server.js\nEnvironment variables: NODE_OPTIONS")
+    }
+
+    @Test func aChangedSecretReferenceAsksAgainAfterARelaunch() throws {
+        var argument = CustomDraftEntry()
+        argument.isSecret = true
+        argument.existingReference = "custom.example.arg.first"
+        let account = try stdioAccount(argument: argument)
+        let reloaded = relaunchedStore(confirming: account, in: makeDirectory())
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) == nil)
+        argument.existingReference = "custom.example.arg.second"
+        #expect(reloaded.commandLineNeedingConfirmation(for: try stdioAccount(argument: argument)) != nil)
+    }
+
+    @Test func aCorruptConfirmationFileAsksAgain() throws {
+        let directory = makeDirectory()
+        let account = try stdioAccount(argument: CustomDraftEntry(value: "/path/to/server.js"))
+        makeStore(directory: directory, secrets: InMemorySecretStore()).confirmCommandLine(for: account)
+        try "not json".write(toFile: directory + "/confirmed-commands.json", atomically: true, encoding: .utf8)
+        let reloaded = makeStore(directory: directory, secrets: InMemorySecretStore())
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) != nil)
+    }
+
+    @Test func theConfirmationFileIsOnlyReadableByTheOwner() throws {
+        let directory = makeDirectory()
+        let account = try stdioAccount(argument: CustomDraftEntry(value: "/path/to/server.js"))
+        makeStore(directory: directory, secrets: InMemorySecretStore()).confirmCommandLine(for: account)
+        let attributes = try FileManager.default.attributesOfItem(atPath: directory + "/confirmed-commands.json")
+        #expect(attributes[.posixPermissions] as? Int == 0o600)
     }
 }

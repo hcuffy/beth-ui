@@ -2,8 +2,13 @@ import Foundation
 
 extension TMetricStore {
     public func startTimerOutcome(note: String) async -> StartTaskStepOutcome {
-        await startTimer(note: note)
-        return Self.startTimerOutcome(for: state)
+        guard await startTimer(note: note) else { return Self.startTimerOutcome(for: state) }
+        return .succeeded
+    }
+
+    public func stopTimerOutcome() async -> StartTaskStepOutcome {
+        guard await stopTimer() else { return Self.startTimerOutcome(for: state) }
+        return .succeeded
     }
 
     public nonisolated static func startTimerOutcome(for state: TMetricConnectionState) -> StartTaskStepOutcome {

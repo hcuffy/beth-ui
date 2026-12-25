@@ -94,7 +94,7 @@ struct CustomAccountRowView: View {
     }
 
     private func confirmAndTest() {
-        if let line = pendingCommandLine { store.confirmCommandLine(line) }
+        if pendingCommandLine != nil { store.confirmCommandLine(for: account) }
         pendingCommandLine = nil
         Task { await store.test(id: account.id) }
     }
