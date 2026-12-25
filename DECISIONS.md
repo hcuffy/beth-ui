@@ -1060,3 +1060,15 @@ Vacation Mode answers one-to-one Slack messages and mentions with an away note, 
 - The launch breadcrumb is cleared after each startup step. A crash later in the 45 second window still counts as a failed start, but no longer quarantines the last step (MCP servers).
 - A timer switch that stops the old timer and then cannot start the new one reports no running timer.
 - CI runs on `macos-26-intel` because hosted `macos-26` arm64 runners were not acquired for jobs. `macos-15` cannot run test binaries that need macOS 26. The release workflow runs `make test-release` before it builds.
+
+## B110: A closed voice action registry and a whole-phrase grammar
+
+Voice control mode, step 1 of 5. Supersedes the part of B52 that rejected a separate voice grammar and ran fuzzy palette matches, and the B83 "advisor path" that opened ⌘K with unknown words.
+
+- `VoiceAction` is a closed enum. Each case has one `VoiceActionRisk`: immediate, undoable, confirm or screenOnly. ⌘K items get their tier from the allow-list `PaletteVoicePolicy`. An item without a tier never runs. This replaces the deny-list, which let every new item (and "focus" for Toggle Focus) run from voice.
+- The drift B52 feared is covered by `VoiceRiskCoverageTests`: it reads the palette source files and fails when an item id has no tier, or when `VoiceSection` or `VoiceSettingsTab` differ from the app's enums.
+- `VoiceGrammar` matches whole phrases only: control words, then grammar phrases, then exact palette titles. No match does nothing and never opens the palette. Ask Claude is typed, not spoken.
+- Focus and Vacation Mode need a confirmation in both directions. `VoiceConfirmation` expires after 15 s, needs a later utterance, and ignores Return for 600 ms after the card appears or gets the keyboard again. The capsule takes the keyboard once per card. Closing a terminal tab is bound to the tab named on the card. Agent replies accept "confirm" or a click, never Return (B83). The executor checks live state again before it acts.
+- Screen-only actions only open a screen.
+- Still push-to-talk. No always-on microphone and no model fallback.
+

@@ -27,6 +27,7 @@ final class AppModel {
     var paletteSeed: PaletteSeed?
     var pendingVoiceCommand: String?
     var pendingAgentReply: PendingAgentReply?
+    var agentReplySendRequest = 0
     var timerRequest: TimerRequest?
 }
 

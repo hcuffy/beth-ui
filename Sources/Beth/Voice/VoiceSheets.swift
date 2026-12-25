@@ -9,7 +9,12 @@ struct VoiceSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $appModel.pendingAgentReply) { reply in
-                AgentReplySheet(reply: reply, coordinator: coordinator) { appModel.pendingAgentReply = nil }
+                AgentReplySheet(reply: reply, coordinator: coordinator, sendRequest: appModel.agentReplySendRequest) {
+                    appModel.pendingAgentReply = nil
+                }
+            }
+            .onChange(of: appModel.pendingAgentReply) {
+                if appModel.pendingAgentReply == nil { VoiceCoordinator.shared.confirmations.cancelReply() }
             }
             .sheet(item: $appModel.timerRequest) { request in
                 TimerRequestSheet(request: request, store: tmetricStore) { appModel.timerRequest = nil }

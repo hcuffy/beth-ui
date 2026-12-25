@@ -15,6 +15,10 @@ public enum VoiceGermanWords {
         "kalender": "calendar", "aktualisiere": "refresh", "lade": "refresh",
     ]
 
+    public static func withoutArticles(_ words: [String]) -> [String] {
+        words.filter { $0 == "ein" || !dropped.contains($0) }
+    }
+
     public static func translate(_ words: [String]) -> [String] {
         let mapped = words.filter { !dropped.contains($0) }.map { translations[$0] ?? $0 }
         var result: [String] = []
