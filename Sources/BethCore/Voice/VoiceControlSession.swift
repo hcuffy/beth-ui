@@ -107,7 +107,7 @@ public final class VoiceControlSession {
         case .turn(let text):
             deliver(text)
         case .discard:
-            timeline.markBoundary()
+            markBoundary()
             transcript = ""
             if state == .hearing { state = .listening }
         case nil:
@@ -116,7 +116,6 @@ public final class VoiceControlSession {
     }
 
     private func finalize() {
-        finalizeTask?.cancel()
         finalizeTask = Task { [capture] in
             guard !Task.isCancelled else { return }
             await capture.finalize()
@@ -133,8 +132,14 @@ public final class VoiceControlSession {
     private func settle(_ next: VoiceControlState) {
         waiting = next
         endpointer.reset()
+        guard state.isCapturing else { return }
+        markBoundary()
+        state = next
+    }
+
+    private func markBoundary() {
         timeline.markBoundary()
-        if state.isCapturing { state = next }
+        finalize()
     }
 
     private func open() {
@@ -199,11 +204,12 @@ public final class VoiceControlSession {
         case .level(let value):
             heartbeat.beat(at: clock.now())
             level = value
+            endpointer.hear(level: value, at: clock.now())
         case .position(let position):
             timeline.advance(to: position)
         case .transcript(let text, let isFinal, let audio):
-            guard state != .deciding, timeline.admits(audio) else { return }
-            endpointer.receive(text, isFinal: isFinal, at: clock.now())
+            guard state != .deciding, let heard = timeline.admitted(text, isFinal: isFinal, audio: audio) else { return }
+            endpointer.receive(heard, isFinal: isFinal, at: clock.now())
             transcript = endpointer.text
             if state == .listening, endpointer.isHearing { state = .hearing }
         case .ended(let error):

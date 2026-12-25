@@ -70,4 +70,41 @@ struct UtteranceEndpointerTests {
         #expect(endpointer.poll(at: at(900)) == .finalize)
         #expect(endpointer.poll(at: at(1900)) == .discard)
     }
+
+    @Test func loudAudioHoldsTheTurnOpenDespiteUnchangedText() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.receive("mark it done", isFinal: false, at: at(0))
+        for step in 1...30 {
+            endpointer.hear(level: 0.8, at: at(step * 100))
+            #expect(endpointer.poll(at: at(step * 100)) == nil)
+        }
+        endpointer.hear(level: 0.1, at: at(3100))
+        #expect(endpointer.poll(at: at(3699)) == nil)
+        #expect(endpointer.poll(at: at(3700)) == .finalize)
+    }
+
+    @Test func speechHeardAfterTheLastFinalIsFlushedBeforeTheTurn() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.receive("mark it done", isFinal: true, at: at(0))
+        endpointer.hear(level: 0.8, at: at(500))
+        #expect(endpointer.poll(at: at(1200)) == .finalize)
+        endpointer.receive("no wait", isFinal: true, at: at(1300))
+        #expect(endpointer.poll(at: at(2000)) == .turn("mark it done no wait"))
+    }
+
+    @Test func aFlushThatBringsNothingStillEndsTheTurn() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.receive("open inbox", isFinal: true, at: at(0))
+        endpointer.hear(level: 0.8, at: at(100))
+        #expect(endpointer.poll(at: at(800)) == .finalize)
+        #expect(endpointer.poll(at: at(1800)) == .turn("open inbox"))
+    }
+
+    @Test func aSoundWithoutTextIsFinalizedOnceAfterTheSilence() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.hear(level: 0.8, at: at(0))
+        #expect(endpointer.poll(at: at(699)) == nil)
+        #expect(endpointer.poll(at: at(700)) == .finalize)
+        #expect(endpointer.poll(at: at(3000)) == nil)
+    }
 }

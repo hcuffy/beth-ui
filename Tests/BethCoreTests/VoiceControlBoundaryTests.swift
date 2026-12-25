@@ -84,4 +84,59 @@ struct VoiceControlBoundaryTests {
         #expect(harness.session.state == .failed(.languageUnsupported(french)))
         #expect(harness.capture.starts.withLock { $0 } == 1)
     }
+
+    @Test func aPartialReachingBackBeforeTheBoundaryStillEndsTheNextTurn() async {
+        let harness = ControlHarness()
+        await harness.start()
+        harness.capture.send(.position(.seconds(5)))
+        await drain(harness)
+        await harness.say("first")
+        harness.session.finishDeciding(1, needsConfirmation: true)
+        harness.capture.send(.transcript("old", isFinal: false, audio: audio(3, 5)))
+        harness.capture.send(.transcript("old", isFinal: true, audio: audio(3, 5)))
+        harness.capture.send(.level(0.1))
+        #expect(await waitUntil { harness.session.level == 0.1 })
+        #expect(harness.session.transcript == "first")
+        harness.capture.send(.transcript("confirm", isFinal: false, audio: audio(3, 8)))
+        #expect(await waitUntil { harness.session.transcript == "confirm" })
+        harness.clock.advance(.milliseconds(700))
+        harness.session.tick()
+        harness.capture.send(.transcript("confirm", isFinal: true, audio: audio(6, 7)))
+        harness.capture.send(.level(0.2))
+        #expect(await waitUntil { harness.session.level == 0.2 })
+        harness.clock.advance(.milliseconds(700))
+        harness.session.tick()
+        #expect(harness.heard.map(\.text) == ["first", "confirm"])
+    }
+
+    @Test func aPartialMovesToHearingAfterAnEarlierTurn() async {
+        let harness = ControlHarness()
+        await harness.start()
+        harness.capture.send(.position(.seconds(5)))
+        await drain(harness)
+        await harness.say("first")
+        harness.session.finishDeciding(1, needsConfirmation: false)
+        harness.capture.send(.transcript("open", isFinal: false, audio: audio(3, 8)))
+        #expect(await waitUntil { harness.session.state == .hearing })
+    }
+
+    @Test func loudAudioNeverFinalizesOrDeliversUntilItIsQuiet() async {
+        let harness = ControlHarness()
+        await harness.start()
+        harness.capture.send(.transcript("mark it done", isFinal: true))
+        #expect(await waitUntil { harness.session.state == .hearing })
+        for step in 0..<6 {
+            let level = step.isMultiple(of: 2) ? 0.8 : 0.9
+            harness.capture.send(.level(level))
+            #expect(await waitUntil { harness.session.level == level })
+            harness.clock.advance(.milliseconds(500))
+            harness.session.tick()
+        }
+        #expect(harness.heard.isEmpty)
+        #expect(harness.capture.finalizes.withLock { $0 } == 0)
+        harness.clock.advance(.milliseconds(700))
+        harness.session.tick()
+        #expect(await waitUntil { harness.capture.finalizes.withLock { $0 } == 1 })
+        #expect(harness.heard.isEmpty)
+    }
 }

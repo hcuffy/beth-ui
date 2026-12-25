@@ -24,9 +24,10 @@ public struct VoiceAudioTimeline: Sendable {
         boundary = position
     }
 
-    public func admits(_ audio: VoiceAudioRange?) -> Bool {
-        guard let audio else { return true }
-        return audio.start >= boundary
+    public func admitted(_ text: String, isFinal: Bool, audio: VoiceAudioRange?) -> String? {
+        guard let audio else { return text }
+        guard audio.end > boundary else { return nil }
+        return isFinal && audio.start < boundary ? "" : text
     }
 }
 
