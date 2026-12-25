@@ -52,4 +52,24 @@ struct VoiceSessionMicrophoneTests {
         #expect(capture.stops.withLock { $0 } == 1)
     }
 
+    @Test func anEndWhileFinishingDropsTheHalfHeardWords() async {
+        let capture = FakeCapture()
+        capture.endsOnStop.withLock { $0 = .noMicrophone }
+        let voice = session(capture)
+        await hold(voice)
+        capture.send(.transcript("delete the", isFinal: false))
+        #expect(await waitUntil { voice.transcript == "delete the" })
+        await letGo(voice)
+        #expect(voice.phase == .failed(VoiceError.noMicrophone.message))
+        #expect(voice.transcript.isEmpty)
+    }
+
+    @Test func anEndWhileFinishingSilenceStaysQuiet() async {
+        let capture = FakeCapture()
+        capture.endsOnStop.withLock { $0 = .noMicrophone }
+        let voice = session(capture)
+        await hold(voice)
+        await letGo(voice)
+        #expect(voice.phase == .notice("I did not hear anything."))
+    }
 }

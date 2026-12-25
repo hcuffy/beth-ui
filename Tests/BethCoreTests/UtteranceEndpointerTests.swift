@@ -44,16 +44,30 @@ struct UtteranceEndpointerTests {
         #expect(endpointer.text.isEmpty)
     }
 
-    @Test func longSpeechIsCutAtTheCap() {
+    @Test func speechStillRunningAtTheCapIsDiscardedWhole() {
         var endpointer = UtteranceEndpointer()
         endpointer.receive("one", isFinal: true, at: at(0))
         for step in 1...29 {
             endpointer.receive("word \(step)", isFinal: false, at: at(step * 500))
             #expect(endpointer.poll(at: at(step * 500)) == nil)
         }
-        #expect(endpointer.poll(at: at(15_000)) == .finalize)
-        endpointer.receive("still talking", isFinal: false, at: at(15_500))
-        #expect(endpointer.poll(at: at(16_000)) == .turn("one"))
+        #expect(endpointer.poll(at: at(15_000)) == .discard)
         #expect(endpointer.text.isEmpty)
+    }
+
+    @Test func finalTextStillGrowingAtTheCapIsDiscarded() {
+        var endpointer = UtteranceEndpointer()
+        for step in 0...30 {
+            endpointer.receive("word", isFinal: true, at: at(step * 500))
+        }
+        #expect(endpointer.poll(at: at(15_000)) == .discard)
+    }
+
+    @Test func finalTextWithAPendingPartialIsDiscardedWhole() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.receive("mark it done", isFinal: true, at: at(0))
+        endpointer.receive("no wait do not", isFinal: false, at: at(200))
+        #expect(endpointer.poll(at: at(900)) == .finalize)
+        #expect(endpointer.poll(at: at(1900)) == .discard)
     }
 }

@@ -1,5 +1,6 @@
 import AVFoundation
 import BethCore
+import CoreMedia
 import Speech
 
 actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
@@ -30,7 +31,8 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) else {
             throw .languageUnsupported(language)
         }
-        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        let transcriber = SpeechTranscriber(
+            locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
         let installed = await SpeechTranscriber.installedLocales.map(\.identifier)
         guard VoiceLocale.isInstalled(locale.identifier, in: installed) else { throw .modelNotInstalled(language) }
         _ = try? await AssetInventory.reserve(locale: locale)
@@ -54,7 +56,8 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
         Task {
             do {
                 for try await result in transcriber.results {
-                    eventContinuation.yield(.transcript(String(result.text.characters), isFinal: result.isFinal))
+                    let text = String(result.text.characters)
+                    eventContinuation.yield(.transcript(text, isFinal: result.isFinal, audio: Self.speechRange(of: result)))
                 }
             } catch {
                 eventContinuation.yield(.ended(.failed("Speech recognition stopped. Try again.")))
@@ -70,6 +73,7 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
                         eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
                         guard let converted = converters.convert(buffer) else { return }
                         audio.yield(AnalyzerInput(buffer: converted))
+                        eventContinuation.yield(.position(converters.position))
                     },
                     failure: { eventContinuation.yield(.ended($0)) }))
         } catch {
@@ -80,6 +84,13 @@ actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
         }
         active = Active(analyzer: analyzer, tap: tap, audio: audio, events: eventContinuation)
         return events
+    }
+
+    private static func speechRange(of result: SpeechTranscriber.Result) -> VoiceAudioRange {
+        let words = result.text.runs.compactMap(\.audioTimeRange)
+        let start = words.map(\.start).min() ?? result.range.start
+        let end = words.map(\.end).max() ?? result.range.end
+        return VoiceAudioRange(start: .seconds(start.seconds), end: .seconds(end.seconds))
     }
 
     func stop() async {
@@ -114,6 +125,7 @@ final class ConverterCache: @unchecked Sendable {
     private let target: AVAudioFormat
     private var converter: BufferConverter?
     private var source: AVAudioFormat?
+    private(set) var position: Duration = .zero
 
     init(target: AVAudioFormat) {
         self.target = target
@@ -124,6 +136,8 @@ final class ConverterCache: @unchecked Sendable {
             source = buffer.format
             converter = BufferConverter(from: buffer.format, to: target)
         }
-        return converter?.convert(buffer)
+        guard let converted = converter?.convert(buffer) else { return nil }
+        position += .seconds(Double(converted.frameLength) / target.sampleRate)
+        return converted
     }
 }

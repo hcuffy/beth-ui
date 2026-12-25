@@ -17,6 +17,7 @@ public final class VoiceSession {
     @ObservationIgnored private var finalSegments: [String] = []
     @ObservationIgnored private var volatileSegment = ""
     @ObservationIgnored private var endRequested = false
+    @ObservationIgnored private var endError: VoiceError?
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
     @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var endTask: Task<Void, Never>?
@@ -134,7 +135,7 @@ public final class VoiceSession {
                     guard !Task.isCancelled else { break }
                     if case .ended(let error) = event { await self?.stopEarly(error) } else { self?.handle(event) }
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.phase == .listening else { return }
                 await self?.stopEarly(.microphoneStopped)
             }
             if endRequested { await end() }
@@ -163,6 +164,7 @@ public final class VoiceSession {
     }
 
     private func stopEarly(_ error: VoiceError) async {
+        if phase == .finishing { endError = error }
         guard phase == .listening else { return }
         phase = .failed(error.message)
         level = 0
@@ -177,7 +179,7 @@ public final class VoiceSession {
         case .level(let value):
             heartbeat.beat(at: clock.now())
             level = value
-        case .transcript(let text, let isFinal):
+        case .transcript(let text, let isFinal, _):
             if isFinal {
                 if !text.isEmpty { finalSegments.append(text) }
                 volatileSegment = ""
@@ -186,7 +188,7 @@ public final class VoiceSession {
             }
             transcript = (finalSegments + [volatileSegment]).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
                 .joined(separator: " ")
-        case .ended:
+        case .position, .ended:
             break
         }
     }
@@ -194,7 +196,14 @@ public final class VoiceSession {
     private func finish() {
         level = 0
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        phase = text.isEmpty ? .notice("I did not hear anything.") : .review(text)
+        if text.isEmpty {
+            phase = .notice("I did not hear anything.")
+        } else if let endError {
+            resetTranscript()
+            phase = .failed(endError.message)
+        } else {
+            phase = .review(text)
+        }
     }
 
     private func resetTranscript() {
@@ -202,5 +211,6 @@ public final class VoiceSession {
         volatileSegment = ""
         transcript = ""
         level = 0
+        endError = nil
     }
 }

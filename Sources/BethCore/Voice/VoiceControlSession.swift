@@ -17,6 +17,7 @@ public final class VoiceControlSession {
     @ObservationIgnored private let capture: any ContinuousSpeechCapturing
     @ObservationIgnored private let clock: VoiceClock
     @ObservationIgnored private var endpointer = UtteranceEndpointer()
+    @ObservationIgnored private var timeline = VoiceAudioTimeline()
     @ObservationIgnored private var heartbeat: MicrophoneHeartbeat
     @ObservationIgnored private var suspensions: [VoiceSuspension] = []
     @ObservationIgnored private var waiting: VoiceControlState = .listening
@@ -25,6 +26,7 @@ public final class VoiceControlSession {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
+    @ObservationIgnored private var finalizeTask: Task<Void, Never>?
 
     public init(
         permissions: any VoicePermissionProviding, capture: any ContinuousSpeechCapturing, configuration: VoiceSessionConfiguration
@@ -42,10 +44,6 @@ public final class VoiceControlSession {
         default: return
         }
         waiting = .listening
-        guard Self.supportedLanguageCodes.contains(language.languageCode) else {
-            state = .failed(.languageUnsupported(language))
-            return
-        }
         if let suspension = suspensions.last {
             state = .suspended(suspension)
         } else {
@@ -81,8 +79,8 @@ public final class VoiceControlSession {
         }
     }
 
-    public func finishDeciding(needsConfirmation: Bool) {
-        guard waiting == .deciding else { return }
+    public func finishDeciding(_ utterance: Int, needsConfirmation: Bool) {
+        guard waiting == .deciding, utterance == utteranceCount else { return }
         settle(needsConfirmation ? .confirming : .listening)
     }
 
@@ -105,14 +103,23 @@ public final class VoiceControlSession {
         guard state != .deciding else { return }
         switch endpointer.poll(at: now) {
         case .finalize:
-            enqueue { [capture] in await capture.finalize() }
+            finalize()
         case .turn(let text):
             deliver(text)
         case .discard:
+            timeline.markBoundary()
             transcript = ""
             if state == .hearing { state = .listening }
         case nil:
             break
+        }
+    }
+
+    private func finalize() {
+        finalizeTask?.cancel()
+        finalizeTask = Task { [capture] in
+            guard !Task.isCancelled else { return }
+            await capture.finalize()
         }
     }
 
@@ -126,10 +133,15 @@ public final class VoiceControlSession {
     private func settle(_ next: VoiceControlState) {
         waiting = next
         endpointer.reset()
+        timeline.markBoundary()
         if state.isCapturing { state = next }
     }
 
     private func open() {
+        guard Self.supportedLanguageCodes.contains(language.languageCode) else {
+            state = .failed(.languageUnsupported(language))
+            return
+        }
         state = .starting
         generation += 1
         let current = generation
@@ -165,6 +177,7 @@ public final class VoiceControlSession {
     private func listen(to events: AsyncStream<VoiceCaptureEvent>, generation current: Int) {
         heartbeat = MicrophoneHeartbeat(now: clock.now())
         endpointer.reset()
+        timeline = VoiceAudioTimeline()
         state = waiting
         consumeTask = Task { [weak self] in
             for await event in events {
@@ -186,8 +199,10 @@ public final class VoiceControlSession {
         case .level(let value):
             heartbeat.beat(at: clock.now())
             level = value
-        case .transcript(let text, let isFinal):
-            guard state != .deciding else { return }
+        case .position(let position):
+            timeline.advance(to: position)
+        case .transcript(let text, let isFinal, let audio):
+            guard state != .deciding, timeline.admits(audio) else { return }
             endpointer.receive(text, isFinal: isFinal, at: clock.now())
             transcript = endpointer.text
             if state == .listening, endpointer.isHearing { state = .hearing }
@@ -206,6 +221,7 @@ public final class VoiceControlSession {
         generation += 1
         consumeTask?.cancel()
         watchTask?.cancel()
+        finalizeTask?.cancel()
         endpointer.reset()
         transcript = ""
         level = 0

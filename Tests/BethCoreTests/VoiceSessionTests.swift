@@ -29,6 +29,7 @@ final class FakeCapture: SpeechCapturing {
     let starts = Mutex(0)
     let stops = Mutex(0)
     let installs = Mutex<[SpeechLanguage]>([])
+    let endsOnStop = Mutex<VoiceError?>(nil)
 
     init(startError: VoiceError? = nil) {
         self.startError = startError
@@ -44,6 +45,7 @@ final class FakeCapture: SpeechCapturing {
 
     func stop() async {
         stops.withLock { $0 += 1 }
+        if let error = endsOnStop.withLock({ $0 }) { send(.ended(error)) }
         continuation.withLock { $0?.finish() }
     }
 

@@ -51,7 +51,7 @@ final class MicrophoneTap: @unchecked Sendable {
 
     func start(_ handlers: MicrophoneHandlers) throws(VoiceError) {
         let input = EngineInput(onBuffer: handlers.buffer) { [weak self] in
-            self?.queue.async {
+            self?.queue.async { [weak self] in
                 guard let error = self?.supervisor?.rebuild() else { return }
                 handlers.failure(error)
             }

@@ -28,6 +28,8 @@ final class FakeContinuousCapture: ContinuousSpeechCapturing {
     let stops = Mutex(0)
     let finalizes = Mutex(0)
     let strings = Mutex<[String]>([])
+    let blocksFinalize = Mutex(false)
+    private let blocked = Mutex<CheckedContinuation<Void, Never>?>(nil)
 
     init(startError: VoiceError? = nil) {
         self.startError = startError
@@ -48,6 +50,15 @@ final class FakeContinuousCapture: ContinuousSpeechCapturing {
 
     func finalize() async {
         finalizes.withLock { $0 += 1 }
+        guard blocksFinalize.withLock({ $0 }) else { return }
+        await withCheckedContinuation { continuation in blocked.withLock { $0 = continuation } }
+    }
+
+    func unblockFinalize() {
+        blocked.withLock {
+            $0?.resume()
+            $0 = nil
+        }
     }
 
     func stop() async {

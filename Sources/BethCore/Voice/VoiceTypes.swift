@@ -1,8 +1,39 @@
 import Foundation
 
+public struct VoiceAudioRange: Equatable, Sendable {
+    public let start: Duration
+    public let end: Duration
+
+    public init(start: Duration, end: Duration) {
+        self.start = start
+        self.end = end
+    }
+}
+
+public struct VoiceAudioTimeline: Sendable {
+    private var position: Duration = .zero
+    private var boundary: Duration = .zero
+
+    public init() {}
+
+    public mutating func advance(to position: Duration) {
+        self.position = position
+    }
+
+    public mutating func markBoundary() {
+        boundary = position
+    }
+
+    public func admits(_ audio: VoiceAudioRange?) -> Bool {
+        guard let audio else { return true }
+        return audio.start >= boundary
+    }
+}
+
 public enum VoiceCaptureEvent: Equatable, Sendable {
     case level(Double)
-    case transcript(String, isFinal: Bool)
+    case transcript(String, isFinal: Bool, audio: VoiceAudioRange? = nil)
+    case position(Duration)
     case ended(VoiceError)
 }
 

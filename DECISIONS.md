@@ -1089,7 +1089,8 @@ Voice control mode, step 2 of 5.
 
 Voice control mode, step 3 of 5. No mode in the app yet.
 
-- `UtteranceEndpointer` ends a turn after 700 ms with unchanged text, or at 15 s. Only final text is returned. Pending partial text first asks for `finalize`; with no final result after 1 s the partial is dropped.
+- `UtteranceEndpointer` ends a turn after 700 ms with unchanged text, or at 15 s. Only final text is returned. Pending partial text first asks for `finalize`; with no final result after 1 s, or with speech or partial text still running at 15 s, the whole turn is dropped, so a cut-off sentence never runs.
+- A result whose first word began before the last turn boundary (turn delivered, dropped or decided) is ignored, so old speech cannot confirm a new card. `finalize` runs outside the start/stop queue, so it never keeps the microphone open.
 - `VoiceControlSession` stops capture while suspended, so push-to-talk gets the microphone and Beth does not hear itself. An open confirmation or decision is restored on resume. It accepts English and German only, through `SpeechAnalyzer`.
 - A stream that ends, an `ended` event, or 3 s without an audio level is a failure, in both sessions. Push-to-talk then shows the error and drops the words, because a cut-off sentence must not run as a command. The heartbeat uses `SuspendingClock`, so Mac sleep does not count.
 - A device change builds a new `AVAudioEngine`, with 3 attempts 300 ms apart. Only when all fail is a fault reported.

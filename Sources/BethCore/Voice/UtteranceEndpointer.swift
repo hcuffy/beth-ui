@@ -32,26 +32,31 @@ public struct UtteranceEndpointer: Sendable {
         }
         guard text != before else { return }
         changedAt = now
-        guard let startedAt else {
-            self.startedAt = now
-            return
-        }
-        if startedAt.duration(to: now) < Self.cap { finalizeRequestedAt = nil }
+        finalizeRequestedAt = nil
+        if startedAt == nil { startedAt = now }
     }
 
     public mutating func poll(at now: SuspendingClock.Instant) -> Step? {
         guard let startedAt, let changedAt else { return nil }
-        guard changedAt.duration(to: now) >= Self.silence || startedAt.duration(to: now) >= Self.cap else { return nil }
+        let isQuiet = changedAt.duration(to: now) >= Self.silence
+        let isCapped = startedAt.duration(to: now) >= Self.cap
+        guard isQuiet || isCapped else { return nil }
+        if isCapped, !isQuiet || !partial.isEmpty { return discard() }
         if !partial.isEmpty {
             guard let requestedAt = finalizeRequestedAt else {
                 finalizeRequestedAt = now
                 return .finalize
             }
-            guard requestedAt.duration(to: now) >= Self.finalizeGrace else { return nil }
+            return requestedAt.duration(to: now) >= Self.finalizeGrace ? discard() : nil
         }
         let finalText = Self.joined(finalSegments)
         reset()
         return finalText.isEmpty ? .discard : .turn(finalText)
+    }
+
+    private mutating func discard() -> Step {
+        reset()
+        return .discard
     }
 
     public mutating func reset() {
