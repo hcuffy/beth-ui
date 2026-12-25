@@ -15,15 +15,26 @@ struct VoiceActionExecutor {
         state.isVacationEnabled = context.focus.vacation.store.isEnabled
         state.canEnableVacation = context.focus.vacation.store.canEnable
         state.vacationReturnText = context.focus.vacation.store.returnDateText
+        state.section = VoiceSection(rawValue: context.appModel.selection.rawValue)
+        state.hasTMetric = context.services.hasTMetric
+        state.timer = context.inbox.tmetric.voiceTimerState
         return state
     }
 
     func run(_ action: VoiceAction) {
+        if VoiceActionPlanner.isTimer(action) {
+            afterReadingTimer { plan(action) }
+        } else {
+            plan(action)
+        }
+    }
+
+    private func plan(_ action: VoiceAction) {
         let asked = liveState
         switch VoiceActionPlanner.plan(for: action, state: asked) {
         case .perform: perform(action)
         case .askConfirmation(let effect):
-            let handlers = VoiceConfirmationHandlers(perform: { performIfStillAllowed(action, askedIn: asked) })
+            let handlers = VoiceConfirmationHandlers(perform: { confirmed(action, askedIn: asked) })
             confirmations.ask(.action(action), effect: effect, handlers: handlers)
         case .showScreen(let task):
             show(section: task.section, tab: task.settingsTab)
@@ -61,6 +72,17 @@ struct VoiceActionExecutor {
         confirmations.ask(.paletteItem(id: item.id, title: item.title), effect: target.effect, handlers: handlers)
     }
 
+    private func confirmed(_ action: VoiceAction, askedIn asked: VoiceLiveState) {
+        guard VoiceActionPlanner.isTimer(action) else {
+            performIfStillAllowed(action, askedIn: asked)
+            return
+        }
+        Task {
+            guard await readTimer() else { return }
+            performIfStillAllowed(action, askedIn: asked)
+        }
+    }
+
     private func performIfStillAllowed(_ action: VoiceAction, askedIn asked: VoiceLiveState) {
         if let reason = VoiceActionPlanner.refusal(for: action, askedIn: asked, current: liveState) {
             voice.announce(reason)
@@ -81,6 +103,12 @@ struct VoiceActionExecutor {
             context.appModel.pendingAgentReply = nil
             confirmations.cancel()
         case .undo: if !confirmations.undo() { voice.announce("Nothing to undo.") }
+        case .inbox(let command): triage(command)
+        case .setFilter(let text): setFilter(text)
+        case .clearFilter: clearFilter()
+        case .addTask(let title): addTask(title)
+        case .startTimer(let note): startTimer(note)
+        case .stopTimer: stopTimer()
         case .screenTask: break
         }
     }

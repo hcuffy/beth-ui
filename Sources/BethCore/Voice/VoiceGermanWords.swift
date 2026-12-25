@@ -1,7 +1,7 @@
 import Foundation
 
 public enum VoiceGermanWords {
-    private static let dropped: Set<String> = [
+    static let dropped: Set<String> = [
         "die", "der", "das", "den", "dem", "ein", "eine", "einen", "bitte", "mal", "mir", "meine", "meinen",
     ]
 

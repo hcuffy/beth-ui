@@ -47,6 +47,12 @@ public enum VoiceAction: Equatable, Sendable {
     case setFocus(Bool)
     case setVacation(Bool)
     case screenTask(VoiceScreenTask)
+    case inbox(InboxCommand)
+    case setFilter(String)
+    case clearFilter
+    case addTask(title: String)
+    case startTimer(note: String)
+    case stopTimer
     case confirm
     case cancel
     case undo
@@ -55,8 +61,10 @@ public enum VoiceAction: Equatable, Sendable {
     public var risk: VoiceActionRisk {
         switch self {
         case .navigate, .openSettings, .confirm, .cancel, .undo, .stopListening: .immediate
-        case .setTerminal: .undoable
-        case .setFocus, .setVacation: .confirm
+        case .inbox(let command): command.changesEntry ? .undoable : .immediate
+        case .setFilter, .clearFilter: .immediate
+        case .setTerminal, .addTask: .undoable
+        case .setFocus, .setVacation, .startTimer, .stopTimer: .confirm
         case .screenTask: .screenOnly
         }
     }

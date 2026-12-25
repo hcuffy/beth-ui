@@ -4,7 +4,6 @@ import SwiftUI
 struct McpListView: View {
     let services: McpRunnerServices
     @Bindable var appModel: AppModel
-    @State private var searchText = ""
     @State private var confirmingId: UUID?
 
     private var store: McpServersStore { services.store }
@@ -32,7 +31,7 @@ struct McpListView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("Search tools", text: $searchText)
+            TextField("Search tools", text: $appModel.filters.mcp)
                 .textFieldStyle(.plain)
         }
         .padding(8)
@@ -54,8 +53,8 @@ struct McpListView: View {
                     appModel.selection = .settings
                 }
             }
-        } else if isSearching && store.visibleToolIds(matching: searchText).isEmpty {
-            ContentUnavailableView.search(text: searchText)
+        } else if isSearching && store.visibleToolIds(matching: appModel.filters.mcp).isEmpty {
+            ContentUnavailableView.search(text: appModel.filters.mcp)
         } else {
             serverList
         }
@@ -65,7 +64,7 @@ struct McpListView: View {
         List(selection: $appModel.selectedMcpToolId) {
             ForEach(store.enabledServers) { account in
                 Section {
-                    ForEach(store.filteredTools(for: account.id, matching: searchText)) { tool in
+                    ForEach(store.filteredTools(for: account.id, matching: appModel.filters.mcp)) { tool in
                         McpToolRowView(tool: tool, isPinned: services.widgets.isPinned(serverId: account.id, toolName: tool.name))
                             .tag(McpServersStore.resultKey(serverId: account.id, toolName: tool.name))
                     }
@@ -83,7 +82,7 @@ struct McpListView: View {
     }
 
     private var isSearching: Bool {
-        !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+        !appModel.filters.mcp.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func commandLine(for id: UUID) -> String {
@@ -92,7 +91,7 @@ struct McpListView: View {
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         guard press.modifiers.isEmpty else { return .ignored }
-        let ids = store.visibleToolIds(matching: searchText)
+        let ids = store.visibleToolIds(matching: appModel.filters.mcp)
         switch press.characters {
         case "j", "k":
             guard !ids.isEmpty else { return .ignored }

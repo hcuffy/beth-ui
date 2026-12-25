@@ -411,19 +411,23 @@ Phrases you can say with "Run commands":
 
 - "Open inbox", "show tasks", "go to agents" and the same for every section.
 - "Open voice settings" and the same for every Settings tab.
-- "Show terminal" and "hide terminal". "Undo" puts the terminal or the notification mute back.
+- "Show terminal" and "hide terminal".
+- With the Inbox open: "next", "previous", "first", "open", "done", "snooze" (one hour) and "snooze until tomorrow". They do the same as the J, K, ↵, E and H keys. A "waiting for your reply" item can only be dismissed on screen.
+- With the Inbox, Tasks, MCP or Plugins open: "filter <words>" types the words into that screen's filter or search field. "Clear filter" empties it; on Tasks it also resets the filter menu.
+- "Add task <title>" adds a task to your Beth Inbox.
+- "Undo" reverses the last voice "done", "snooze", "add task", terminal show or hide, or notification mute. It goes back one step only.
 - The exact title of a command palette item, such as "jump to waiting agent", "refresh tasks" or "close terminal tab". For a task or project, say the whole title.
 - "Turn focus on", "turn focus off", "turn vacation on" and "turn vacation off". "Focus" or "toggle focus" alone does nothing.
 
-Some things ask first. Focus, Vacation Mode, closing a terminal tab, starting Claude in a project and toggling the Dock icon show a card that says exactly what will happen. Let go of the key, then hold it again and say "confirm", or click Confirm. Return also works while the card has keyboard focus, after a short moment. If you click somewhere else, Beth does not take the keyboard back; click the card first. Before it closes a terminal tab, the card names the tab, and Beth closes nothing if you switched to another one. Say "cancel", "stop listening", press Esc or click Cancel to drop it. The card closes by itself after 15 seconds and nothing changes. Saying "turn focus on confirm" in one go does nothing.
+Some things ask first. Focus, Vacation Mode, "start timer <note>", "stop timer", closing a terminal tab, starting Claude in a project and toggling the Dock icon show a card that says exactly what will happen. Let go of the key, then hold it again and say "confirm", or click Confirm. Return also works while the card has keyboard focus, after a short moment. If you click somewhere else, Beth does not take the keyboard back; click the card first. Before it closes a terminal tab, the card names the tab, and Beth closes nothing if you switched to another one. Say "cancel", "stop listening", press Esc or click Cancel to drop it. The card closes by itself after 15 seconds and nothing changes. Saying "turn focus on confirm" in one go does nothing.
 
 Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insights data or resets or drops anything in git. Saying "add token" or "uninstall Beth" only opens the right screen.
 
 You can also reply to an agent, control the timer and speak German:
 
 - "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
-- "Start timer" or "Stop timer", when a TMetric timer is linked. Beth asks for a note or a confirm first.
-- In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "starte Timer" or "antworte an <Agent>: weiter".
+- "Start timer <note>" or "stop timer", when a TMetric timer is linked. Beth shows the confirm card and checks the timer again before it acts. "Start timer" without a note opens a sheet that asks for one.
+- In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "nächster", "erledigt", "bis morgen zurückstellen", "filtern nach <Wort>", "Filter löschen", "neue Aufgabe <Titel>", "starte Timer <Notiz>", "stoppe den Timer" or "antworte an <Agent>: weiter".
 
 Language: in Settings → Voice, the picker lists every language your Mac's speech recogniser supports, with names in your language. The default is your Mac's language if supported, otherwise English. Your earlier English or German choice is kept. Commands work in English and German. In other languages the words still work for typing, but commands are not understood.
 

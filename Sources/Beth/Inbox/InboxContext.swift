@@ -132,12 +132,33 @@ struct InboxContext {
         }
     }
 
+    var filteredList: InboxList {
+        InboxList(entries: InboxFilter.filtered(entries, matching: appModel.filters.inbox), selectedId: appModel.selectedInboxId)
+    }
+
+    private var commands: InboxCommandRunner {
+        InboxCommandRunner(
+            InboxCommandRunner.Dependencies(
+                inbox: store, localTasks: localTasks, open: { open($0) }, dismissFocus: { focus.store.dismiss($0) }))
+    }
+
+    @discardableResult
+    func run(_ command: InboxCommand) -> InboxCommandOutcome? {
+        let outcome = commands.run(command, in: filteredList)
+        select(outcome)
+        return outcome
+    }
+
+    func apply(_ command: InboxCommand, to entry: InboxEntry) {
+        select(commands.apply(command, to: entry, in: filteredList))
+    }
+
+    private func select(_ outcome: InboxCommandOutcome?) {
+        if let outcome, appModel.selectedInboxId != outcome.selectedId { appModel.selectedInboxId = outcome.selectedId }
+    }
+
     func markDone(_ entry: InboxEntry) {
-        switch entry.content {
-        case .localTask(let task): localTasks.complete(id: task.id)
-        case .focusPending(let pending): focus.store.dismiss(pending)
-        case .agent, .workItem, .slack: store.markDone(entry)
-        }
+        _ = commands.apply(.done, to: entry, in: filteredList)
     }
 
     func openInboxSection(openWindow: () -> Void) {

@@ -23,6 +23,11 @@ public struct InboxIssueObservation: Sendable {
     }
 }
 
+public enum InboxChange: Equatable, Sendable {
+    case record(id: String, previous: InboxTriageRecord?)
+    case knownIssue(id: String, previous: Date?)
+}
+
 @MainActor
 @Observable
 public final class InboxStore {
@@ -111,21 +116,24 @@ public final class InboxStore {
         persist()
     }
 
-    public func markDone(_ entry: InboxEntry) {
+    @discardableResult
+    public func markDone(_ entry: InboxEntry) -> InboxChange? {
         load()
-        guard entry.reason != .focusPending else { return }
+        guard entry.reason != .focusPending else { return nil }
         if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
+            let change = InboxChange.knownIssue(id: item.id, previous: memory.knownIssues[item.id])
             memory.knownIssues[item.id] = now()
             persist()
-            return
+            return change
         }
-        record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
+        return record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
     }
 
-    public func snooze(_ entry: InboxEntry, until date: Date) {
+    @discardableResult
+    public func snooze(_ entry: InboxEntry, until date: Date) -> InboxChange? {
         load()
-        guard entry.reason != .focusPending else { return }
-        record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
+        guard entry.reason != .focusPending else { return nil }
+        return record(InboxTriageRecord(state: .snoozed(until: date), recordedAt: now()), for: entry.id)
     }
 
     public func restore(id: String) {
@@ -134,13 +142,24 @@ public final class InboxStore {
         persist()
     }
 
+    public func revert(_ change: InboxChange) {
+        load()
+        switch change {
+        case .record(let id, let previous): memory.records[id] = previous
+        case .knownIssue(let id, let previous): memory.knownIssues[id] = previous
+        }
+        persist()
+    }
+
     private static func trackedIssues(_ items: [WorkItem]) -> [WorkItem] {
         items.filter { $0.kind == .issue && ($0.source == .github || $0.source == .gitlab) }
     }
 
-    private func record(_ record: InboxTriageRecord, for id: String) {
+    private func record(_ record: InboxTriageRecord, for id: String) -> InboxChange {
+        let change = InboxChange.record(id: id, previous: memory.records[id])
         memory.records[id] = record
         persist()
+        return change
     }
 
     private func persist() {

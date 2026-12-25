@@ -1,36 +1,6 @@
 import Foundation
 import Observation
 
-public enum TMetricConnectionState: Equatable, Sendable {
-    case notLinked
-    case serverMissing
-    case needsConfirmation(commandLine: String)
-    case idle
-    case connecting
-    case connected(toolCount: Int)
-    case failed(message: String)
-}
-
-public struct TMetricStoreDependencies: Sendable {
-    public var tester: CustomAccountTester
-    public var makeClient: @Sendable (McpLaunchSpec) -> any McpToolClient
-    public var pollInterval: Duration
-    public var isAllowed: @MainActor @Sendable () -> Bool = { true }
-    public var supervisor: FeatureSupervisor?
-    public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
-
-    public static let defaultPollInterval: Duration = .seconds(60)
-
-    public init(
-        tester: CustomAccountTester, makeClient: @escaping @Sendable (McpLaunchSpec) -> any McpToolClient,
-        pollInterval: Duration = TMetricStoreDependencies.defaultPollInterval
-    ) {
-        self.tester = tester
-        self.makeClient = makeClient
-        self.pollInterval = pollInterval
-    }
-}
-
 @MainActor
 @Observable
 public final class TMetricStore {
@@ -48,13 +18,14 @@ public final class TMetricStore {
     @ObservationIgnored private var clientSpec: McpLaunchSpec?
     @ObservationIgnored var viewerCount = 0
     @ObservationIgnored var pollsInBackground = false
-    @ObservationIgnored private var isRefreshingTimer = false
+    @ObservationIgnored var isRefreshingTimer = false
+    @ObservationIgnored var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored public let supervisor: FeatureSupervisor
     @ObservationIgnored lazy var poller = SupervisedPoller(
         configuration: PollerConfiguration(feature: .tmetric, interval: dependencies.pollInterval, sleep: dependencies.sleep),
         supervisor: supervisor
     ) { [weak self] in
-        try await self?.refreshTimerOnce()
+        _ = try await self?.refreshTimerOnce()
     }
 
     public init(settings: AppSettings, accounts: CustomAccountsStore, dependencies: TMetricStoreDependencies) {
@@ -96,16 +67,17 @@ public final class TMetricStore {
 
     public func refreshTimer() async {
         if supervisor.health(of: .tmetric).isFaulted { await supervisor.resume(.tmetric) }
-        await supervisor.perform(.tmetric) { try await self.refreshTimerOnce() }
+        await supervisor.perform(.tmetric) { _ = try await self.refreshTimerOnce() }
     }
 
-    func refreshTimerOnce() async throws {
+    @discardableResult
+    func refreshTimerOnce() async throws -> Bool {
         guard !isRefreshingTimer else { throw OperationSkipped() }
         isRefreshingTimer = true
-        defer { isRefreshingTimer = false }
+        defer { finishRefresh() }
         guard let service = prepareService() else {
             onTimerReading?(.unavailable(Self.stateText(state)))
-            return
+            return false
         }
         if case .connected = state {} else { state = .connecting }
         do {
@@ -114,6 +86,7 @@ public final class TMetricStore {
             hasLoadedTimer = true
             state = .connected(toolCount: summary.toolCount)
             onTimerReading?(timer.map(TMetricTimerReading.running) ?? .stopped)
+            return true
         } catch {
             if Task.isCancelled || error is CancellationError { throw error }
             timer = nil
@@ -126,7 +99,11 @@ public final class TMetricStore {
 
     @discardableResult
     public func startTimer(note: String) async -> Bool {
-        guard let service = prepareService() else { return false }
+        await switchTimer(note: note) == .started
+    }
+
+    public func switchTimer(note: String) async -> TMetricStartResult {
+        guard let service = prepareService() else { return .failed }
         var didStop = false
         do {
             _ = try await service.connect()
@@ -141,10 +118,10 @@ public final class TMetricStore {
                 onTimerReading?(.stopped)
             }
             state = .failed(message: Self.message(for: error))
-            return false
+            return didStop ? .stoppedOnly : .failed
         }
         await refreshTimer()
-        return true
+        return .started
     }
 
     @discardableResult

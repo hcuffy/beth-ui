@@ -114,7 +114,7 @@ struct MainWindowView: View {
         PaletteContext(
             appModel: appModel, opener: opener, settings: settings, projectsStore: projectsStore, coordinator: coordinator,
             tasksCoordinator: tasksCoordinator, mcpStore: mcpStore, mcpWidgets: mcpWidgets, pluginsStore: pluginsStore,
-            connectionStatus: connectionStatus, focus: inboxContext.focus, insightStore: settingsServices.insightStore,
+            connectionStatus: connectionStatus, focus: inboxContext.focus, inbox: inboxContext, insightStore: settingsServices.insightStore,
             openSettings: {
                 ActivationPolicy.bringToFront()
                 appModel.selection = .settings

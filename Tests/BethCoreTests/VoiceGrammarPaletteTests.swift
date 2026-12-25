@@ -43,7 +43,7 @@ struct VoiceGrammarPaletteTests {
         #expect(parse("turn vacation off") == .action(.setVacation(false)))
     }
 
-    @Test(arguments: ["focus", "toggle focus", "vacation", "focus on please now", "turn focus on confirm", "open", "why is main failing?"])
+    @Test(arguments: ["focus", "toggle focus", "vacation", "focus on please now", "turn focus on confirm", "why is main failing?"])
     func looseSpeechDoesNothing(transcript: String) {
         #expect(parse(transcript) == .noMatch)
     }

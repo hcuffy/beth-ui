@@ -1072,3 +1072,15 @@ Voice control mode, step 1 of 5. Supersedes the part of B52 that rejected a sepa
 - Screen-only actions only open a screen.
 - Still push-to-talk. No always-on microphone and no model fallback.
 
+
+## B111: Voice triage, filters, task add, timer phrases and undo
+
+Voice control mode, step 2 of 5.
+
+- Inbox keys, the row menu and voice all run `InboxCommandRunner`. J, K, E and H behave as before.
+- The Inbox, Tasks, MCP and Plugins search texts live in `AppModel.filters`. Leaving a section clears its text, as the view state did before, so "Show in section" never lands on a hidden row.
+- "filter", "add task" and "start timer" take free text. The command words must open the sentence, and the rest keeps its spelling.
+- Triage phrases need the Inbox on screen. Voice refuses to dismiss a waiting Focus reply, because that cannot be undone.
+- "start timer <note>" and "stop timer" are confirm tier. Beth reads the timer before it shows the card and again after confirm, and refuses if it changed.
+- Undo stays one step. It restores done and snooze (also a new assignment or a completed Beth task) and removes an added task.
+- A task added by voice has the origin "Voice". Older versions show it as "Remote connector".

@@ -2,9 +2,9 @@ import Foundation
 
 enum VoiceGrammarPhrases {
     static let english: [String: VoiceAction] = build(
-        controls + terminal + focus + vacation + screens, sections: sectionPhrases + settingsPhrases)
+        controls + terminal + focus + vacation + screens + triage + filterAndTimer, sections: sectionPhrases + settingsPhrases)
 
-    static let german: [String: VoiceAction] = build(germanPhrases, sections: [])
+    static let german: [String: VoiceAction] = build(germanPhrases + germanTriage, sections: [])
 
     static let controlActions: [VoiceAction] = [.confirm, .cancel, .undo, .stopListening]
 
@@ -38,6 +38,31 @@ enum VoiceGrammarPhrases {
             (.screenTask(.deleteInsightsData), ["delete insights data"]),
             (.screenTask(.resetGit), ["git reset", "reset repository"]),
             (.screenTask(.dropStash), ["drop stash", "git drop"]),
+        ]
+    }
+
+    private static var triage: [(VoiceAction, [String])] {
+        [
+            (.inbox(.next), ["next"]), (.inbox(.previous), ["previous"]), (.inbox(.first), ["first"]), (.inbox(.open), ["open"]),
+            (.inbox(.done), ["done"]), (.inbox(.snoozeOneHour), ["snooze"]), (.inbox(.snoozeTomorrow), ["snooze until tomorrow"]),
+        ]
+    }
+
+    private static var filterAndTimer: [(VoiceAction, [String])] {
+        [(.clearFilter, ["clear filter", "clear filters"]), (.stopTimer, ["stop timer"])]
+    }
+
+    private static var germanTriage: [(VoiceAction, [String])] {
+        [
+            (.inbox(.next), ["nachster", "nachste", "nachstes", "weiter"]),
+            (.inbox(.previous), ["vorheriger", "vorherige", "vorheriges", "zuruck"]),
+            (.inbox(.first), ["erster", "erste", "erstes"]),
+            (.inbox(.open), ["offnen"]),
+            (.inbox(.done), ["erledigt"]),
+            (.inbox(.snoozeOneHour), ["schlummern", "zuruckstellen"]),
+            (.inbox(.snoozeTomorrow), ["bis morgen schlummern", "bis morgen zuruckstellen", "schlummern bis morgen"]),
+            (.clearFilter, ["filter loschen", "filter entfernen", "filter zurucksetzen"]),
+            (.stopTimer, ["stoppe timer", "timer stoppen", "beende timer", "zeiterfassung stoppen"]),
         ]
     }
 
