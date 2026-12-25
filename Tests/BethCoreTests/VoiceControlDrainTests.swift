@@ -52,4 +52,20 @@ struct VoiceControlDrainTests {
         await expectPhraseDroppedUntilQuiet(harness)
         #expect(harness.heard.map(\.text) == ["confirm"])
     }
+
+    @Test func resumingIntoAConfirmationIgnoresSpeechUntilQuiet() async {
+        let harness = ControlHarness()
+        await harness.start()
+        await harness.say("first")
+        harness.session.finishDeciding(1, needsConfirmation: true)
+        harness.session.suspend(.speaking)
+        harness.session.resume(.speaking)
+        await harness.session.waitUntilSettled()
+        harness.capture.send(.transcript("confirm", isFinal: true))
+        await hear(harness, level: 0.1)
+        #expect(harness.session.transcript.isEmpty)
+        await pass(harness, 700)
+        await harness.say("confirm")
+        #expect(harness.heard.map(\.text) == ["first", "confirm"])
+    }
 }

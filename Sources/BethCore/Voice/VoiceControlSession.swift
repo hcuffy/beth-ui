@@ -184,6 +184,7 @@ public final class VoiceControlSession {
         heartbeat = MicrophoneHeartbeat(now: clock.now())
         endpointer.reset()
         timeline = VoiceAudioTimeline()
+        if waiting == .confirming { timeline.startDraining(at: clock.now()) }
         state = waiting
         consumeTask = Task { [weak self] in
             for await event in events {

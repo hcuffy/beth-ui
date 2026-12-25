@@ -84,6 +84,7 @@ public actor SegmentedRecognition<Segment: RecognitionSegment> {
             await slot.reader.value
         }
         guard !isDrained else { return }
+        output.yield(.ended(.failed("Speech recognition stopped. Try again.")))
         slot.reader.cancel()
         abandon(segment)
     }

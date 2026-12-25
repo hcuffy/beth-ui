@@ -14,6 +14,11 @@ public struct VoiceAudioTimeline: Sendable {
         if level >= UtteranceEndpointer.speechLevel { loudAt = now }
     }
 
+    public mutating func startDraining(at now: SuspendingClock.Instant) {
+        loudAt = now
+        isDraining = true
+    }
+
     public mutating func markBoundary(at now: SuspendingClock.Instant) -> Bool {
         isDraining = !isQuiet(at: now)
         if !isDraining { boundary = position }
