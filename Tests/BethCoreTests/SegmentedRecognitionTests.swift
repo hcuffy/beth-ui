@@ -8,10 +8,12 @@ private final class FakeSegment: RecognitionSegment {
     private let continuation: AsyncStream<VoiceCaptureEvent>.Continuation
     private let heard = Mutex<[String]>([])
     let isStuck: Bool
+    private let onStuck: @Sendable () -> Void
     let aborts = Mutex(0)
 
-    init(isStuck: Bool) {
+    init(isStuck: Bool, onStuck: @escaping @Sendable () -> Void) {
         self.isStuck = isStuck
+        self.onStuck = onStuck
         (events, continuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
     }
 
@@ -23,7 +25,8 @@ private final class FakeSegment: RecognitionSegment {
     func finish() async throws {
         let words = heard.withLock { $0 }
         guard !isStuck, !words.isEmpty else {
-            await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in hung.withLock { $0 += 1 } }
+            onStuck()
+            await withCheckedContinuation { continuation in hung.withLock { $0.append(continuation) } }
             return
         }
         let audio = VoiceAudioRange(start: .zero, end: .seconds(words.count))
@@ -35,20 +38,23 @@ private final class FakeSegment: RecognitionSegment {
         aborts.withLock { $0 += 1 }
     }
 
-    private let hung = Mutex(0)
+    private let hung = Mutex<[CheckedContinuation<Void, Never>]>([])
 }
 
 private final class Segments: Sendable {
     let opened = Mutex<[FakeSegment]>([])
     let stuck: Set<Int>
+    let expiries: AsyncStream<Void>
+    private let expire: AsyncStream<Void>.Continuation
 
     init(stuck: Set<Int> = []) {
         self.stuck = stuck
+        (expiries, expire) = AsyncStream.makeStream(of: Void.self)
     }
 
     func open() -> FakeSegment {
         opened.withLock { list in
-            let segment = FakeSegment(isStuck: stuck.contains(list.count))
+            let segment = FakeSegment(isStuck: stuck.contains(list.count)) { self.expire.yield() }
             list.append(segment)
             return segment
         }
@@ -66,7 +72,13 @@ private struct Recognition {
         let segments = Segments(stuck: stuck)
         let (output, continuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
         self.segments = segments
-        recognition = SegmentedRecognition(output: continuation, drainTimeout: .milliseconds(100)) { segments.open() }
+        recognition = SegmentedRecognition(
+            output: continuation,
+            deadline: {
+                var iterator = segments.expiries.makeAsyncIterator()
+                _ = await iterator.next()
+            },
+            open: { segments.open() })
         finals = Task {
             var heard: [String] = []
             for await event in output {

@@ -28,7 +28,7 @@ private final class StuckCapture: SpeechCapturing {
 
     func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         let (events, continuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
-        let created = SegmentedRecognition(output: continuation, drainTimeout: .milliseconds(100)) { StuckSegment() }
+        let created = SegmentedRecognition(output: continuation, deadline: {}, open: { StuckSegment() })
         do { try await created.start() } catch { throw .noMicrophone }
         recognition.withLock { $0 = created }
         return events

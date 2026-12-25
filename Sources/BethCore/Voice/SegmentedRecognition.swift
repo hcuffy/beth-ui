@@ -12,18 +12,19 @@ public protocol RecognitionSegment: Sendable {
 
 public actor SegmentedRecognition<Segment: RecognitionSegment> {
     private let route: SegmentRoute<Segment>
-    private let drainTimeout: Duration
+    private let deadline: @Sendable () async -> Void
     private let open: @Sendable () async throws -> Segment
     private var retirement: Task<Void, Never>?
     private var isRotating = false
     private var isStopped = false
 
     public init(
-        output: AsyncStream<VoiceCaptureEvent>.Continuation, drainTimeout: Duration = .seconds(2),
+        output: AsyncStream<VoiceCaptureEvent>.Continuation,
+        deadline: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(2)) },
         open: @escaping @Sendable () async throws -> Segment
     ) {
         route = SegmentRoute(output: output)
-        self.drainTimeout = drainTimeout
+        self.deadline = deadline
         self.open = open
     }
 
@@ -73,7 +74,7 @@ public actor SegmentedRecognition<Segment: RecognitionSegment> {
             return abandon(segment)
         }
         let output = route.output
-        let isDrained = await Self.finishes(within: drainTimeout) {
+        let isDrained = await Self.finishes(before: deadline) {
             do {
                 try await segment.finish()
             } catch {
@@ -89,14 +90,16 @@ public actor SegmentedRecognition<Segment: RecognitionSegment> {
         abandon(segment)
     }
 
-    private static func finishes(within timeout: Duration, _ work: @escaping @Sendable () async -> Void) async -> Bool {
+    private static func finishes(
+        before deadline: @escaping @Sendable () async -> Void, _ work: @escaping @Sendable () async -> Void
+    ) async -> Bool {
         let (outcome, continuation) = AsyncStream.makeStream(of: Bool.self)
         Task {
             await work()
             continuation.yield(true)
         }
         let timer = Task {
-            try? await Task.sleep(for: timeout)
+            await deadline()
             continuation.yield(false)
         }
         var iterator = outcome.makeAsyncIterator()

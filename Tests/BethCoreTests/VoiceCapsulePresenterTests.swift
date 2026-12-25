@@ -28,7 +28,9 @@ private final class ScriptedCapture: SpeechCapturing {
 
 @MainActor
 private final class Harness {
-    let session = VoiceSession(permissions: ReadyPermissions(), capture: ScriptedCapture(), language: .english)
+    let session = VoiceSession(
+        permissions: ReadyPermissions(), capture: ScriptedCapture(),
+        configuration: VoiceSessionConfiguration(language: .english, clock: FakeClock().voiceClock))
     let confirmations = VoiceConfirmationStore()
     var events: [String] = []
     var onReview: () -> Void = {}

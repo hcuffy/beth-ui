@@ -172,7 +172,9 @@ struct VoiceSessionTests {
 
     @Test func aMissingModelOffersAnInstallThenAsksToTryAgain() async {
         let capture = FakeCapture(startError: .modelNotInstalled(.german))
-        let voice = VoiceSession(permissions: FakePermissions(granted), capture: capture, language: .german)
+        let voice = VoiceSession(
+            permissions: FakePermissions(granted), capture: capture,
+            configuration: VoiceSessionConfiguration(language: .german, clock: clock.voiceClock))
         await hold(voice)
         #expect(voice.phase == .needsModel(.german))
         await voice.installModel()
