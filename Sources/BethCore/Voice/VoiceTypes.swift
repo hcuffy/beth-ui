@@ -1,8 +1,27 @@
 import Foundation
 
+public struct VoiceAudioRange: Equatable, Sendable {
+    public let start: Duration
+    public let end: Duration
+
+    public init(start: Duration, end: Duration) {
+        self.start = start
+        self.end = end
+    }
+}
+
 public enum VoiceCaptureEvent: Equatable, Sendable {
     case level(Double)
-    case transcript(String, isFinal: Bool)
+    case transcript(String, isFinal: Bool, audio: VoiceAudioRange? = nil)
+    case position(Duration)
+    case ended(VoiceError)
+}
+
+extension VoiceCaptureEvent {
+    func shifted(by offset: Duration) -> VoiceCaptureEvent {
+        guard case .transcript(let text, let isFinal, let audio?) = self else { return self }
+        return .transcript(text, isFinal: isFinal, audio: VoiceAudioRange(start: offset + audio.start, end: offset + audio.end))
+    }
 }
 
 public enum VoiceError: Error, Equatable, Sendable {
@@ -11,6 +30,8 @@ public enum VoiceError: Error, Equatable, Sendable {
     case onDeviceUnavailable(SpeechLanguage)
     case noMicrophone
     case failed(String)
+
+    public static let microphoneStopped = VoiceError.failed("The microphone stopped. Try again.")
 
     public var message: String {
         switch self {
@@ -35,6 +56,39 @@ public protocol SpeechCapturing: Sendable {
     func installModel(for language: SpeechLanguage) async throws(VoiceError)
 }
 
+public protocol ContinuousSpeechCapturing: SpeechCapturing {
+    func start(language: SpeechLanguage, contextualStrings: [String]) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent>
+    func finalize() async
+}
+
+public enum VoiceSuspension: Equatable, Sendable {
+    case pushToTalk
+    case speaking
+}
+
+public enum VoiceControlState: Equatable, Sendable {
+    case off
+    case starting
+    case listening
+    case hearing
+    case deciding
+    case confirming
+    case suspended(VoiceSuspension)
+    case failed(VoiceError)
+
+    public var isCapturing: Bool {
+        switch self {
+        case .listening, .hearing, .deciding, .confirming: true
+        case .off, .starting, .suspended, .failed: false
+        }
+    }
+}
+
+public struct VoiceUtterance: Equatable, Sendable {
+    public let number: Int
+    public let text: String
+}
+
 public enum VoicePhase: Equatable, Sendable {
     case idle
     case requestingPermission
@@ -56,4 +110,14 @@ public enum VoicePhase: Equatable, Sendable {
     }
 
     public var isCapturing: Bool { self == .preparing || self == .listening }
+}
+
+extension VoicePermissions {
+    var listeningError: VoiceError? {
+        switch access {
+        case .ready: nil
+        case .blocked(let block): .failed(block.message)
+        case .needsPrompt: .failed("Voice needs microphone and speech recognition access before it can listen.")
+        }
+    }
 }

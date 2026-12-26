@@ -4,7 +4,7 @@ import Testing
 
 @testable import BethCore
 
-private final class FakePermissions: VoicePermissionProviding {
+final class FakePermissions: VoicePermissionProviding {
     let state: Mutex<VoicePermissions>
     let afterRequest: VoicePermissions
     let requests = Mutex(0)
@@ -23,12 +23,13 @@ private final class FakePermissions: VoicePermissionProviding {
     }
 }
 
-private final class FakeCapture: SpeechCapturing {
+final class FakeCapture: SpeechCapturing {
     let continuation = Mutex<AsyncStream<VoiceCaptureEvent>.Continuation?>(nil)
     let startError: VoiceError?
     let starts = Mutex(0)
     let stops = Mutex(0)
     let installs = Mutex<[SpeechLanguage]>([])
+    let endsOnStop = Mutex<VoiceError?>(nil)
 
     init(startError: VoiceError? = nil) {
         self.startError = startError
@@ -44,6 +45,7 @@ private final class FakeCapture: SpeechCapturing {
 
     func stop() async {
         stops.withLock { $0 += 1 }
+        if let error = endsOnStop.withLock({ $0 }) { send(.ended(error)) }
         continuation.withLock { $0?.finish() }
     }
 
@@ -58,10 +60,13 @@ private final class FakeCapture: SpeechCapturing {
 
 @MainActor
 struct VoiceSessionTests {
+    private let clock = FakeClock()
     private let granted = VoicePermissions(microphone: .granted, speechRecognition: .granted)
 
     private func session(_ permissions: FakePermissions, _ capture: FakeCapture) -> VoiceSession {
-        VoiceSession(permissions: permissions, capture: capture, language: .english)
+        VoiceSession(
+            permissions: permissions, capture: capture,
+            configuration: VoiceSessionConfiguration(language: .english, clock: clock.voiceClock))
     }
 
     private func hold(_ voice: VoiceSession) async {
@@ -167,7 +172,9 @@ struct VoiceSessionTests {
 
     @Test func aMissingModelOffersAnInstallThenAsksToTryAgain() async {
         let capture = FakeCapture(startError: .modelNotInstalled(.german))
-        let voice = VoiceSession(permissions: FakePermissions(granted), capture: capture, language: .german)
+        let voice = VoiceSession(
+            permissions: FakePermissions(granted), capture: capture,
+            configuration: VoiceSessionConfiguration(language: .german, clock: clock.voiceClock))
         await hold(voice)
         #expect(voice.phase == .needsModel(.german))
         await voice.installModel()

@@ -2,12 +2,10 @@ import AVFoundation
 import BethCore
 import Speech
 
-actor SpeechAnalyzerCapture: SpeechCapturing {
+actor SpeechAnalyzerCapture: ContinuousSpeechCapturing {
     private struct Active {
-        let analyzer: SpeechAnalyzer
         let tap: MicrophoneTap
-        let audio: AsyncStream<AnalyzerInput>.Continuation
-        let events: AsyncStream<VoiceCaptureEvent>.Continuation
+        let recognition: SegmentedRecognition<SpeechSegment>
     }
 
     private var active: Active?
@@ -18,11 +16,20 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
     }
 
     func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
+        try await start(language: language, contextualStrings: [])
+    }
+
+    func finalize() async {
+        await active?.recognition.rotate()
+    }
+
+    func start(language: SpeechLanguage, contextualStrings: [String]) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         guard SpeechTranscriber.isAvailable else { throw .onDeviceUnavailable(language) }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language.localeIdentifier)) else {
             throw .languageUnsupported(language)
         }
-        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        let transcriber = SpeechTranscriber(
+            locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
         let installed = await SpeechTranscriber.installedLocales.map(\.identifier)
         guard VoiceLocale.isInstalled(locale.identifier, in: installed) else { throw .modelNotInstalled(language) }
         _ = try? await AssetInventory.reserve(locale: locale)
@@ -30,39 +37,30 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
             throw .onDeviceUnavailable(language)
         }
         await stop()
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let (audioStream, audio) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let (events, eventContinuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
+        let setup = SpeechSegmentSetup(locale: locale, format: format, contextualStrings: contextualStrings)
+        let recognition = SegmentedRecognition(output: eventContinuation) { try await SpeechSegment.open(setup) }
         do {
-            try await analyzer.start(inputSequence: audioStream)
+            try await recognition.start()
         } catch {
             throw .failed("Speech recognition could not be started.")
-        }
-        Task {
-            do {
-                for try await result in transcriber.results {
-                    eventContinuation.yield(.transcript(String(result.text.characters), isFinal: result.isFinal))
-                }
-            } catch {
-                eventContinuation.yield(.transcript("", isFinal: true))
-            }
-            eventContinuation.finish()
         }
         let tap = MicrophoneTap()
         let converters = ConverterCache(target: format)
         do {
-            try tap.start { buffer in
-                eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
-                guard let converted = converters.convert(buffer) else { return }
-                audio.yield(AnalyzerInput(buffer: converted))
-            }
+            try tap.start(
+                MicrophoneHandlers(
+                    buffer: { buffer in
+                        eventContinuation.yield(.level(MicrophoneTap.level(of: buffer)))
+                        guard let converted = converters.convert(buffer) else { return }
+                        recognition.send(converted)
+                    },
+                    failure: { eventContinuation.yield(.ended($0)) }))
         } catch {
-            audio.finish()
-            eventContinuation.finish()
-            await analyzer.cancelAndFinishNow()
+            await recognition.stop()
             throw error
         }
-        active = Active(analyzer: analyzer, tap: tap, audio: audio, events: eventContinuation)
+        active = Active(tap: tap, recognition: recognition)
         return events
     }
 
@@ -70,13 +68,7 @@ actor SpeechAnalyzerCapture: SpeechCapturing {
         guard let current = active else { return }
         active = nil
         current.tap.stop()
-        current.audio.finish()
-        do {
-            try await current.analyzer.finalizeAndFinishThroughEndOfInput()
-        } catch {
-            await current.analyzer.cancelAndFinishNow()
-            current.events.finish()
-        }
+        await current.recognition.stop()
     }
 
     func installModel(for language: SpeechLanguage) async throws(VoiceError) {

@@ -401,6 +401,8 @@ You can talk to Beth. Turn it on in Settings → Voice. It is off by default.
 
 Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
 
+If the microphone stops while you hold the key, the capsule says so instead of showing "Listening". This happens when no sound arrives for 3 seconds or speech recognition ends early. Changing the audio device, for example connecting AirPods, restarts the microphone on its own.
+
 What happens when you let go:
 
 - If the cursor was in a Beth text field or the terminal when you started, the words are typed there. Beth never presses Return for you.
