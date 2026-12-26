@@ -81,6 +81,7 @@ struct GitPushPolicyTests {
         let repository = await workspace.repositoryModel(at: path)
         let allowed = await workspace.guardedService(protectedBranches: ["other"]).perform(.pushToOrigin(branch: "main"), in: repository)
         guard case .succeeded = allowed else { throw GitTestError(message: "\(allowed)") }
+        try await workspace.git(["checkout", "-b", "other"], in: path)
         let blocked = await workspace.guardedService(protectedBranches: ["other"]).perform(.pushToOrigin(branch: "other"), in: repository)
         #expect(blocked == .refused(GitPushPolicy.message(for: "other")))
     }

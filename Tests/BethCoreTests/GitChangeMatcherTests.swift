@@ -32,4 +32,12 @@ struct GitChangeMatcherTests {
         matcher.update(gitDirectories: ["/work/alpha/.git": "/work/alpha"])
         #expect(matcher.externalDirectories.isEmpty)
     }
+
+    @Test func gitConfigChangesTriggerARescan() {
+        let matcher = GitChangeMatcher(folderPath: "/work")
+        let paths = ["/work/alpha/.git/config", "/work/beta/.git/config.worktree", "/work/gamma/.git/config.lock"]
+        #expect(matcher.affectedRepositoryPaths(in: paths) == ["/work/alpha", "/work/beta"])
+        matcher.update(gitDirectories: ["/elsewhere/main/.git/worktrees/linked": "/work/linked"])
+        #expect(matcher.affectedRepositoryPaths(in: ["/elsewhere/main/.git/worktrees/linked/config.worktree"]) == ["/work/linked"])
+    }
 }

@@ -211,7 +211,7 @@ Some projects you may not care about. Rest the pointer on a project, or tab to i
 
 For each project you can see the current branch, whether files have uncommitted changes, and whether your branch is ahead of or behind the remote. You can also see local branches and worktrees. A worktree is a second working copy of the same project, usually on another branch, in its own folder.
 
-The first time you use a repository, Beth asks you to approve it if its own git settings can run a program, for example a filter or a submodule update command. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page.
+The first time you use a repository, Beth asks you to approve it if its own git settings can run a program, for example a filter or a submodule update command. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page. Beth checks those settings again before every git action, and refuses if they changed and you have not approved them.
 
 On a project page you can:
 
@@ -227,11 +227,11 @@ Git actions, once the repository is approved:
 - Pull with rebase
 - Push, or push and set the upstream if none is set
 - Stash your uncommitted changes (this sets them aside for later)
-- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away.
+- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit or the list of changed files changes while it is open, Beth resets nothing.
 
 You can also use these git actions from the right-click menu on a project in the list.
 
-Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → Workspace. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin: it pushes to the remote of the branch's upstream, or the only remote, or `origin`. Protected branches stay blocked on every remote.
+Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → Workspace. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin: it pushes to the remote of the branch's upstream, or the only remote, or `origin`. Protected branches stay blocked on every remote. Before pushing, Beth shows the exact target, such as `origin/my-branch`. If the branch or target changes before you confirm, nothing is pushed.
 
 If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
 

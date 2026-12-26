@@ -40,6 +40,14 @@ struct GitTestWorkspace {
             pushPolicy: { GitPushPolicy(protectedBranches: protectedBranches) })
     }
 
+    func approvedService(for path: String) async throws -> GitActionService {
+        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
+        let probe = try GitInvocation.configProbe(from: await IsolatedGitRunner(timeout: 30).run(request))
+        var approved = service
+        approved.approvals = FixedApprovals(fingerprint: probe?.fingerprint ?? "")
+        return approved
+    }
+
     var backups: ConflictBackupStore {
         ConflictBackupStore(rootDirectory: root.appendingPathComponent("backups", isDirectory: true))
     }
@@ -103,4 +111,14 @@ struct GitTestError: Error, CustomStringConvertible {
     let message: String
 
     var description: String { message }
+}
+
+struct FixedApprovals: RepositoryApprovals {
+    let fingerprint: String
+
+    func isApproved(path: String, fingerprint: String) -> Bool { fingerprint == self.fingerprint }
+
+    func approve(path: String, fingerprint: String) {}
+
+    func revoke(path: String) {}
 }

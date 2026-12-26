@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+@testable import BethCore
+
+@Suite(.usesPipes)
+@MainActor
+struct GitResetSnapshotTests {
+    private struct Fixture {
+        let path: String
+        let repository: GitRepository
+        let store: GitActionsStore
+        let model: GitResetModel
+    }
+
+    private func fixture(_ workspace: GitTestWorkspace) async throws -> Fixture {
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "a.txt", text: "1\n", in: path)
+        try await workspace.commit("Two", file: "b.txt", text: "2\n", in: path)
+        try workspace.write("dirty\n", to: "a.txt", in: path)
+        let repository = await workspace.repositoryModel(at: path)
+        let store = GitActionsStore(service: workspace.service, queries: workspace.queries, onChanged: { _ in })
+        let request = GitResetRequest(path: path, isHard: true)
+        let model = GitResetModel(request: request, queries: workspace.queries, service: workspace.service)
+        await model.load()
+        await model.loadImpact()
+        return Fixture(path: path, repository: repository, store: store, model: model)
+    }
+
+    @Test func aMatchingSnapshotResets() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let fixture = try await fixture(workspace)
+        #expect(fixture.model.snapshot?.branch == "main")
+        #expect(fixture.model.canReset)
+        await fixture.store.confirmReset(fixture.model, in: fixture.repository)
+        #expect(try workspace.read("a.txt", in: fixture.path) == "1\n")
+        #expect(!FileManager.default.fileExists(atPath: fixture.path + "/b.txt"))
+    }
+
+    @Test(arguments: [["commit", "--allow-empty", "-m", "Three"], ["checkout", "-b", "other"], ["add", "a.txt"]])
+    func aChangedRepositoryRefuses(change: [String]) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let fixture = try await fixture(workspace)
+        try await workspace.git(change, in: fixture.path)
+        await fixture.store.confirmReset(fixture.model, in: fixture.repository)
+        guard case .refused = fixture.store.report?.outcome else { throw GitTestError(message: "reset ran") }
+        #expect(try workspace.read("a.txt", in: fixture.path) == "dirty\n")
+        #expect(FileManager.default.fileExists(atPath: fixture.path + "/b.txt"))
+    }
+
+    @Test func aNewChangedFileRefuses() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let fixture = try await fixture(workspace)
+        try workspace.write("late\n", to: "b.txt", in: fixture.path)
+        await fixture.store.confirmReset(fixture.model, in: fixture.repository)
+        #expect(try workspace.read("b.txt", in: fixture.path) == "late\n")
+    }
+
+    @Test func eachDifferenceHasARefusal() {
+        let base = GitResetSnapshot(head: "aaaa", branch: "main", dirtyFiles: [" M a"])
+        #expect(base.refusal(comparedWith: base) == nil)
+        #expect(base.refusal(comparedWith: GitResetSnapshot(head: "bbbb", branch: "main", dirtyFiles: [" M a"]))?.hasPrefix("HEAD") == true)
+        #expect(base.refusal(comparedWith: GitResetSnapshot(head: "aaaa", branch: nil, dirtyFiles: [" M a"])) != nil)
+        #expect(base.refusal(comparedWith: GitResetSnapshot(head: "aaaa", branch: "main", dirtyFiles: [])) != nil)
+    }
+
+    @Test func anUntrustedConfigBlocksTheSheetWithoutRunningStatus() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "a.txt", text: "1\n", in: path)
+        try await workspace.git(["config", "filter.x.clean", "cat"], in: path)
+        let request = GitResetRequest(path: path, isHard: true)
+        let model = GitResetModel(request: request, queries: workspace.queries, service: workspace.service)
+        await model.load()
+        #expect(model.snapshot == nil && model.problem != nil && !model.canReset && model.commits.isEmpty)
+    }
+}

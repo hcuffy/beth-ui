@@ -14,7 +14,8 @@ struct GitSheetHost: View {
             }
         case .reset(let request):
             if let repository = repository(at: request.path) {
-                ResetConfirmSheet(model: GitResetModel(request: request, queries: store.queries), repository: repository, store: store)
+                ResetConfirmSheet(
+                    model: GitResetModel(request: request, queries: store.queries, service: store.service), repository: repository, store: store)
             }
         case .stash(let path):
             if let repository = repository(at: path) {
@@ -35,7 +36,7 @@ struct PushConfirmSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Push \(repository.currentBranch)")
+            Text("Push \(preview.target.source) to \(preview.destination)")
                 .font(.title3.weight(.semibold))
             if preview.commits.isEmpty {
                 Text("There are no new commits to push to \(preview.destination).")
@@ -49,7 +50,7 @@ struct PushConfirmSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Push") {
                     store.sheet = nil
-                    Task { await store.run(preview.action, in: repository) }
+                    Task { await store.confirmPush(preview, in: repository) }
                 }
                 .keyboardShortcut(.defaultAction)
             }
