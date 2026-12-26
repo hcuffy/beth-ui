@@ -39,6 +39,10 @@ public final class GitResetModel {
             return
         }
         commits = await queries.recentCommits(path: path)
+        guard !commits.isEmpty else {
+            fail("Beth could not read the commits of this repository, so it cannot reset.")
+            return
+        }
         if let second = commits.dropFirst().first ?? commits.first {
             target = second.hash
         } else {

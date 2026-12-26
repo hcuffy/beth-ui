@@ -78,4 +78,41 @@ struct GitResetSnapshotTests {
         await model.load()
         #expect(model.snapshot == nil && model.problem != nil && !model.canReset && model.commits.isEmpty)
     }
+
+    @Test func aConfigChangeAfterLoadRefusesTheImpact() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let fixture = try await fixture(workspace)
+        try await workspace.git(["config", "filter.x.clean", "cat"], in: fixture.path)
+        await fixture.model.loadImpact()
+        #expect(fixture.model.snapshot == nil && fixture.model.problem != nil && !fixture.model.canReset)
+    }
+
+    @Test func aMergePreselectsTheFirstParent() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "a.txt", text: "1\n", in: path)
+        try await workspace.git(["checkout", "-b", "side"], in: path)
+        try await workspace.commit("Side", file: "b.txt", text: "b\n", in: path)
+        try await workspace.git(["checkout", "main"], in: path)
+        try await workspace.commit("Main", file: "c.txt", text: "c\n", in: path)
+        try await workspace.git(["merge", "--no-ff", "-m", "Merge", "side"], in: path)
+        let request = GitResetRequest(path: path, isHard: false)
+        let model = GitResetModel(request: request, queries: workspace.queries, service: workspace.service)
+        await model.load()
+        let parent = try await workspace.git(["rev-parse", "HEAD~1"], in: path).trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(model.target == parent)
+        #expect(!model.commits.map(\.subject).contains("Side"))
+    }
+
+    @Test func unreadableCommitsDisableReset() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let fixture = try await fixture(workspace)
+        let queries = GitRepositoryQueries(runner: FakeCommandRunner { _ in CommandResult(standardOutput: "", exitCode: 128) })
+        let model = GitResetModel(request: GitResetRequest(path: fixture.path, isHard: true), queries: queries, service: workspace.service)
+        await model.load()
+        #expect(model.problem != nil && model.snapshot == nil && !model.canReset)
+    }
 }

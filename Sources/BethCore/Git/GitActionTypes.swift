@@ -75,12 +75,17 @@ public enum GitAction: Sendable, Equatable {
         }
     }
 
+    public func title(for target: GitPushTarget?) -> String {
+        guard case .pushToOrigin = self, let target else { return title }
+        return "Push to \(target.remote)"
+    }
+
     public var title: String {
         switch self {
         case .pull: "Pull"
         case .pullRebase: "Pull (rebase)"
         case .push: "Push"
-        case .pushToOrigin: "Push to origin"
+        case .pushToOrigin: "Push"
         case .stash: "Stash"
         case .stashApply: "Apply stash"
         case .stashPop: "Pop stash"

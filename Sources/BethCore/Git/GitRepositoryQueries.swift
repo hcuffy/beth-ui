@@ -14,7 +14,8 @@ public struct GitRepositoryQueries: Sendable {
 
     public func recentCommits(path: String) async -> [CommitSummary] {
         let limit = String(Self.recentCommitLimit)
-        return await output(["log", "-n", limit, "--format=\(GitQueryParser.commitFormat)"], path: path).map(GitQueryParser.parseCommits) ?? []
+        return await output(["log", "--first-parent", "-n", limit, "--format=\(GitQueryParser.commitFormat)"], path: path).map(
+            GitQueryParser.parseCommits) ?? []
     }
 
     public func stashes(path: String) async -> [StashEntry] {

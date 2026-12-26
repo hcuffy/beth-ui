@@ -20,6 +20,7 @@ public enum GitPushTargetError: Error, Sendable, Equatable {
     case invalidBranch(String)
     case missingUpstream
     case targetChanged
+    case unknownPushUrl(remote: String)
     case remote(GitRemoteError)
 
     public var message: String {
@@ -27,6 +28,7 @@ public enum GitPushTargetError: Error, Sendable, Equatable {
         case .noCurrentBranch: "No branch is checked out, so there is nothing to push."
         case .invalidBranch(let name): "\"\(name)\" is not a valid branch name."
         case .missingUpstream: "This branch has no upstream branch on a remote. Use Push to origin instead."
+        case .unknownPushUrl(let remote): "Beth could not read where \(remote) pushes to, so nothing was pushed."
         case .targetChanged: "The branch or its push target changed, so nothing was pushed. Check it and push again."
         case .remote(let error): error.message
         }

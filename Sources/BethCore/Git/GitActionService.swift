@@ -58,6 +58,14 @@ public struct GitActionService: Sendable {
     }
 
     public func pushTarget(for action: GitAction, in repository: GitRepository) async throws(GitPushTargetError) -> GitPushTarget {
+        var target = try await branchTarget(for: action, in: repository)
+        let arguments = ["remote", "get-url", "--push", "--all", target.remote]
+        guard let urls = await query(arguments, path: repository.path) else { throw .unknownPushUrl(remote: target.remote) }
+        target.pushUrls = urls.split(whereSeparator: \.isNewline).map(String.init)
+        return target
+    }
+
+    private func branchTarget(for action: GitAction, in repository: GitRepository) async throws(GitPushTargetError) -> GitPushTarget {
         if let requested = action.pushedBranch, !GitRefValidator.isValidBranchName(requested) {
             throw .invalidBranch(requested)
         }

@@ -65,8 +65,8 @@ struct GitRepositoryConfigTrustTests {
     }
 
     @Test func fingerprintChangesWhenAnApprovedValueChanges() async throws {
-        let first = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper store\n")))
-        let second = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper !x\n")))
+        let first = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0credential.helper\nstore\0")))
+        let second = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0credential.helper\n!x\0")))
         #expect(first != second)
     }
 

@@ -59,6 +59,7 @@ struct GitConfirmedPushTests {
 
     @Test(arguments: [
         ["config", "branch.feature/x.merge", "refs/heads/other"], ["config", "branch.feature/x.remote", "mirror"], ["checkout", "-b", "y"],
+        ["config", "remote.upstream.pushurl", "/elsewhere.git"],
     ])
     func driftAfterTheSheetRefusesThePush(change: [String]) async throws {
         let workspace = try GitTestWorkspace()

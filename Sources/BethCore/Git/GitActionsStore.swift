@@ -25,10 +25,11 @@ public final class GitActionsStore {
     public func run(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async {
         guard !isBusy else { return }
         runningPath = repository.path
-        runningTitle = action.title
+        let title = action.title(for: confirmation?.pushTarget)
+        runningTitle = title
         report = nil
         let outcome = await service.perform(action, in: repository, confirmation: confirmation)
-        report = GitActionReport(path: repository.path, title: action.title, outcome: outcome)
+        report = GitActionReport(path: repository.path, title: title, outcome: outcome)
         runningPath = nil
         runningTitle = nil
         await onChanged(repository.path)
@@ -65,6 +66,10 @@ public final class GitActionsStore {
         guard !isBusy, !repository.isDetached else { return }
         let hasUpstream = repository.aheadBehind != nil
         let action: GitAction = hasUpstream ? .push : .pushToOrigin(branch: repository.currentBranch)
+        if let refusal = await service.writeRefusal(path: repository.path) {
+            report = GitActionReport(path: repository.path, title: action.title, outcome: .refused(refusal))
+            return
+        }
         let target: GitPushTarget
         do {
             target = try await service.pushTarget(for: action, in: repository)
@@ -73,7 +78,7 @@ public final class GitActionsStore {
             return
         }
         if let blocked = await service.blockedPushBranch(for: target, path: repository.path) {
-            report = GitActionReport(path: repository.path, title: action.title, outcome: .refused(GitPushPolicy.message(for: blocked)))
+            report = GitActionReport(path: repository.path, title: action.title(for: target), outcome: .refused(GitPushPolicy.message(for: blocked)))
             return
         }
         let commits = await queries.commitsToPush(path: repository.path, hasUpstream: hasUpstream)
