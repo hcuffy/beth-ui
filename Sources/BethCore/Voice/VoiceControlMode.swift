@@ -89,13 +89,14 @@ public final class VoiceControlMode {
         await session.waitUntilSettled()
     }
 
-    public func speechBegan() {
-        gate.began()
+    public func speechBegan() -> Int {
+        let utterance = gate.began()
         session.suspend(.speaking)
+        return utterance
     }
 
-    public func speechEnded() {
-        gate.ended(at: clock.now())
+    public func speechEnded(_ utterance: Int) {
+        gate.ended(utterance, at: clock.now())
     }
 
     public func noteResult(_ label: String?) {

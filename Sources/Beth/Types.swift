@@ -36,6 +36,7 @@ final class AppModel {
     var pendingAgentReply: PendingAgentReply?
     var agentReplySendRequest = 0
     var timerRequest: TimerRequest?
+    var isVoiceHelpVisible = false
 }
 
 struct SessionSearchOpening: Equatable {

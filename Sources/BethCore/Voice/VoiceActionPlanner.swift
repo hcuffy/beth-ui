@@ -57,6 +57,8 @@ public enum VoiceActionPlanner {
             return state.canEnableVacation ? nil : "The return date has passed. Pick a new one first."
         case .inbox:
             return state.section == .inbox ? nil : "Open the Inbox first."
+        case .selectRow:
+            return VoiceRows.isNumbered(state.section) ? nil : "This screen has no numbered rows."
         case .setFilter, .clearFilter:
             return ViewFilters.isFilterable(state.section) ? nil : "This screen has no filter."
         case .startTimer(let note):

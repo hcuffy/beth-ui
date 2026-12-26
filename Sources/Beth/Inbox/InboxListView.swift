@@ -103,11 +103,14 @@ struct InboxListView: View {
     }
 
     private func list(_ entries: [InboxEntry]) -> some View {
-        List(selection: $appModel.selectedInboxId) {
-            ForEach(InboxSummary.sections(entries)) { section in
+        let sections = InboxSummary.sections(entries)
+        let numbers = VoiceRows.numbers(for: sections.flatMap(\.entries).map(\.id))
+        return List(selection: $appModel.selectedInboxId) {
+            ForEach(sections) { section in
                 Section(section.group.title) {
                     ForEach(section.entries) { entry in
                         InboxRowView(entry: entry, isSeen: context.isSeen(entry))
+                            .voiceRowNumber(numbers[entry.id])
                             .tag(entry.id)
                             .contextMenu { menu(for: entry, in: entries) }
                     }

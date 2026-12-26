@@ -12,7 +12,8 @@ final class VoiceCoordinator {
     @ObservationIgnored private let permissions = SystemVoicePermissions()
     @ObservationIgnored private var settings: AppSettings?
     @ObservationIgnored private var monitor: PushToTalkMonitor?
-    @ObservationIgnored private var isKeyHeld = false
+    @ObservationIgnored private(set) var isKeyHeld = false
+    @ObservationIgnored private(set) var wasActiveAtPress = false
     @ObservationIgnored private var isPressing = false
     @ObservationIgnored private var isCapsulePrepared = false
     @ObservationIgnored private lazy var presenter = VoiceCapsulePresenter(session: session, confirmations: confirmations.store)
@@ -50,6 +51,7 @@ final class VoiceCoordinator {
 
     func announce(_ text: String) {
         session.announce(text)
+        VoiceControlCoordinator.shared.speakNotice(text)
     }
 
     func apply() {
@@ -95,6 +97,8 @@ final class VoiceCoordinator {
         guard isEnabled, !isKeyHeld else { return }
         isKeyHeld = true
         isPressing = true
+        wasActiveAtPress = NSApplication.shared.isActive
+        VoiceControlCoordinator.shared.speaker.stop()
         confirmations.store.isHandsFree = false
         presenter.cancelAutoDismiss()
         textTarget = VoiceTextTarget.current()

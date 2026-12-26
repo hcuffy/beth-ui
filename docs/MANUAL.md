@@ -449,6 +449,17 @@ While it is on you see three signs:
 
 You say the same phrases as with push-to-talk. Pause after each one. Say "confirm" or "cancel" to a confirm card, or click it. Messages and cards from Voice Control never take the keyboard from what you are typing.
 
+More phrases for Voice Control (most also work with push-to-talk):
+
+- "Scroll down", "scroll up", "scroll to top", "scroll to bottom" move the list or page you are on. Scrolling also works while a sheet or the command palette is open.
+- While Voice Control is on, rows in the Inbox and Tasks show a number. Say "item three" or "select 3" to select that row.
+- "What can I say" opens a list of commands, grouped by whether they run at once, can be undone, ask first or only open a screen. Say "cancel" or press Esc to close it.
+- "Type" followed by words puts those words into the Beth text field your cursor is in. Beth never presses Return. It never types into the terminal or a password field, and not while a dialog or confirmation is open.
+
+In German say "nach unten scrollen", "ganz nach oben", "Eintrag drei", "was kann ich sagen" or "tippe …".
+
+To hear what happened, turn on "Speak command feedback" in Settings → Voice. It is off by default. Beth then says the matched command, the confirm question or the problem, and stops listening while it talks. Speech that matches no command, or names no known agent, stays silent: Beth only shows it. Holding the push-to-talk key or answering a confirm card cuts the voice off.
+
 Stopping it also drops a waiting confirmation. Changing the voice language stops it.
 
 Stop it with the same button, menu item or shortcut, with Stop or by closing the window, or by saying "stop listening" or "exit voice control". It also turns itself off when the screen locks, the Mac sleeps, you switch users, or no command has matched for 5 minutes.
@@ -456,8 +467,8 @@ Stop it with the same button, menu item or shortcut, with Stop or by closing the
 Limits:
 
 - When Beth is not in front, only "show Beth" and "stop listening" work. Everything else is ignored.
-- While a sheet, dialog or the command palette is open, only "cancel" and "stop listening" work. "Cancel" closes the command palette, Beth's run and start sheets and the agent reply sheet. It does not close a task start that is already running; the window says to close other dialogs by hand. A reply to an agent can still be confirmed.
-- Beth stops listening while it speaks an alert, and for a moment afterwards.
+- While a sheet, dialog or the command palette is open, only "cancel", scrolling and "stop listening" work. "Cancel" closes the command palette, the command list, Beth's run and start sheets and the agent reply sheet. It does not close a task start that is already running; the window says to wait for it to finish. For other dialogs it says to close them by hand. A reply to an agent can still be confirmed.
+- Beth stops listening while it speaks an alert or feedback, and for a moment afterwards.
 - Holding the push-to-talk key pauses Voice Control. It resumes when the push-to-talk capsule is closed or finished.
 
 If the microphone stops, for example when it is unplugged, the window says why and listening ends. Push-to-talk keeps working.

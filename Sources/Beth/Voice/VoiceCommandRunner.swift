@@ -23,7 +23,7 @@ enum VoiceCommandRunner {
             executor.run(item)
             completion(PaletteEntryBuilder.clean(item.title))
         case .noMatch:
-            VoiceCoordinator.shared.announce("Beth did not understand \"\(PaletteEntryBuilder.clean(text))\".")
+            VoiceCoordinator.shared.session.announce("Beth did not understand \"\(PaletteEntryBuilder.clean(text))\".")
             completion(nil)
         }
     }
@@ -48,7 +48,7 @@ enum VoiceCommandRunner {
                     .agentReply(sessionId: targetId), effect: "Send this text to the agent.", handlers: handlers)
             }
         case .unknownAgent(let spoken):
-            VoiceCoordinator.shared.announce(spoken.isEmpty ? "Beth did not hear which agent." : "No agent matches \"\(spoken)\".")
+            VoiceCoordinator.shared.session.announce(spoken.isEmpty ? "Beth did not hear which agent." : "No agent matches \"\(spoken)\".")
         case .ambiguous(let names):
             VoiceCoordinator.shared.announce(
                 "More than one agent matches: \(names.prefix(3).map { PaletteEntryBuilder.clean($0) }.joined(separator: ", ")).")

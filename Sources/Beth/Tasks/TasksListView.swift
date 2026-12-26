@@ -8,10 +8,6 @@ struct TasksListView: View {
     private var store: TasksStore { coordinator.store }
     private var taskSettings: TaskSettings { coordinator.settings.tasks }
 
-    private var arrangement: TaskArrangement {
-        TaskArrangement(sort: taskSettings.sort, isReversed: taskSettings.isSortReversed, rules: taskSettings.labelRules)
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             headerRow
@@ -88,19 +84,21 @@ struct TasksListView: View {
 
     @ViewBuilder
     private var content: some View {
-        let found = appModel.tasksScope.apply(to: store.filtered(matching: appModel.filters.tasks))
-        let matching = appModel.taskFilter.apply(to: found, rules: taskSettings.labelRules)
+        let found = coordinator.scopedItems(appModel)
+        let matching = coordinator.matchingItems(found, appModel)
         if matching.isEmpty && !found.isEmpty {
             filteredOutState
         } else if matching.isEmpty {
             emptyState
         } else {
-            let sections = arrangement.sections(of: matching, isHighlighted: store.needsAttention)
+            let sections = coordinator.sections(of: matching)
+            let numbers = VoiceRows.numbers(for: sections.flatMap(\.items).map(\.id))
             List(selection: $appModel.selectedTaskId) {
                 ForEach(sections) { section in
                     Section(section.title) {
                         ForEach(section.items) { item in
                             TaskRowView(item: item, rules: taskSettings.labelRules, isHighlighted: store.needsAttention(item))
+                                .voiceRowNumber(numbers[item.id])
                                 .tag(item.id)
                         }
                     }
