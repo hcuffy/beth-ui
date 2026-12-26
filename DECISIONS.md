@@ -1113,3 +1113,16 @@ Voice control mode, step 4 of 5.
 - `SpeechGate` closes the microphone while `SpokenAlertSpeaker` speaks, plus 300 ms.
 - Push-to-talk suspends the mode and waits for its capture to stop before it starts. The mode resumes when the push-to-talk phase is idle again.
 - The endpointer's flush and speech level (0.25) stay as they are until step 5 measures them on real hardware.
+
+## B114: Voice Control reach and polish
+
+Voice control mode, step 5 of 5.
+
+- Scroll, row selection, "type …" and "what can I say" are immediate actions. Behind other apps they are ignored. With a sheet or ⌘K open, scrolling is the only one that passes.
+- Scroll and type run from `VoiceControlCoordinator`, not through the main window, so they never open or focus a window.
+- Scrolling moves one `NSScrollView` of the front window or its sheet: the one holding the focus, else the largest, else with ⌘K open the last one in the view tree. It moves 80 % of the visible height.
+- Numbered rows exist for Inbox and Tasks only, the lists with voice selection. Numbers count the whole filtered list, not only the rows on screen.
+- "type …" inserts only into an editable `NSTextView` that is not inside a terminal view and not a password field. The terminal check comes first, so ambient speech cannot reach a shell. Push-to-talk dictation into the terminal is unchanged: it is a held key.
+- Spoken feedback is off by default, speaks only while Voice Control is on, and goes through `SpokenAlertSpeaker`, so `SpeechGate` closes the microphone. It speaks English, as the messages are English.
+- `SpeechGate` tracks utterances by identity, so a cancel followed by a finish for one utterance cannot reopen it early.
+

@@ -76,3 +76,11 @@ final class FakeContinuousCapture: ContinuousSpeechCapturing {
         continuation.withLock { $0?.finish() }
     }
 }
+
+private final class FakeUtterance: Sendable {}
+
+private let fakeUtterances = [FakeUtterance(), FakeUtterance(), FakeUtterance()]
+
+func alert(_ number: Int) -> ObjectIdentifier {
+    ObjectIdentifier(fakeUtterances[number])
+}

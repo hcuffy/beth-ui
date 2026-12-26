@@ -86,14 +86,14 @@ struct VoiceControlModeTests {
     @Test func speakingSuspendsUntilTheTailEnds() async {
         let harness = ModeHarness()
         await harness.start()
-        harness.mode.speechBegan()
-        harness.mode.speechBegan()
+        harness.mode.speechBegan(alert(0))
+        harness.mode.speechBegan(alert(1))
         await harness.session.waitUntilSettled()
         #expect(harness.session.state == .suspended(.speaking))
-        harness.mode.speechEnded()
+        harness.mode.speechEnded(alert(0))
         await harness.advanceAndTick(.seconds(1))
         #expect(harness.session.state == .suspended(.speaking))
-        harness.mode.speechEnded()
+        harness.mode.speechEnded(alert(1))
         await harness.advanceAndTick(.milliseconds(299))
         #expect(harness.session.state == .suspended(.speaking))
         await harness.advanceAndTick(.milliseconds(1))
@@ -102,11 +102,11 @@ struct VoiceControlModeTests {
 
     @Test func startingWhileBethSpeaksWaitsForTheTail() async {
         let harness = ModeHarness()
-        harness.mode.speechBegan()
+        harness.mode.speechBegan(alert(0))
         await harness.start()
         #expect(harness.session.state == .suspended(.speaking))
         #expect(harness.control.capture.starts.withLock { $0 } == 0)
-        harness.mode.speechEnded()
+        harness.mode.speechEnded(alert(0))
         await harness.advanceAndTick(.milliseconds(300))
         #expect(harness.session.state == .listening)
     }
@@ -174,9 +174,9 @@ struct VoiceControlModeTests {
     @Test func stoppingDuringASpokenAlertKeepsTheMicrophoneClosedAfterTheTail() async {
         let harness = ModeHarness()
         await harness.start()
-        harness.mode.speechBegan()
+        harness.mode.speechBegan(alert(0))
         harness.mode.stop()
-        harness.mode.speechEnded()
+        harness.mode.speechEnded(alert(0))
         await harness.advanceAndTick(.milliseconds(300))
         #expect(harness.session.state == .off)
         #expect(harness.control.capture.starts.withLock { $0 } == 1)
@@ -196,9 +196,9 @@ struct VoiceControlModeTests {
     @Test func queuedAlertsKeepTheGateClosedUntilTheLastOneEnds() async {
         let harness = ModeHarness()
         await harness.start()
-        harness.mode.speechBegan()
-        harness.mode.speechBegan()
-        harness.mode.speechEnded()
+        harness.mode.speechBegan(alert(0))
+        harness.mode.speechBegan(alert(1))
+        harness.mode.speechEnded(alert(0))
         await harness.advanceAndTick(.seconds(1))
         #expect(harness.session.state == .suspended(.speaking))
     }

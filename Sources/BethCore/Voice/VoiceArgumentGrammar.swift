@@ -3,7 +3,7 @@ import Foundation
 enum VoiceArgumentGrammar {
     private struct Command {
         let prefix: [String]
-        let action: @Sendable (String) -> VoiceAction
+        let action: @Sendable (String) -> VoiceAction?
     }
 
     private static let articles: Set<String> = ["the", "a", "an"]
@@ -12,6 +12,8 @@ enum VoiceArgumentGrammar {
         commands(["filter for", "filter by", "filter"]) { .setFilter($0) }
         + commands(["add task"]) { .addTask(title: $0) }
         + commands(["start timer for", "start timer"]) { .startTimer(note: $0) }
+        + commands(["type"]) { .typeText($0) }
+        + commands(["select item", "select", "item", "number", "row"]) { row($0, language: .english) }
 
     private static let german: [Command] =
         commands(["filtern nach", "filtere nach", "filter nach"]) { .setFilter($0) }
@@ -19,6 +21,12 @@ enum VoiceArgumentGrammar {
         + commands(["starte timer fur", "starte timer", "timer starten", "starte zeiterfassung", "zeiterfassung starten"]) {
             .startTimer(note: $0)
         }
+        + commands(["tippe", "tipp"]) { .typeText($0) }
+        + commands(["eintrag", "nummer", "zeile", "wahle"]) { row($0, language: .german) }
+
+    private static func row(_ argument: String, language: SpeechLanguage) -> VoiceAction? {
+        VoiceRows.number(argument, language: language).map { .selectRow($0) }
+    }
 
     static func parse(_ transcript: String, language: SpeechLanguage) -> VoiceAction? {
         let tokens = ControlCharacterSanitizer.singleLine(transcript).split(whereSeparator: \.isWhitespace).map(String.init)
@@ -35,7 +43,7 @@ enum VoiceArgumentGrammar {
         return nil
     }
 
-    private static func commands(_ prefixes: [String], action: @escaping @Sendable (String) -> VoiceAction) -> [Command] {
+    private static func commands(_ prefixes: [String], action: @escaping @Sendable (String) -> VoiceAction?) -> [Command] {
         prefixes.map { Command(prefix: $0.split(separator: " ").map(String.init), action: action) }
     }
 

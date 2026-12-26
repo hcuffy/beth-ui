@@ -35,6 +35,25 @@ struct UtteranceEndpointerTests {
         #expect(endpointer.poll(at: at(1600)) == .turn("open inbox"))
     }
 
+    @Test func wordsArrivingLongAfterAFlushStillMakeATurn() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.hear(level: 1, at: at(0))
+        #expect(endpointer.poll(at: at(700)) == .finalize)
+        #expect(endpointer.poll(at: at(5000)) == nil)
+        endpointer.receive("open inbox", isFinal: true, at: at(5100))
+        #expect(endpointer.poll(at: at(5799)) == nil)
+        #expect(endpointer.poll(at: at(5800)) == .turn("open inbox"))
+    }
+
+    @Test func soundAfterAnUnansweredFlushAsksForAnotherOne() {
+        var endpointer = UtteranceEndpointer()
+        endpointer.hear(level: 1, at: at(0))
+        #expect(endpointer.poll(at: at(700)) == .finalize)
+        endpointer.hear(level: 1, at: at(3000))
+        #expect(endpointer.poll(at: at(3699)) == nil)
+        #expect(endpointer.poll(at: at(3700)) == .finalize)
+    }
+
     @Test func unchangedNoisePartialsAreDiscarded() {
         var endpointer = UtteranceEndpointer()
         endpointer.receive("hm", isFinal: false, at: at(0))

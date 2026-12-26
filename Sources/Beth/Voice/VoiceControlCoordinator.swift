@@ -9,10 +9,12 @@ final class VoiceControlCoordinator {
 
     let mode: VoiceControlMode
     @ObservationIgnored var openMainWindow: (() -> Void)?
-    private var settings: AppSettings?
-    @ObservationIgnored private weak var appModel: AppModel?
+    private(set) var settings: AppSettings?
+    @ObservationIgnored private(set) weak var appModel: AppModel?
     @ObservationIgnored private let hud = VoiceControlHud()
-    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+    @ObservationIgnored var observers: [any NSObjectProtocol] = []
+    @ObservationIgnored var feedback = VoiceSpokenFeedback()
+    @ObservationIgnored let speaker = SpokenAlertSpeaker()
 
     private var voice: VoiceCoordinator { VoiceCoordinator.shared }
     private var confirmations: VoiceConfirmationController { voice.confirmations }
@@ -52,6 +54,7 @@ final class VoiceControlCoordinator {
 
     func finish(_ utterance: VoiceUtterance, matched: String?) {
         mode.noteResult(matched)
+        if !confirmations.isPending { speak(feedback.finished(matched)) }
         mode.session.finishDeciding(utterance.number, needsConfirmation: confirmations.isPending)
     }
 
@@ -68,6 +71,7 @@ final class VoiceControlCoordinator {
     private func route(_ utterance: VoiceUtterance) {
         confirmations.beginUtterance()
         confirmations.store.isHandsFree = true
+        feedback.begin()
         let route = VoiceControlRoute.resolve(utterance.text, language: mode.session.language, surroundings: surroundings)
         switch route {
         case .stop:
@@ -77,6 +81,7 @@ final class VoiceControlCoordinator {
             showBeth()
             finish(utterance, matched: "Show Beth")
         case .control(let control): run(control, for: utterance)
+        case .direct(let action): runDirect(action, for: utterance)
         case .command: hand(over: utterance)
         case .ignore(let reason):
             mode.noteUnmatched(reason.message)
@@ -106,7 +111,8 @@ final class VoiceControlCoordinator {
         if closeSheets() {
             finish(utterance, matched: "Cancel")
         } else {
-            mode.noteUnmatched(isModalOpen ? "Close this one by hand." : "Nothing to cancel.")
+            let isRunning = appModel?.isStartTaskRunning == true
+            mode.noteUnmatched(VoiceCancelNotice.message(isStartTaskRunning: isRunning, isModalOpen: isModalOpen))
             mode.session.finishDeciding(utterance.number, needsConfirmation: confirmations.isPending)
         }
     }
@@ -124,6 +130,8 @@ final class VoiceControlCoordinator {
         guard let appModel else { return false }
         var didClose = appModel.isPaletteVisible || appModel.pendingAgentReply != nil || appModel.mcpSheet != nil
         didClose = didClose || appModel.pluginRun != nil || appModel.pluginAction != nil || appModel.timerRequest != nil
+        didClose = didClose || appModel.isVoiceHelpVisible
+        appModel.isVoiceHelpVisible = false
         appModel.isPaletteVisible = false
         appModel.pendingAgentReply = nil
         appModel.mcpSheet = nil
@@ -137,7 +145,7 @@ final class VoiceControlCoordinator {
         return didClose
     }
 
-    private var surroundings: VoiceControlSurroundings {
+    var surroundings: VoiceControlSurroundings {
         let application = NSApplication.shared
         let hasSheet = application.windows.contains { $0.attachedSheet != nil }
         var isReplyPending = false
@@ -148,27 +156,7 @@ final class VoiceControlCoordinator {
             isReplyPending: isReplyPending)
     }
 
-    private func observeSystem() {
-        let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            observe(name, on: workspace)
-        }
-        observe(Notification.Name("com.apple.screenIsLocked"), on: DistributedNotificationCenter.default())
-    }
-
-    private func observe(_ name: Notification.Name, on center: NotificationCenter) {
-        observers.append(
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.systemInterrupted() }
-            })
-    }
-
-    private func systemInterrupted() {
-        mode.stop()
-        dropPending()
-    }
-
-    private func dropPending() {
+    func dropPending() {
         appModel?.pendingVoiceControlUtterance = nil
         confirmations.beginUtterance()
         confirmations.handle(.cancel)
@@ -200,7 +188,9 @@ final class VoiceControlCoordinator {
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.trackConfirmation()
-                guard let self, !self.confirmations.isPending else { return }
+                guard let self else { return }
+                if let card = self.confirmations.card { self.speak(self.feedback.confirmation(card.effect)) }
+                guard !self.confirmations.isPending else { return }
                 self.mode.session.finishConfirming()
             }
         }

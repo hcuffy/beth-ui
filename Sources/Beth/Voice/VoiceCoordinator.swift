@@ -50,6 +50,7 @@ final class VoiceCoordinator {
 
     func announce(_ text: String) {
         session.announce(text)
+        VoiceControlCoordinator.shared.speakNotice(text)
     }
 
     func apply() {

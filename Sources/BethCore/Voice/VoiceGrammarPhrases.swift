@@ -2,16 +2,33 @@ import Foundation
 
 enum VoiceGrammarPhrases {
     static let english: [String: VoiceAction] = build(
-        controls + terminal + focus + vacation + screens + triage + filterAndTimer, sections: sectionPhrases + settingsPhrases)
+        controls + scrolling + terminal + focus + vacation + screens + triage + filterAndTimer, sections: sectionPhrases + settingsPhrases)
 
-    static let german: [String: VoiceAction] = build(germanPhrases + germanTriage, sections: [])
+    static let german: [String: VoiceAction] = build(germanPhrases + germanTriage + germanScrolling, sections: [])
 
     static let controlActions: [VoiceAction] = [.confirm, .cancel, .undo, .stopListening]
 
     private static var controls: [(VoiceAction, [String])] {
         [
             (.confirm, ["confirm"]), (.cancel, ["cancel"]), (.undo, ["undo"]), (.stopListening, ["stop listening", "exit voice control"]),
-            (.showBeth, ["show beth"]),
+            (.showBeth, ["show beth"]), (.showHelp, ["what can i say"]),
+        ]
+    }
+
+    private static var scrolling: [(VoiceAction, [String])] {
+        [
+            (.scroll(.up), ["scroll up"]), (.scroll(.down), ["scroll down"]), (.scroll(.top), ["scroll to top"]),
+            (.scroll(.bottom), ["scroll to bottom"]),
+        ]
+    }
+
+    private static var germanScrolling: [(VoiceAction, [String])] {
+        [
+            (.scroll(.up), ["nach oben scrollen", "scrolle nach oben", "hoch scrollen"]),
+            (.scroll(.down), ["nach unten scrollen", "scrolle nach unten", "runter scrollen"]),
+            (.scroll(.top), ["ganz nach oben", "zum anfang scrollen"]),
+            (.scroll(.bottom), ["ganz nach unten", "zum ende scrollen"]),
+            (.showHelp, ["was kann ich sagen"]),
         ]
     }
 

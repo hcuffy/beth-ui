@@ -1,4 +1,6 @@
 import AppKit
+import BethCore
+import SwiftTerm
 
 @MainActor
 final class VoiceTextTarget {
@@ -20,6 +22,13 @@ final class VoiceTextTarget {
             return VoiceTextTarget(view: textView, owner: textView.delegate, isFieldEditor: textView.isFieldEditor)
         }
         return VoiceTextTarget(view: responder, owner: nil, isFieldEditor: false)
+    }
+
+    static func focus() -> VoiceTypingFocus {
+        guard let responder = NSApplication.shared.keyWindow?.firstResponder as? NSView else { return .nothing }
+        if sequence(first: responder, next: \.superview).contains(where: { $0 is TerminalView }) { return .terminal }
+        guard let textView = responder as? NSTextView, textView.isEditable else { return .nothing }
+        return textView.delegate is NSSecureTextField ? .secureField : .textField
     }
 
     func insert(_ text: String) -> Bool {

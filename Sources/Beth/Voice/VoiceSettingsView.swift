@@ -7,6 +7,7 @@ struct VoiceSettingsView: View {
     private var display: DisplayPreferences { settings.preferences.display }
     @State private var permissions = VoicePermissions(microphone: .notDetermined, speechRecognition: .notDetermined)
     @State private var hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess
+    @State private var speaksFeedback = false
 
     var body: some View {
         Form {
@@ -25,6 +26,13 @@ struct VoiceSettingsView: View {
             Section("Voice Control") {
                 Text(
                     "Voice Control listens all the time until you stop it. Start it with \(AppShortcut.voiceControl.keys), the toolbar button or the menu bar panel. It needs voice input turned on, and English or German. It turns itself off when the screen locks, the Mac sleeps, you switch users, or nothing has matched for 5 minutes. It is always off when Beth starts."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                Toggle("Speak command feedback", isOn: $speaksFeedback)
+                    .onChange(of: speaksFeedback) { settings.preferences.voiceControl.speaksFeedback = speaksFeedback }
+                Text(
+                    "Beth says what it did, what it asks you to confirm, or why it could not run a command. It stops listening while it speaks. Off by default."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -57,7 +65,10 @@ struct VoiceSettingsView: View {
         }
         .formStyle(.grouped)
         .task { await refresh() }
-        .onAppear { hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess }
+        .onAppear {
+            hasGlobalAccess = PushToTalkMonitor.hasGlobalAccess
+            speaksFeedback = settings.preferences.voiceControl.speaksFeedback
+        }
     }
 
     private var languageBinding: Binding<SpeechLanguage> {

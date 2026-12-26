@@ -19,5 +19,8 @@ struct VoiceSheets: ViewModifier {
             .sheet(item: $appModel.timerRequest) { request in
                 TimerRequestSheet(request: request, store: tmetricStore) { appModel.timerRequest = nil }
             }
+            .sheet(isPresented: $appModel.isVoiceHelpVisible) {
+                VoiceHelpView { appModel.isVoiceHelpVisible = false }
+            }
     }
 }

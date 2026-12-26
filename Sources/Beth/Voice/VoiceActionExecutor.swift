@@ -116,12 +116,17 @@ struct VoiceActionExecutor {
         case .addTask(let title): addTask(title)
         case .startTimer(let note): startTimer(note)
         case .stopTimer: stopTimer()
+        case .scroll(let scroll): self.scroll(scroll)
+        case .selectRow(let number): selectRow(number)
+        case .typeText(let text): type(text)
+        case .showHelp: context.appModel.isVoiceHelpVisible = true
         case .screenTask: break
         }
     }
 
     private func dismissPending() {
         context.appModel.pendingAgentReply = nil
+        context.appModel.isVoiceHelpVisible = false
         confirmations.cancel()
     }
 

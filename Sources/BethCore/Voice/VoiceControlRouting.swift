@@ -26,20 +26,27 @@ public enum VoiceControlRoute: Equatable, Sendable {
     case stop
     case showBeth
     case control(VoiceAction)
+    case direct(VoiceAction)
     case command(String)
     case ignore(VoiceControlIgnoreReason)
 
     public static func resolve(_ text: String, language: SpeechLanguage, surroundings: VoiceControlSurroundings) -> VoiceControlRoute {
         let control = VoiceGrammar.control(text, language: language)
         if control == .stopListening { return .stop }
-        let isShowBeth = VoiceGrammar.parse(text, items: [], language: language) == .action(.showBeth)
+        let parsed = VoiceGrammar.parse(text, items: [], language: language)
+        let isShowBeth = parsed == .action(.showBeth)
         guard surroundings.isAppActive else { return isShowBeth ? .showBeth : .ignore(.notFrontmost) }
         if surroundings.isModalOpen {
             if let control, control == .cancel || (control == .confirm && surroundings.isReplyPending) { return .control(control) }
+            if case .action(.scroll(let scroll)) = parsed { return .direct(.scroll(scroll)) }
             return .ignore(.modalOpen)
         }
         if isShowBeth { return .showBeth }
         if let control { return .control(control) }
-        return .command(text)
+        switch parsed {
+        case .action(.scroll(let scroll)): return .direct(.scroll(scroll))
+        case .action(.typeText(let typed)): return .direct(.typeText(typed))
+        default: return .command(text)
+        }
     }
 }
