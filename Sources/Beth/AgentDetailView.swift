@@ -19,6 +19,7 @@ struct AgentDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             actions
+            paneNotice
             Divider()
             fields
             if !snapshot.lastAssistantText.isEmpty {
@@ -44,6 +45,15 @@ struct AgentDetailView: View {
                 .textSelection(.enabled)
             Label(snapshot.isLive ? snapshot.status.accessibilityLabel : "Not running", systemImage: snapshot.status.symbolName)
                 .foregroundStyle(snapshot.status.color)
+        }
+    }
+
+    @ViewBuilder
+    private var paneNotice: some View {
+        if snapshot.isPaneAmbiguous {
+            Label("\(PanePolicy.ambiguousMessage) Jump to pane and replies are off.", systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 

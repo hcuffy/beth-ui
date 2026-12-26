@@ -35,7 +35,8 @@ enum VoiceCommandRunner {
             return nil
         case .reply(let targetId, let message):
             guard let snapshot = coordinator.sessionsStore.snapshot(id: targetId) else { return nil }
-            if let refusal = AgentReplyPolicy.refusal(for: message) {
+            let ambiguity = snapshot.isPaneAmbiguous ? PanePolicy.replyRefusal(for: snapshot, paneId: "") : nil
+            if let refusal = ambiguity ?? AgentReplyPolicy.refusal(for: message) {
                 VoiceCoordinator.shared.announce(refusal)
             } else {
                 context.appModel.pendingAgentReply = PendingAgentReply(

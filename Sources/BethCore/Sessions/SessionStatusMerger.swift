@@ -25,12 +25,18 @@ public enum SessionStatusMerger {
         let panes = matchHerdr(input)
         return input.sessions.map { session in
             let hook = input.hooks[session.id]
-            let agent = panes[session.id]
-            let isClosed = hook.map { $0.isClosed && session.modified <= $0.date.addingTimeInterval(hookGraceSeconds) } ?? false
-            let isLive = !isClosed && (agent != nil || isOpen(session, hook: hook, input: input))
+            let agent = panes.agents[session.id]
+            let isAmbiguous = panes.unpaired.contains(session.id)
+            let isLive = !isClosed(session, hook: hook) && (agent != nil || isAmbiguous || isOpen(session, hook: hook, input: input))
             let status = isLive ? status(for: session, evidence: (hook, agent), now: input.now) : .idle
-            return SessionSnapshot(session: session, status: status, isLive: isLive, paneId: agent?.paneId)
+            var snapshot = SessionSnapshot(session: session, status: status, isLive: isLive, paneId: agent?.paneId)
+            snapshot.isPaneAmbiguous = isLive && panes.ambiguousFolders.contains(session.summary.cwd)
+            return snapshot
         }
+    }
+
+    private static func isClosed(_ session: IndexedSession, hook: HookSessionState?) -> Bool {
+        hook.map { $0.isClosed && session.modified <= $0.date.addingTimeInterval(hookGraceSeconds) } ?? false
     }
 
     private static func isOpen(_ session: IndexedSession, hook: HookSessionState?, input: SessionMergeInput) -> Bool {
@@ -51,8 +57,14 @@ public enum SessionStatusMerger {
         return session.summary.lastActivity == .assistantReply ? .waitingForReply : .idle
     }
 
-    private static func matchHerdr(_ input: SessionMergeInput) -> [String: HerdrAgent] {
-        var matches: [String: HerdrAgent] = [:]
+    private struct PaneMatch {
+        var agents: [String: HerdrAgent] = [:]
+        var unpaired = Set<String>()
+        var ambiguousFolders = Set<String>()
+    }
+
+    private static func matchHerdr(_ input: SessionMergeInput) -> PaneMatch {
+        var match = PaneMatch()
         let agents = input.herdrAgents.filter { $0.agent == "claude" }
         for (cwd, group) in Dictionary(grouping: agents, by: \.cwd) {
             let candidates = input.sessions.filter { $0.summary.cwd == cwd }.sorted { left, right in
@@ -60,9 +72,17 @@ public enum SessionStatusMerger {
                 let rightOpen = hasOpenEvidence(right, input: input)
                 return leftOpen != rightOpen ? leftOpen : left.modified > right.modified
             }
-            for (agent, session) in zip(group, candidates) { matches[session.id] = agent }
+            let openCount = candidates.filter {
+                !isClosed($0, hook: input.hooks[$0.id]) && isOpen($0, hook: input.hooks[$0.id], input: input)
+            }.count
+            if group.count > 1 || openCount > 1 {
+                match.ambiguousFolders.insert(cwd)
+                match.unpaired.formUnion(candidates.prefix(group.count).map(\.id))
+            } else if let agent = group.first, let session = candidates.first {
+                match.agents[session.id] = agent
+            }
         }
-        return matches
+        return match
     }
 
     private static func hasOpenEvidence(_ session: IndexedSession, input: SessionMergeInput) -> Bool {

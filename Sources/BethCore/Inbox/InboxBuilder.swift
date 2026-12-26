@@ -50,7 +50,8 @@ public enum InboxBuilder {
     }
 
     private static func issueEntry(_ item: WorkItem, sources: InboxSources, unreadIds: String?) -> InboxEntry? {
-        if sources.newIssueIds.contains(item.id) {
+        let hasUnreadAssignment = unreadIds != nil && item.attention?.reasons.contains(.newlyAssigned) == true
+        if sources.newIssueIds.contains(item.id), !hasUnreadAssignment {
             return InboxEntry(id: "task:\(item.id)", reason: .newAssignment, date: item.updatedAt, revision: "assigned", content: .workItem(item))
         }
         guard let unreadIds, let attention = item.attention else { return nil }

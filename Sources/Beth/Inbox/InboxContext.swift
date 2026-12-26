@@ -136,10 +136,18 @@ struct InboxContext {
         InboxList(entries: InboxFilter.filtered(entries, matching: appModel.filters.inbox), selectedId: appModel.selectedInboxId)
     }
 
+    var lastAction: LastActionUndo { VoiceCoordinator.shared.confirmations.lastAction }
+
+    func undoTriage() {
+        guard let selectedId = lastAction.undoTriage()?.selectedId else { return }
+        appModel.selectedInboxId = selectedId
+    }
+
     private var commands: InboxCommandRunner {
-        InboxCommandRunner(
-            InboxCommandRunner.Dependencies(
-                inbox: store, localTasks: localTasks, open: { open($0) }, dismissFocus: { focus.store.dismiss($0) }))
+        var dependencies = InboxCommandRunner.Dependencies(
+            inbox: store, localTasks: localTasks, open: { open($0) }, dismissFocus: { focus.store.dismiss($0) })
+        dependencies.lastAction = lastAction
+        return InboxCommandRunner(dependencies)
     }
 
     @discardableResult

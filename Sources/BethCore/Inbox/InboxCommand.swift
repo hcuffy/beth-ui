@@ -69,6 +69,7 @@ public struct InboxCommandRunner {
         public var dismissFocus: @MainActor (FocusPendingEntry) -> Void
         public var now: () -> Date = { Date() }
         public var calendar: Calendar = .current
+        public var lastAction: LastActionUndo?
 
         public init(
             inbox: InboxStore, localTasks: LocalTasksStore, open: @escaping @MainActor (InboxEntry) -> Void,
@@ -127,10 +128,15 @@ public struct InboxCommandRunner {
             outcome.undo = restorer(for: removed)
         case (.done, .focusPending(let pending)):
             dependencies.dismissFocus(pending)
+            dependencies.lastAction?.clear()
         case (.done, _):
             outcome.undo = restorer(for: dependencies.inbox.markDone(entry))
         default:
             outcome.undo = restorer(for: snooze(entry, command: command))
+        }
+        if let undo = outcome.undo {
+            let label = command == .done ? "Done" : "Snoozed"
+            dependencies.lastAction?.remember(UndoableAction(label: label, selectedId: entry.id, revert: undo))
         }
         return outcome
     }

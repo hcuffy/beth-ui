@@ -13,11 +13,12 @@ final class VoiceConfirmationController {
     let store = VoiceConfirmationStore()
     @ObservationIgnored private(set) var utterance = 0
     @ObservationIgnored private var handlers: VoiceConfirmationHandlers?
-    private(set) var canUndo = false
-    @ObservationIgnored private var undoLast: (@MainActor () -> Void)?
+    let lastAction = LastActionUndo()
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
     var card: VoiceConfirmation? { store.card }
+
+    var canUndo: Bool { lastAction.canUndo }
 
     var isPending: Bool { store.pending != nil }
 
@@ -57,15 +58,20 @@ final class VoiceConfirmationController {
     }
 
     func rememberUndo(_ undo: @escaping @MainActor () -> Void) {
-        undoLast = undo
-        canUndo = true
+        lastAction.remember(
+            UndoableAction(revert: {
+                undo()
+                return nil
+            }))
     }
 
     func undo() -> Bool {
-        guard let undo = undoLast else { return false }
-        undoLast = nil
-        canUndo = false
-        undo()
+        guard let result = lastAction.undo() else { return false }
+        if let problem = result.problem {
+            VoiceCoordinator.shared.announce(problem)
+        } else if let selectedId = result.selectedId {
+            VoiceCoordinator.shared.selectInbox(selectedId)
+        }
         return true
     }
 

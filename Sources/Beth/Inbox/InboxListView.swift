@@ -23,6 +23,7 @@ struct InboxListView: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            InboxUndoBar(context: context)
             InboxShortcutBar(hasTimer: context.hasTimer, kind: shortcutKind(in: entries))
         }
         .navigationTitle("Inbox")

@@ -1,0 +1,57 @@
+import Foundation
+import Testing
+
+@testable import BethCore
+
+struct SessionPaneAmbiguityTests {
+    private let now = Date(timeIntervalSince1970: 1_000_000)
+
+    private var older: IndexedSession { SessionFixtures.session(id: SessionFixtures.firstId, modified: now.addingTimeInterval(-500)) }
+    private var newer: IndexedSession { SessionFixtures.session(id: SessionFixtures.secondId, modified: now.addingTimeInterval(-300)) }
+
+    private func agent(_ pane: String) -> HerdrAgent {
+        HerdrAgent(agent: "claude", status: .needsPermission, cwd: "/work/alpha", paneId: pane, title: "")
+    }
+
+    private func merge(agents: [HerdrAgent], openIds: Set<String>?) -> [String: SessionSnapshot] {
+        let input = SessionMergeInput(sessions: [older, newer], hooks: HookStateTable(), herdrAgents: agents, openIds: openIds, now: now)
+        return Dictionary(uniqueKeysWithValues: SessionStatusMerger.merge(input).map { ($0.id, $0) })
+    }
+
+    @Test func oneAgentAndOneOpenSessionArePaired() {
+        let result = merge(agents: [agent("w1:p1")], openIds: [older.id])
+        #expect(result[older.id]?.paneId == "w1:p1")
+        #expect(result[older.id]?.isPaneAmbiguous == false)
+        #expect(result[newer.id]?.paneId == nil)
+        #expect(PanePolicy.replyRefusal(for: result[older.id], paneId: "w1:p1") == nil)
+    }
+
+    @Test(arguments: [["w1:p1", "w1:p2"], ["w1:p2", "w1:p1"]])
+    func twoAgentsInOneFolderAreNeverPairedByListOrder(panes: [String]) {
+        let result = merge(agents: panes.map(agent), openIds: [older.id, newer.id])
+        for id in [older.id, newer.id] {
+            #expect(result[id]?.paneId == nil)
+            #expect(result[id]?.isPaneAmbiguous == true)
+            #expect(result[id]?.isLive == true)
+            #expect(result[id]?.status != .needsPermission)
+            #expect(PanePolicy.replyRefusal(for: result[id], paneId: "w1:p1") == "\(PanePolicy.ambiguousMessage) Nothing was sent.")
+        }
+    }
+
+    @Test func twoAgentsStayListedWithoutOtherOpenEvidence() {
+        let result = merge(agents: [agent("w1:p1"), agent("w1:p2")], openIds: [])
+        #expect(result.values.filter { $0.isLive && $0.isPaneAmbiguous && $0.paneId == nil }.count == 2)
+    }
+
+    @Test func oneAgentWithTwoOpenSessionsIsAmbiguous() {
+        let result = merge(agents: [agent("w1:p1")], openIds: [older.id, newer.id])
+        #expect(result.values.allSatisfy { $0.paneId == nil && $0.isPaneAmbiguous })
+    }
+
+    @Test func aChangedOrMissingPaneIsRefused() {
+        let result = merge(agents: [agent("w1:p1")], openIds: [newer.id])
+        let moved = "\(PanePolicy.movedMessage) Nothing was sent."
+        #expect(PanePolicy.replyRefusal(for: result[newer.id], paneId: "w1:p9") == moved)
+        #expect(PanePolicy.replyRefusal(for: nil, paneId: "w1:p1") == moved)
+    }
+}
