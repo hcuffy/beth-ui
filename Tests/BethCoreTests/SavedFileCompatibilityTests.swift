@@ -27,7 +27,7 @@ struct SavedFileCompatibilityTests {
         let json = """
             {"version": 1, "focusStartedAt": "2027-01-15T08:00:00Z", "teamId": "T000", "entries": []}
             """
-        let state = FocusPendingStorage(paths: try paths(writing: json, to: "focus-pending.json")).load()
+        let state = try FocusPendingStorage(paths: try paths(writing: json, to: "focus-pending.json")).load()
         #expect(state.teamId == "T000")
         #expect(state.focusStartedAt != nil)
         #expect(state.handledChannelIds.isEmpty)

@@ -9,9 +9,9 @@ struct VacationStorageTests {
         return (VacationStorage(paths: paths), paths)
     }
 
-    @Test func aMissingFileLoadsAnEmptyState() {
+    @Test func aMissingFileLoadsAnEmptyState() throws {
         let (storage, _) = makeStorage()
-        #expect(storage.load() == VacationState())
+        #expect(try storage.load() == VacationState())
     }
 
     @Test func stateRoundTripsWithPrivatePermissions() throws {
@@ -20,19 +20,21 @@ struct VacationStorageTests {
         let state = VacationState(
             startedAt: FocusFixtures.started, replied: [VacationRepliedEntry(key: "dm:D000A", repliedAt: FocusFixtures.started)])
         try storage.save(state)
-        #expect(storage.load() == state)
+        #expect(try storage.load() == state)
         let mode = try FileManager.default.attributesOfItem(atPath: paths.vacation)[.posixPermissions] as? Int
         #expect(mode == 0o600)
     }
 
-    @Test func garbageAndNewerVersionsLoadAnEmptyState() throws {
+    @Test func garbageAndNewerVersionsAreRefusedAndKept() throws {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         try FileManager.default.createDirectory(atPath: paths.directory, withIntermediateDirectories: true)
-        try "not json".write(toFile: paths.vacation, atomically: true, encoding: .utf8)
-        #expect(storage.load() == VacationState())
-        try #"{"version":99,"replied":[]}"#.write(toFile: paths.vacation, atomically: true, encoding: .utf8)
-        #expect(storage.load() == VacationState())
+        for (content, problem) in [("not json", StoredFileProblem.damaged), (#"{"version":99,"replied":[]}"#, .newerVersion)] {
+            try content.write(toFile: paths.vacation, atomically: true, encoding: .utf8)
+            #expect(throws: problem) { try storage.load() }
+            #expect(throws: problem) { try storage.save(VacationState()) }
+            #expect(try String(contentsOfFile: paths.vacation, encoding: .utf8) == content)
+        }
     }
 
     @Test func theFileHoldsNoMessageText() throws {

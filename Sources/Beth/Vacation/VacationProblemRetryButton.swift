@@ -5,7 +5,7 @@ struct VacationProblemRetryButton: View {
     let store: VacationStore
 
     var body: some View {
-        if hasProblem || store.mentionsNote != nil {
+        if store.storageProblem == nil, hasProblem || store.mentionsNote != nil {
             Button("Check again") { store.retry() }
                 .controlSize(.small)
                 .tooltip("Tries again after you fix the Slack setup.")

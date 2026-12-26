@@ -27,6 +27,7 @@ public final class VacationStore {
     public internal(set) var replied: [VacationRepliedEntry] = []
     public internal(set) var slackProblem: FocusSlackProblem?
     public internal(set) var mentionsNote: String?
+    public internal(set) var storageProblem: String?
 
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let dependencies: VacationStoreDependencies
@@ -76,6 +77,7 @@ public final class VacationStore {
     }
 
     public var status: VacationStatus {
+        if let storageProblem { return .problem(.message(storageProblem)) }
         guard isEnabled else { return .off }
         guard supervisor.isAllowed(.vacation) else { return .paused }
         if let slackProblem { return .problem(slackProblem) }
@@ -83,6 +85,7 @@ public final class VacationStore {
     }
 
     public var bannerText: String {
+        if let storageProblem { return storageProblem }
         guard status != .paused else {
             return "Vacation Mode is paused. Beth is not answering Slack messages or mentions. Resume it to start again."
         }
@@ -107,8 +110,15 @@ public final class VacationStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
+        guard let storage = dependencies.storage else { return }
+        let saved: VacationState
+        do {
+            saved = try storage.load()
+        } catch {
+            storageProblem = StoredFile.autoReplyLoadMessage(error, path: storage.path)
+            return
+        }
         guard isEnabled else { return }
-        let saved = dependencies.storage?.load() ?? VacationState()
         startedAt = saved.startedAt
         replied = Array(saved.replied.suffix(Self.maximumRepliedEntries))
     }
@@ -128,7 +138,7 @@ public final class VacationStore {
         load()
         guard enabled != isEnabled else { return }
         if enabled {
-            guard canEnable else { return }
+            guard canEnable, storageProblem == nil else { return }
             settings.vacation.isEnabled = true
             startedAt = dependencies.now()
             beginSession()
@@ -183,7 +193,12 @@ public final class VacationStore {
     }
 
     func persist() {
-        try? dependencies.storage?.save(VacationState(startedAt: startedAt, replied: replied))
+        guard storageProblem == nil, let storage = dependencies.storage else { return }
+        do {
+            try storage.save(VacationState(startedAt: startedAt, replied: replied))
+        } catch {
+            storageProblem = StoredFile.autoReplySaveMessage(error, path: storage.path)
+        }
     }
 
     func reconcile() {

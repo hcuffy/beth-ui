@@ -23,7 +23,7 @@ struct VacationSessionTests {
         await poll.value
         #expect(fixture.store.replied.isEmpty)
         #expect(fixture.store.status == .off)
-        #expect(VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
+        #expect(try VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
     }
 
     @Test func aReplyFromAnOlderSessionIsNotSavedIntoTheNewOne() async throws {
@@ -36,7 +36,7 @@ struct VacationSessionTests {
         await poll.value
         #expect(fixture.store.replied.isEmpty)
         #expect(fixture.store.isEnabled)
-        #expect(VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load().replied.isEmpty)
+        #expect(try VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load().replied.isEmpty)
     }
 
     @Test func aFailureFromAnOlderSessionRaisesNoProblem() async throws {

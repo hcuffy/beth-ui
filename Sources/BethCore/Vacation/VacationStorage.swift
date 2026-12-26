@@ -17,16 +17,19 @@ public struct VacationStorage: Sendable {
         filePath = paths.vacation
     }
 
-    public func load() -> VacationState {
-        guard let data = FileManager.default.contents(atPath: filePath) else { return VacationState() }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let document = try? decoder.decode(VacationDocument.self, from: data), document.version <= VacationDocument.currentVersion
-        else { return VacationState() }
+    var path: String { filePath }
+
+    private func document() throws(StoredFileProblem) -> VacationDocument? {
+        try StoredFile.read(VacationDocument.self, at: filePath, currentVersion: VacationDocument.currentVersion)
+    }
+
+    public func load() throws(StoredFileProblem) -> VacationState {
+        guard let document = try document() else { return VacationState() }
         return VacationState(startedAt: document.startedAt, replied: document.replied)
     }
 
     public func save(_ state: VacationState) throws {
+        _ = try self.document()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

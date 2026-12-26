@@ -20,12 +20,14 @@ public struct FocusPendingStorage: Sendable {
         filePath = paths.focusPending
     }
 
-    public func load() -> FocusPendingState {
-        guard let data = FileManager.default.contents(atPath: filePath) else { return FocusPendingState() }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let document = try? decoder.decode(FocusPendingDocument.self, from: data), document.version <= FocusPendingDocument.currentVersion
-        else { return FocusPendingState() }
+    var path: String { filePath }
+
+    private func document() throws(StoredFileProblem) -> FocusPendingDocument? {
+        try StoredFile.read(FocusPendingDocument.self, at: filePath, currentVersion: FocusPendingDocument.currentVersion)
+    }
+
+    public func load() throws(StoredFileProblem) -> FocusPendingState {
+        guard let document = try document() else { return FocusPendingState() }
         var state = FocusPendingState(focusStartedAt: document.focusStartedAt, teamId: document.teamId, entries: document.entries)
         state.dismissedThrough = document.dismissedThrough ?? [:]
         state.handledChannelIds = Set(document.handledChannelIds ?? [])
@@ -33,6 +35,7 @@ public struct FocusPendingStorage: Sendable {
     }
 
     public func save(_ state: FocusPendingState) throws {
+        _ = try self.document()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

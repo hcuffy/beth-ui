@@ -9,6 +9,8 @@ extension VacationStore {
     }
 
     func send(_ reply: VacationReply, poll: VacationPollContext) async {
+        persist()
+        guard storageProblem == nil else { return }
         sendsInFlight.insert(reply.key)
         defer { sendsInFlight.remove(reply.key) }
         let text = VacationReplyTemplate.text(for: replyContext)

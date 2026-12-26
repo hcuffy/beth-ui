@@ -96,7 +96,7 @@ struct FocusBackgroundWorkTests {
         fixture.client.add(FocusFixtures.own("1800000100.000100"), to: "D000A")
         await fixture.store.poll()
         let storage = FocusPendingStorage(paths: BethSupportPaths(directory: fixture.directory))
-        #expect(storage.load().entries.isEmpty)
-        #expect(storage.load().focusStartedAt == FocusFixtures.started)
+        #expect(try storage.load().entries.isEmpty)
+        #expect(try storage.load().focusStartedAt == FocusFixtures.started)
     }
 }

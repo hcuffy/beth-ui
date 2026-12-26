@@ -3,7 +3,7 @@ import Foundation
 extension FocusStore {
     public func poll() async {
         load()
-        guard isActive, !isPolling else { return }
+        guard isActive, storageProblem == nil, !isPolling else { return }
         isPolling = true
         pollProblem = nil
         await runPoll()
@@ -52,6 +52,7 @@ extension FocusStore {
     func removeAnswered(using client: any SlackDirectMessaging, ownUserId: String) async -> Int {
         var answered = Set<String>()
         var answeredThisSession = Set<String>()
+        let session = focusStartedAt
         for entry in pendingEntries {
             guard !isRateLimited else { break }
             do {
@@ -67,7 +68,7 @@ extension FocusStore {
         }
         guard !answered.isEmpty else { return 0 }
         pendingEntries.removeAll { answered.contains($0.channelId) }
-        handledChannelIds.formUnion(answeredThisSession)
+        if isEnabled, focusStartedAt == session { handledChannelIds.formUnion(answeredThisSession) }
         if pendingEntries.isEmpty { isReminderActive = false }
         persist()
         reconcile()

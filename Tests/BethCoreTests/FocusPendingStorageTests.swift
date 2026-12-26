@@ -16,7 +16,7 @@ struct FocusPendingStorageTests {
         entry.lastNudgedAt = FocusFixtures.started.addingTimeInterval(60)
         let state = FocusPendingState(focusStartedAt: FocusFixtures.started, teamId: "T000", entries: [entry])
         try storage.save(state)
-        #expect(storage.load() == state)
+        #expect(try storage.load() == state)
     }
 
     @Test func fileAndFolderAreOwnerOnly() throws {
@@ -29,21 +29,21 @@ struct FocusPendingStorageTests {
         #expect(folder == 0o700)
     }
 
-    @Test func missingAndCorruptFilesLoadEmpty() throws {
-        let (storage, paths) = makeStorage()
-        defer { try? FileManager.default.removeItem(atPath: paths.directory) }
-        #expect(storage.load() == FocusPendingState())
-        try FileManager.default.createDirectory(atPath: paths.directory, withIntermediateDirectories: true)
-        try "not json".write(toFile: paths.focusPending, atomically: true, encoding: .utf8)
-        #expect(storage.load() == FocusPendingState())
+    @Test func aMissingFileLoadsAnEmptyState() throws {
+        let (storage, _) = makeStorage()
+        #expect(try storage.load() == FocusPendingState())
     }
 
-    @Test func aNewerVersionLoadsEmpty() throws {
+    @Test func corruptAndNewerFilesAreRefusedAndKept() throws {
         let (storage, paths) = makeStorage()
         defer { try? FileManager.default.removeItem(atPath: paths.directory) }
         try FileManager.default.createDirectory(atPath: paths.directory, withIntermediateDirectories: true)
-        try #"{"version":99,"entries":[]}"#.write(toFile: paths.focusPending, atomically: true, encoding: .utf8)
-        #expect(storage.load() == FocusPendingState())
+        for (content, problem) in [("not json", StoredFileProblem.damaged), (#"{"version":99,"entries":[]}"#, .newerVersion)] {
+            try content.write(toFile: paths.focusPending, atomically: true, encoding: .utf8)
+            #expect(throws: problem) { try storage.load() }
+            #expect(throws: problem) { try storage.save(FocusPendingState()) }
+            #expect(try String(contentsOfFile: paths.focusPending, encoding: .utf8) == content)
+        }
     }
 
     @Test func theFileHoldsNoMessageText() throws {

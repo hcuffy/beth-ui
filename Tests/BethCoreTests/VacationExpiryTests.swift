@@ -49,7 +49,7 @@ struct VacationExpiryTests {
         advance(fixture, to: VacationFixtures.day(4))
         await fixture.store.poll()
         #expect(fixture.store.replied.isEmpty)
-        #expect(VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
+        #expect(try VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
     }
 
     @Test func expiryHappensWhileTheAppWasClosed() throws {
