@@ -3,7 +3,7 @@ import Synchronization
 
 public final class GitChangeMatcher: Sendable {
     private static let gitMarker = "/.git"
-    private static let relevantEntries: Set<String> = ["/HEAD", "/index", "/packed-refs", "/refs"]
+    private static let relevantEntries: Set<String> = ["/HEAD", "/config", "/config.worktree", "/index", "/packed-refs", "/refs"]
 
     private let folderPath: String
     private let canonicalFolder: String

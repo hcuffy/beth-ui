@@ -1152,3 +1152,11 @@ Voice control mode, step 5 of 5.
 - The state is saved before each send, so an unwritable file stops the send instead of losing the record of it.
 - The app takes an exclusive `flock` on `instance.lock` in its support folder. A second copy activates the first and exits. The update relaunch releases the lock before it opens the new copy. If the lock file cannot be opened at all, Beth starts anyway.
 - The menu bar asks before it turns Focus or Vacation Mode on, inline in the panel, because a dialog can close the panel.
+
+## B118: Check git state again right before a write
+
+- `GitActionService.run` probes the repository config before every git write, including the conflict resolver's. A risky local or worktree setting without a matching approval, or a failed probe, refuses the write. The scan's cached trust is not enough, because any local program can edit the config after it.
+- The push sheet resolves remote, source, destination and `git remote get-url --push --all` once and shows `remote/branch`. The push resolves them again and refuses on any difference.
+- The config probe reads `git config -z`, so every line of a multi-line value is in the fingerprint, in git's order. Approvals saved with the old format no longer match and are asked for once more.
+- The push sheet and conflict window probe before reading, and every read sets `log.showSignature=false`, so `git log` cannot start a repository's `gpg.program`.
+- The reset sheet records `HEAD`, branch and `git status` entries when it opens. The reset refuses if any of them differ. Changes inside a file that is already listed are not detected.

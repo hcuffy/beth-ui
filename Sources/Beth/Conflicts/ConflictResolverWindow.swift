@@ -59,6 +59,8 @@ struct ConflictResolverWindow: View {
         if model.isLoading {
             ProgressView("Reading conflicts")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let refusal = model.refusal {
+            ContentUnavailableView("Conflicts not read", systemImage: "lock", description: Text(refusal))
         } else if model.entries.isEmpty {
             ContentUnavailableView("No conflicted files", systemImage: "checkmark.circle", description: Text("Everything is resolved."))
         } else if let document = model.document, !document.isMergeable {
