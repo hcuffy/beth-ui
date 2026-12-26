@@ -21,11 +21,11 @@ public enum VoiceHelpCatalog {
     ]
 
     private static let immediate = [
-        ("open inbox", "offne posteingang"), ("next", "nachster"), ("previous", "vorheriger"), ("open", "offnen"),
+        ("open inbox", "öffne posteingang"), ("next", "nächster"), ("previous", "vorheriger"), ("open", "öffnen"),
         ("item three", "eintrag drei"), ("select 3", "nummer 3"), ("scroll down", "nach unten scrollen"),
         ("scroll up", "nach oben scrollen"), ("scroll to top", "ganz nach oben"), ("scroll to bottom", "ganz nach unten"),
-        ("type hello", "tippe hallo"), ("filter for release", "filtern nach release"), ("clear filter", "filter loschen"),
-        ("open voice settings", "offne spracheinstellungen"), ("what can i say", "was kann ich sagen"), ("cancel", "abbrechen"),
+        ("type hello", "tippe hallo"), ("filter for release", "filtern nach release"), ("clear filter", "filter löschen"),
+        ("open voice settings", "öffne spracheinstellungen"), ("what can i say", "was kann ich sagen"), ("cancel", "abbrechen"),
         ("show beth", "zeige beth"), ("stop listening", "sprachsteuerung beenden"),
     ]
 
@@ -37,7 +37,7 @@ public enum VoiceHelpCatalog {
 
     private static let confirm = [
         ("turn focus on", "fokus einschalten"), ("turn vacation on", "urlaubsmodus einschalten"),
-        ("start timer for review", "starte timer fur review"), ("stop timer", "timer stoppen"),
+        ("start timer for review", "starte timer für review"), ("stop timer", "timer stoppen"),
     ]
 
     private static let screenOnly = [

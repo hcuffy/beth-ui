@@ -77,6 +77,10 @@ struct VoiceScrollTests {
         #expect(VoiceScrollCandidate.pick([large, small], prefersTopmost: false) == 1)
         #expect(VoiceScrollCandidate.pick([last, large], prefersTopmost: false) == 1)
         #expect(VoiceScrollCandidate.pick([large, last], prefersTopmost: true) == 1)
+        var still = last
+        still.canScroll = false
+        #expect(VoiceScrollCandidate.pick([large, still], prefersTopmost: true) == nil)
+        #expect(VoiceScrollCandidate.pick([still, large], prefersTopmost: false) == 1)
     }
 }
 
@@ -94,18 +98,36 @@ struct VoiceReachSupportTests {
         #expect(VoiceCancelNotice.message(isStartTaskRunning: false, isModalOpen: false) == "Nothing to cancel.")
     }
 
+    private func card(utterance: Int, createdAt: Date = Date(timeIntervalSince1970: 0)) -> VoiceConfirmation {
+        VoiceConfirmation(subject: .action(.stopTimer), effect: "Stop the timer.", utterance: utterance, createdAt: createdAt)
+    }
+
     @Test func eachUtteranceSpeaksOneResult() {
         var feedback = VoiceSpokenFeedback()
         #expect(feedback.finished("Open inbox") == "Open inbox")
         #expect(feedback.finished("Open inbox") == nil)
         feedback.begin()
         #expect(feedback.notice("Nothing to undo.") == "Nothing to undo.")
-        #expect(feedback.finished(nil) == nil)
+        #expect(feedback.finished("Undo") == nil)
         feedback.begin()
-        #expect(feedback.confirmation("Stop the timer.") == "Stop the timer. Say confirm or cancel.")
+        #expect(feedback.confirmation(card(utterance: 1)) == "Stop the timer. Say confirm or cancel.")
         #expect(feedback.finished("Stop timer") == nil)
+    }
+
+    @Test func unmatchedSpeechStaysSilent() {
+        var feedback = VoiceSpokenFeedback()
+        #expect(feedback.finished(nil) == nil)
+    }
+
+    @Test func aConfirmationIsAskedOnce() {
+        var feedback = VoiceSpokenFeedback()
+        var keyed = card(utterance: 1)
+        #expect(feedback.confirmation(keyed) != nil)
+        keyed.keyedAt = Date(timeIntervalSince1970: 5)
         feedback.begin()
-        #expect(feedback.finished(nil) == "No command matched.")
+        #expect(feedback.confirmation(keyed) == nil)
+        #expect(feedback.confirmation(card(utterance: 2)) != nil)
+        #expect(feedback.confirmation(card(utterance: 2, createdAt: Date(timeIntervalSince1970: 9))) != nil)
     }
 
     @MainActor
@@ -120,15 +142,27 @@ struct VoiceReachSupportTests {
     @Test func aRepeatedCallbackNeverReopensTheGateEarly() {
         let now = SuspendingClock().now
         var gate = SpeechGate()
-        gate.began(alert(0))
-        gate.began(alert(1))
-        gate.ended(alert(0), at: now)
-        gate.ended(alert(0), at: now)
+        let first = gate.began()
+        let second = gate.began()
+        gate.ended(first, at: now)
+        gate.ended(first, at: now)
         let isOpenedEarly = gate.open(at: now.advanced(by: .seconds(1)))
         #expect(!isOpenedEarly)
         #expect(gate.isClosed)
-        gate.ended(alert(1), at: now)
+        gate.ended(second, at: now)
         let isOpened = gate.open(at: now.advanced(by: SpeechGate.tail))
         #expect(isOpened)
+    }
+
+    @Test func aLateCallbackForAnEarlierUtteranceLeavesTheNextOneAlone() {
+        let now = SuspendingClock().now
+        var gate = SpeechGate()
+        let first = gate.began()
+        gate.ended(first, at: now)
+        let second = gate.began()
+        gate.ended(first, at: now)
+        let isOpenedEarly = gate.open(at: now.advanced(by: .seconds(1)))
+        #expect(first != second)
+        #expect(!isOpenedEarly)
     }
 }

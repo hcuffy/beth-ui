@@ -1,19 +1,22 @@
 public struct SpeechGate: Sendable {
     public static let tail: Duration = .milliseconds(300)
 
-    private var speaking: Set<ObjectIdentifier> = []
+    private var speaking: Set<Int> = []
+    private var lastUtterance = 0
     private var opensAt: SuspendingClock.Instant?
     public private(set) var isClosed = false
 
     public init() {}
 
-    public mutating func began(_ utterance: ObjectIdentifier) {
-        speaking.insert(utterance)
+    public mutating func began() -> Int {
+        lastUtterance += 1
+        speaking.insert(lastUtterance)
         opensAt = nil
         isClosed = true
+        return lastUtterance
     }
 
-    public mutating func ended(_ utterance: ObjectIdentifier, at now: SuspendingClock.Instant) {
+    public mutating func ended(_ utterance: Int, at now: SuspendingClock.Instant) {
         guard speaking.remove(utterance) != nil, speaking.isEmpty else { return }
         opensAt = now.advanced(by: Self.tail)
     }

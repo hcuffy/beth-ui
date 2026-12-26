@@ -25,6 +25,7 @@ extension VoiceActionExecutor {
 
     func type(_ text: String) {
         let isBlocked = VoiceCoordinator.shared.confirmations.isPending || VoiceControlCoordinator.shared.surroundings.isModalOpen
-        if let problem = VoiceTyping.type(text, isBlocked: isBlocked) { VoiceCoordinator.shared.announce(problem) }
+        let wasActive = VoiceCoordinator.shared.wasActiveAtPress
+        if let problem = VoiceTyping.type(text, isBlocked: isBlocked, wasActive: wasActive) { VoiceCoordinator.shared.announce(problem) }
     }
 }

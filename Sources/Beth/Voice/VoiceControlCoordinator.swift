@@ -39,7 +39,10 @@ final class VoiceControlCoordinator {
         mode.isEnabledBySettings = { [weak settings] in settings?.voiceEnabled ?? false }
         mode.isPushToTalkIdle = { [weak self] in self?.voice.isIdle ?? true }
         mode.prepare = { [weak self] in self?.prepare() }
-        mode.onStop = { [weak self] in self?.dropPending() }
+        mode.onStop = { [weak self] in
+            self?.speaker.stop()
+            self?.dropPending()
+        }
         mode.onUtterance = { [weak self] utterance in self?.route(utterance) }
         hud.onClose = { [weak self] in self?.mode.stop() }
         observeSystem()
@@ -189,7 +192,7 @@ final class VoiceControlCoordinator {
             Task { @MainActor in
                 self?.trackConfirmation()
                 guard let self else { return }
-                if let card = self.confirmations.card { self.speak(self.feedback.confirmation(card.effect)) }
+                if let card = self.confirmations.card { self.speak(self.feedback.confirmation(card)) }
                 guard !self.confirmations.isPending else { return }
                 self.mode.session.finishConfirming()
             }

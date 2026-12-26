@@ -1124,5 +1124,6 @@ Voice control mode, step 5 of 5.
 - Numbered rows exist for Inbox and Tasks only, the lists with voice selection. Numbers count the whole filtered list, not only the rows on screen.
 - "type …" inserts only into an editable `NSTextView` that is not inside a terminal view and not a password field. The terminal check comes first, so ambient speech cannot reach a shell. Push-to-talk dictation into the terminal is unchanged: it is a held key.
 - Spoken feedback is off by default, speaks only while Voice Control is on, and goes through `SpokenAlertSpeaker`, so `SpeechGate` closes the microphone. It speaks English, as the messages are English.
-- `SpeechGate` tracks utterances by identity, so a cancel followed by a finish for one utterance cannot reopen it early.
-
+- Unmatched speech and unknown agent names are shown, never spoken, so Beth does not answer every stray sentence.
+- Push-to-talk, stopping the mode and answering a confirmation stop the feedback voice.
+- `SpeechGate` numbers each utterance. A cancel followed by a finish cannot reopen it early, and a reused memory address cannot either.

@@ -7,11 +7,13 @@ enum VoiceScroller {
 
     static func scroll(_ scroll: VoiceScroll, prefersTopmost: Bool) -> Bool {
         guard let window = targetWindow(), let content = window.contentView else { return false }
-        let views = scrollViews(in: content).filter { metrics(of: $0)?.canScroll == true }
+        let views = scrollViews(in: content)
         let focused = window.firstResponder as? NSView
         let candidates = views.map { view in
-            VoiceScrollCandidate(
+            var candidate = VoiceScrollCandidate(
                 area: view.visibleRect.width * view.visibleRect.height, hasFocus: focused?.isDescendant(of: view) == true)
+            candidate.canScroll = metrics(of: view)?.canScroll == true
+            return candidate
         }
         guard let index = VoiceScrollCandidate.pick(candidates, prefersTopmost: prefersTopmost) else { return false }
         apply(scroll, to: views[index])
@@ -21,7 +23,7 @@ enum VoiceScroller {
     private static func targetWindow() -> NSWindow? {
         let application = NSApplication.shared
         let key = application.keyWindow.flatMap { $0 is NSPanel && $0.sheetParent == nil ? nil : $0 }
-        var window = application.modalWindow ?? key ?? MainWindowReference.window
+        var window = application.modalWindow ?? key ?? MainWindowReference.window.flatMap { $0.isVisible ? $0 : nil }
         while let sheet = window?.attachedSheet { window = sheet }
         return window
     }

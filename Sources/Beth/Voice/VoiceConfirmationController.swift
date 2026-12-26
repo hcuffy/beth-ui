@@ -39,12 +39,14 @@ final class VoiceConfirmationController {
 
     func confirm(_ input: VoiceConfirmation.Input) {
         guard store.take(input) != nil else { return }
+        VoiceControlCoordinator.shared.speaker.stop()
         let action = handlers?.perform
         clear()
         action?()
     }
 
     func cancel() {
+        if isPending { VoiceControlCoordinator.shared.speaker.stop() }
         store.cancel()
         clear()
     }

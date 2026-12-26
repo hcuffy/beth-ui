@@ -6,7 +6,8 @@ extension VoiceControlCoordinator {
     }
 
     func speak(_ phrase: String?) {
-        let isHearingKey = VoiceCoordinator.shared.session.phase.isCapturing
+        let voice = VoiceCoordinator.shared
+        let isHearingKey = voice.isKeyHeld || voice.session.phase.isCapturing
         guard let phrase, mode.isOn, settings?.preferences.voiceControl.speaksFeedback == true, !isHearingKey else { return }
         speaker.speak(phrase, language: .english)
     }

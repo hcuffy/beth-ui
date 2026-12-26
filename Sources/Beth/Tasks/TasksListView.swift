@@ -85,13 +85,13 @@ struct TasksListView: View {
     @ViewBuilder
     private var content: some View {
         let found = coordinator.scopedItems(appModel)
-        let matching = appModel.taskFilter.apply(to: found, rules: taskSettings.labelRules)
+        let matching = coordinator.matchingItems(found, appModel)
         if matching.isEmpty && !found.isEmpty {
             filteredOutState
         } else if matching.isEmpty {
             emptyState
         } else {
-            let sections = coordinator.listedSections(appModel)
+            let sections = coordinator.sections(of: matching)
             let numbers = VoiceRows.numbers(for: sections.flatMap(\.items).map(\.id))
             List(selection: $appModel.selectedTaskId) {
                 ForEach(sections) { section in

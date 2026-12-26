@@ -39,6 +39,7 @@ public struct VoiceScrollMetrics: Equatable, Sendable {
 public struct VoiceScrollCandidate: Equatable, Sendable {
     public var area: Double
     public var hasFocus: Bool
+    public var canScroll = true
 
     public init(area: Double, hasFocus: Bool) {
         self.area = area
@@ -46,8 +47,9 @@ public struct VoiceScrollCandidate: Equatable, Sendable {
     }
 
     public static func pick(_ candidates: [VoiceScrollCandidate], prefersTopmost: Bool) -> Int? {
-        if prefersTopmost { return candidates.indices.last }
-        if let focused = candidates.firstIndex(where: \.hasFocus) { return focused }
-        return candidates.indices.max { candidates[$0].area < candidates[$1].area }
+        if prefersTopmost { return candidates.indices.last.flatMap { candidates[$0].canScroll ? $0 : nil } }
+        let scrollable = candidates.indices.filter { candidates[$0].canScroll }
+        if let focused = scrollable.first(where: { candidates[$0].hasFocus }) { return focused }
+        return scrollable.max { candidates[$0].area < candidates[$1].area }
     }
 }

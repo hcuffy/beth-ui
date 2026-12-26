@@ -458,7 +458,7 @@ More phrases for Voice Control (most also work with push-to-talk):
 
 In German say "nach unten scrollen", "ganz nach oben", "Eintrag drei", "was kann ich sagen" or "tippe …".
 
-To hear what happened, turn on "Speak command feedback" in Settings → Voice. It is off by default. Beth then says the matched command, the confirm question or the problem, and stops listening while it talks.
+To hear what happened, turn on "Speak command feedback" in Settings → Voice. It is off by default. Beth then says the matched command, the confirm question or the problem, and stops listening while it talks. Speech that matches no command, or names no known agent, stays silent: Beth only shows it. Holding the push-to-talk key or answering a confirm card cuts the voice off.
 
 Stopping it also drops a waiting confirmation. Changing the voice language stops it.
 
