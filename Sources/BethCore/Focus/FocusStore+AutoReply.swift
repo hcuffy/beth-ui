@@ -101,6 +101,8 @@ extension FocusStore {
 
     private func sendReply(_ job: FocusReplyJob, client: any SlackDirectMessaging) async {
         guard isEnabled, !isYieldingToVacation, !sendsAreBlocked, focusStartedAt == job.focusStartedAt else { return }
+        persist()
+        guard storageProblem == nil else { return }
         sendsInFlight.insert(job.channelId)
         defer { sendsInFlight.remove(job.channelId) }
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped

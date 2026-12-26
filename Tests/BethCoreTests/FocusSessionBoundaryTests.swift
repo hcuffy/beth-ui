@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import BethCore
@@ -89,5 +90,39 @@ struct FocusSessionBoundaryTests {
         await fixture.store.poll()
         #expect(fixture.client.posts.count == 2)
         #expect(fixture.store.handledChannelIds == ["D000A"])
+    }
+
+    @Test func aToggleDuringAnAnswerCheckDoesNotHandleTheChatInTheNewSession() async throws {
+        let fixture = try FocusStoreFixture.make()
+        defer { fixture.cleanUp() }
+        let (store, clock) = (fixture.store, fixture.clock)
+        fixture.client.configure { $0.channels = [FocusFixtures.channel(), FocusFixtures.channel("D000B", user: "U000B")] }
+        store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        fixture.incoming("1800000051.000100", in: "D000B", from: "U000B")
+        await store.poll()
+        #expect(store.pendingEntries.count == 2)
+        store.handledChannelIds.removeAll()
+        for channel in ["D000A", "D000B"] {
+            fixture.client.add(FocusFixtures.own("1800000100.000100"), to: channel)
+        }
+        let checks = Mutex(0)
+        fixture.client.configure {
+            $0.onHistory = {
+                guard
+                    checks.withLock({
+                        $0 += 1; return $0
+                    }) == 2
+                else { return }
+                await MainActor.run {
+                    store.setEnabled(false)
+                    clock.advance(by: 600)
+                    store.setEnabled(true)
+                }
+            }
+        }
+        await store.removeAnswered(using: fixture.client, ownUserId: FocusFixtures.ownUserId)
+        #expect(store.pendingEntries.isEmpty)
+        #expect(store.handledChannelIds.isEmpty)
     }
 }

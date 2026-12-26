@@ -7,6 +7,10 @@ enum BethMain {
     @MainActor
     static func main() {
         UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
+        guard InstanceLock.shared.acquire() != .heldElsewhere else {
+            activateRunningCopy()
+            return
+        }
         var request = LaunchRequest(
             isSafeModeRequested: LaunchContext.isSafeModeRequested(
                 arguments: CommandLine.arguments, isShiftHeld: NSEvent.modifierFlags.contains(.shift)),
@@ -19,6 +23,14 @@ enum BethMain {
         }
         AppLaunch.begin(request)
         BethApp.main()
+    }
+
+    @MainActor
+    private static func activateRunningCopy() {
+        guard let domain = Bundle.main.bundleIdentifier else { return }
+        NSRunningApplication.runningApplications(withBundleIdentifier: domain)
+            .first { $0 != NSRunningApplication.current }?
+            .activate()
     }
 
     @MainActor

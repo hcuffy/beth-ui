@@ -37,6 +37,7 @@ public final class FocusStore {
     public internal(set) var timerState = FocusTimerState.stopped
     public internal(set) var timerProblem: String?
     public internal(set) var slackProblem: FocusSlackProblem?
+    public internal(set) var storageProblem: String?
 
     @ObservationIgnored public var onReminder: (@MainActor (FocusReminder) -> Void)?
     @ObservationIgnored public var onBackgroundWorkChanged: (@MainActor (Bool) -> Void)?
@@ -79,7 +80,14 @@ public final class FocusStore {
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true
-        let saved = dependencies.storage?.load() ?? FocusPendingState()
+        guard let storage = dependencies.storage else { return }
+        let saved: FocusPendingState
+        do {
+            saved = try storage.load()
+        } catch {
+            storageProblem = StoredFile.autoReplyLoadMessage(error, path: storage.path)
+            return
+        }
         pendingEntries = Array(saved.entries.suffix(Self.maximumPendingEntries))
         focusStartedAt = saved.focusStartedAt
         teamId = saved.teamId
@@ -97,6 +105,7 @@ public final class FocusStore {
     public var showsReminder: Bool { isReminderActive && !pendingEntries.isEmpty }
 
     public var status: FocusStatus {
+        if let storageProblem { return .problem(.message(storageProblem)) }
         guard isEnabled else { return .off }
         if let slackProblem { return .problem(slackProblem) }
         return .watching(timerState, timerProblem: timerProblem)
@@ -120,6 +129,7 @@ public final class FocusStore {
     public func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         load()
+        guard !enabled || storageProblem == nil else { return }
         settings.focusAutoReplyEnabled = enabled
         resetProblems()
         handledChannelIds.removeAll()
@@ -182,10 +192,15 @@ public final class FocusStore {
     }
 
     func persist() {
+        guard storageProblem == nil, let storage = dependencies.storage else { return }
         var state = FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries)
         state.dismissedThrough = dismissedThrough
         state.handledChannelIds = handledChannelIds
-        try? dependencies.storage?.save(state)
+        do {
+            try storage.save(state)
+        } catch {
+            storageProblem = StoredFile.autoReplySaveMessage(error, path: storage.path)
+        }
     }
 
     func reconcile() {

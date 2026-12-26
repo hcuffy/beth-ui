@@ -73,9 +73,9 @@ struct VacationDedupeTests {
         defer { fixture.cleanUp() }
         fixture.incoming("1800000050.000100")
         await fixture.store.poll()
-        #expect(VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load().replied.count == 1)
+        #expect(try VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load().replied.count == 1)
         fixture.store.setEnabled(false)
-        #expect(VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
+        #expect(try VacationStorage(paths: BethSupportPaths(directory: fixture.directory)).load() == VacationState())
     }
 
     @Test func savedStateIsIgnoredWhenTheToggleIsOff() async throws {

@@ -21,10 +21,12 @@ enum AppRelaunch {
             AppLaunch.session.markCleanExit()
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.createsNewApplicationInstance = true
+            InstanceLock.shared.release()
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
                 exit(0)
             } catch {
+                _ = InstanceLock.shared.acquire()
                 AppLaunch.session.reopen()
                 report(failure)
             }

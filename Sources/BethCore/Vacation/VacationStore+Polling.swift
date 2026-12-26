@@ -3,7 +3,7 @@ import Foundation
 extension VacationStore {
     public func poll() async {
         load()
-        guard supervisor.isAllowed(.vacation), !expireIfNeeded(), isEnabled, !isPolling else { return }
+        guard supervisor.isAllowed(.vacation), !expireIfNeeded(), isEnabled, storageProblem == nil, !isPolling else { return }
         isPolling = true
         pollProblem = nil
         await runPoll()
@@ -51,7 +51,7 @@ extension VacationStore {
     static let searchScope = "search:read"
 
     func canContinue(_ session: Int) -> Bool {
-        session == sessionId && isActive && !sendsAreBlocked
+        session == sessionId && isActive && !sendsAreBlocked && storageProblem == nil
     }
 
     var isRateLimited: Bool {

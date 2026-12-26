@@ -342,9 +342,15 @@ Add a Slack user token in Settings → Accounts to see unread direct messages an
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 
+### When automatic replies stop
+
+If Beth cannot read or save `focus-pending.json` or `vacation.json` (damaged, locked, or written by a newer Beth), it sends no automatic replies of that kind and shows why in the menu bar panel and in Settings. Quit Beth, move or repair the file, then open Beth again.
+
+Only one copy of Beth runs at a time. Opening a second copy brings up the first one.
+
 ### Vacation Mode
 
-Turn on "Vacation Mode" in the menu bar panel or in Settings → Notifications, above Focus. It is off by default and stays on, even after you quit and open Beth again, until you turn it off or your return date starts. While it is on, the menu bar panel shows the switch in orange with an umbrella, and the main window shows a banner with a "Turn off" button.
+Turn on "Vacation Mode" in the menu bar panel or in Settings → Notifications, above Focus. The menu bar panel first shows the reply and asks you to press "Turn on". Turning it off is one click. It is off by default and stays on, even after you quit and open Beth again, until you turn it off or your return date starts. While it is on, the menu bar panel shows the switch in orange with an umbrella, and the main window shows a banner with a "Turn off" button.
 
 While Vacation Mode is on, Beth answers new Slack messages for you, sent as you:
 
@@ -367,7 +373,7 @@ Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. 
 
 ### Focus auto-reply
 
-Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify them. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify them. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
+Turn on "Focus auto-reply" in the menu bar panel or in Settings → Notifications. The menu bar panel first shows the reply and asks you to press "Turn on". Turning it off is one click. It is off by default. While it is on, Beth answers each new one-to-one Slack message with a short note, sent as you: that you are focused and that Beth will notify you. If you turn on "Include task name", it also says which TMetric task you work on and since when. By default the note reads: "Hey, Sam is focused right now. I will notify them. My name is Beth, by the way." (with your own first name instead of Sam). With the task name on, it reads "Hey, Sam is focused right now. Working on <task> since <time>. I will notify them. My name is Beth, by the way." The time follows your Mac's region settings (for example 9:05 AM or 09:05).
 
 You can change the note in Settings → Notifications, under Focus. "Pronoun in the reply" is They / them, He / him or She / her (They / them is the default). It is used when Beth speaks about you without your name and when it says it will notify you. "Reply text" replaces the whole sentence. Write {subject} (your name and "is", or "they're", "he's", "she's"), {object} (them, him, her) and {activity} (the task part, empty when "Include task name" is off). Your text is sent as you typed it, instead of the default sentence. Leave it empty, or only spaces, to use the default text; the field shows the default text while it is empty. "Use the default text" clears it. It holds at most 500 characters on one line, and the preview below it shows the result at once.
 

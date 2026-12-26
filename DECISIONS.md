@@ -1145,3 +1145,10 @@ Voice control mode, step 5 of 5.
 - A reply or dismiss counts for the current session only if it belongs to it: your own message is newer than the Focus start, or the entry's send began after it.
 - `ps` loses quoting, so `-p` and `--print` count only as the first argument or after known single-value flags; anything else counts as interactive. `mcp serve` is also left out of open session matching.
 - Headless `claude` processes (`-p`, `--print`, `mcp serve`) no longer count toward the per-folder process count of B115. This replaces its "including a headless one".
+
+## B117: Auto-replies fail closed, one running copy, confirm before turning on
+
+- `focus-pending.json` and `vacation.json` are read through `StoredFile`. A missing file is an empty state. A damaged, unreadable or newer file, or a failed save, stops that feature's replies until Beth is opened again, and the file is left as it is.
+- The state is saved before each send, so an unwritable file stops the send instead of losing the record of it.
+- The app takes an exclusive `flock` on `instance.lock` in its support folder. A second copy activates the first and exits. The update relaunch releases the lock before it opens the new copy. If the lock file cannot be opened at all, Beth starts anyway.
+- The menu bar asks before it turns Focus or Vacation Mode on, inline in the panel, because a dialog can close the panel.

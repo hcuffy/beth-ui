@@ -21,6 +21,15 @@ struct StoredFileHeader: Decodable {
 }
 
 enum StoredFile {
+    static func autoReplyLoadMessage(_ problem: StoredFileProblem, path: String) -> String {
+        "Automatic replies are stopped. " + problem.message(path: path)
+    }
+
+    static func autoReplySaveMessage(_ error: any Error, path: String) -> String {
+        if let problem = error as? StoredFileProblem { return autoReplyLoadMessage(problem, path: path) }
+        return "Automatic replies are stopped. Beth cannot save \(path). Fix the file or its folder, then quit and open Beth again."
+    }
+
     static func read<Document: Decodable>(_ type: Document.Type, at path: String, currentVersion: Int) throws(StoredFileProblem) -> Document? {
         let data: Data
         do {
