@@ -96,7 +96,7 @@ public final class VoiceCapsulePresenter {
 
     private func show(isPhaseChange: Bool) {
         let takesKeyFocus: Bool
-        if session.phase.isBusy {
+        if session.phase.isBusy || confirmations.isHandsFree {
             takesKeyFocus = false
         } else if confirmations.card != nil {
             takesKeyFocus = confirmations.claimKeyFocus()

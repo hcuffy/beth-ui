@@ -13,6 +13,7 @@ final class VoiceConfirmationController {
     let store = VoiceConfirmationStore()
     @ObservationIgnored private(set) var utterance = 0
     @ObservationIgnored private var handlers: VoiceConfirmationHandlers?
+    private(set) var canUndo = false
     @ObservationIgnored private var undoLast: (@MainActor () -> Void)?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
@@ -55,11 +56,13 @@ final class VoiceConfirmationController {
 
     func rememberUndo(_ undo: @escaping @MainActor () -> Void) {
         undoLast = undo
+        canUndo = true
     }
 
     func undo() -> Bool {
         guard let undo = undoLast else { return false }
         undoLast = nil
+        canUndo = false
         undo()
         return true
     }

@@ -86,6 +86,20 @@ struct VoiceCapsulePresenterTests {
         #expect(harness.events.last == "hide")
     }
 
+    @Test func voiceControlNoticesAndCardsNeverTakeKeyFocus() async {
+        let harness = Harness()
+        harness.start(autoDismisses: false)
+        harness.confirmations.isHandsFree = true
+        harness.confirmations.request(.action(.setFocus(true)), effect: "Effect", utterance: 1)
+        await harness.wait { !harness.events.isEmpty }
+        harness.session.announce("A notice")
+        await harness.wait { harness.events.count >= 2 }
+        harness.confirmations.cancel()
+        await harness.wait { harness.events.count >= 3 }
+        #expect(!harness.events.isEmpty)
+        #expect(!harness.events.contains("showKey"))
+    }
+
     @Test func refreshesNeverTakeKeyFocusAgain() async {
         let harness = Harness()
         harness.start(autoDismisses: false)

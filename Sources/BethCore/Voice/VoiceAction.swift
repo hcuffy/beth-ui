@@ -57,10 +57,11 @@ public enum VoiceAction: Equatable, Sendable {
     case cancel
     case undo
     case stopListening
+    case showBeth
 
     public var risk: VoiceActionRisk {
         switch self {
-        case .navigate, .openSettings, .confirm, .cancel, .undo, .stopListening: .immediate
+        case .navigate, .openSettings, .confirm, .cancel, .undo, .stopListening, .showBeth: .immediate
         case .inbox(let command): command.changesEntry ? .undoable : .immediate
         case .setFilter, .clearFilter: .immediate
         case .setTerminal, .addTask: .undoable

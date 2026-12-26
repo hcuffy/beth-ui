@@ -27,10 +27,12 @@ final class AppModel {
     var pluginRun: PluginRunnable?
     var pluginAction: PluginCommandPlan?
     var startTaskItem: WorkItem?
+    var isStartTaskRunning = false
     var isPaletteVisible = false
     var paletteAfterDismiss: (@MainActor () -> Void)?
     var paletteSeed: PaletteSeed?
     var pendingVoiceCommand: String?
+    var pendingVoiceControlUtterance: VoiceUtterance?
     var pendingAgentReply: PendingAgentReply?
     var agentReplySendRequest = 0
     var timerRequest: TimerRequest?

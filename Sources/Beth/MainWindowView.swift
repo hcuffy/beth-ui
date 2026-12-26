@@ -78,7 +78,8 @@ struct MainWindowView: View {
         .sheet(item: $appModel.startTaskItem) { item in
             StartTaskSheetHost(
                 item: item, coordinator: tasksCoordinator,
-                services: StartTaskServices(projectsStore: projectsStore, settings: settings, tmetricStore: tmetricStore, opener: opener)
+                services: StartTaskServices(projectsStore: projectsStore, settings: settings, tmetricStore: tmetricStore, opener: opener),
+                isRunning: $appModel.isStartTaskRunning
             ) { appModel.startTaskItem = nil }
         }
         .modifier(VoiceSheets(appModel: appModel, coordinator: coordinator, tmetricStore: tmetricStore))
@@ -104,6 +105,13 @@ struct MainWindowView: View {
             guard let text = appModel.pendingVoiceCommand else { return }
             appModel.pendingVoiceCommand = nil
             VoiceCommandRunner.run(text, context: paletteContext)
+        }
+        .onChange(of: appModel.pendingVoiceControlUtterance, initial: true) {
+            guard let utterance = appModel.pendingVoiceControlUtterance else { return }
+            appModel.pendingVoiceControlUtterance = nil
+            VoiceCommandRunner.run(utterance.text, context: paletteContext) { matched in
+                VoiceControlCoordinator.shared.finish(utterance, matched: matched)
+            }
         }
         .onChange(of: visibleSections, initial: true) {
             if !visibleSections.contains(appModel.selection) { appModel.selection = .inbox }

@@ -11,6 +11,7 @@ public enum AppShortcut: String, CaseIterable, Sendable {
     case runMcpTool
     case nextConflict
     case previousConflict
+    case voiceControl
 
     public var keys: String {
         switch self {
@@ -24,6 +25,7 @@ public enum AppShortcut: String, CaseIterable, Sendable {
         case .runMcpTool: "⌘↵"
         case .nextConflict: "F7"
         case .previousConflict: "⇧F7"
+        case .voiceControl: "⌃⌘V"
         }
     }
 
@@ -39,6 +41,7 @@ public enum AppShortcut: String, CaseIterable, Sendable {
         case .runMcpTool: "Run the tool"
         case .nextConflict: "Next conflict"
         case .previousConflict: "Previous conflict"
+        case .voiceControl: "Start or stop Voice Control"
         }
     }
 
@@ -47,7 +50,7 @@ public enum AppShortcut: String, CaseIterable, Sendable {
     public var isInPalette: Bool {
         switch self {
         case .toggleTerminal, .newTerminalTab, .closeTerminalTab, .refreshTasks: true
-        case .commandPalette, .focusProjectSearch, .startTask, .runMcpTool, .nextConflict, .previousConflict: false
+        case .commandPalette, .focusProjectSearch, .startTask, .runMcpTool, .nextConflict, .previousConflict, .voiceControl: false
         }
     }
 }

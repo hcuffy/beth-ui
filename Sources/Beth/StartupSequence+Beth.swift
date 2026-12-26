@@ -33,6 +33,7 @@ extension BethApp {
         [
             StartupStep(feature: .updates) { Self.startUpdates(updateStore, delegate: applicationDelegate) },
             StartupStep(feature: .voice) { VoiceCoordinator.shared.configure(settings: settings) },
+            StartupStep(feature: .voiceControl) { VoiceControlCoordinator.shared.configure(settings: settings) },
             StartupStep(feature: .hotkey) { hotkeyHost.start(openMainWindow: openMainWindow) },
         ]
     }

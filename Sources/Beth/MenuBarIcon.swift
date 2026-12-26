@@ -15,6 +15,22 @@ enum MenuBarIcon {
         return image
     }
 
+    static func addingMicrophone(to icon: NSImage) -> NSImage {
+        let isTemplate = icon.isTemplate
+        let image = NSImage(size: NSSize(width: size.width + 14, height: size.height), flipped: false) { _ in
+            icon.draw(in: NSRect(origin: .zero, size: size))
+            let color: NSColor = isTemplate ? .black : .systemRed
+            let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold).applying(.init(paletteColors: [color]))
+            let symbol = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+            guard let symbol else { return false }
+            symbol.draw(at: NSPoint(x: size.width + 3, y: (size.height - symbol.size.height) / 2), from: .zero, operation: .sourceOver, fraction: 1)
+            return true
+        }
+        image.isTemplate = isTemplate
+        image.accessibilityDescription = icon.accessibilityDescription
+        return image
+    }
+
     static func fillColor(level: SeverityLevel, intensity: Double, isHighContrast: Bool) -> NSColor {
         let hue: Double =
             switch level {
@@ -161,15 +177,23 @@ struct MenuBarLabel: View {
 
     var body: some View {
         let count = inboxContext.countedEntries.count
+        let isListening = VoiceControlCoordinator.shared.mode.isOn
         let severity = inboxContext.tasks.settings.alerts.isShown(.agents) ? severity : MenuBarSeverity(counts: [:])
         return HStack(spacing: 4) {
-            Image(nsImage: MenuBarIcon.image(severity: severity, isHighContrast: contrast == .increased))
+            Image(nsImage: icon(for: severity, isListening: isListening))
                 .renderingMode(severity.level == .green ? .template : .original)
             if let badge = MenuBarBadge.text(count: count) {
                 Text(badge)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([severity.accessibilityLabel, MenuBarBadge.accessibilityLabel(count: count)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(
+            [severity.accessibilityLabel, MenuBarBadge.accessibilityLabel(count: count), isListening ? "Voice Control is on" : nil]
+                .compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private func icon(for severity: MenuBarSeverity, isListening: Bool) -> NSImage {
+        let image = MenuBarIcon.image(severity: severity, isHighContrast: contrast == .increased)
+        return isListening ? MenuBarIcon.addingMicrophone(to: image) : image
     }
 }

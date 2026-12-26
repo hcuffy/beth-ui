@@ -80,6 +80,7 @@ struct BethApp: App {
         let model = AppModel()
         _appModel = State(initialValue: model)
         VoiceCoordinator.shared.attach(appModel: model)
+        VoiceControlCoordinator.shared.attach(appModel: model)
         var taskFactory = TaskClientFactory(secrets: keychain, settings: loadedSettings)
         taskFactory.isPollingAllowed = { [startup] in startup.allows(.tasks) }
         taskFactory.supervisor = supervisor
@@ -169,6 +170,7 @@ struct BethApp: App {
         slackCoordinator.openMainWindow = open
         focusCoordinator.openMainWindow = open
         VoiceCoordinator.shared.openMainWindow = open
+        VoiceControlCoordinator.shared.openMainWindow = open
     }
 
     var body: some Scene {

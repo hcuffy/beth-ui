@@ -3,29 +3,38 @@ import Foundation
 
 @MainActor
 enum VoiceCommandRunner {
-    static func run(_ text: String, context: PaletteContext) {
+    typealias Completion = @MainActor (_ matched: String?) -> Void
+
+    static func run(_ text: String, context: PaletteContext, completion: @escaping Completion = { _ in }) {
         let executor = VoiceActionExecutor(context: context)
         let language = VoiceCoordinator.shared.session.language
         if let control = VoiceGrammar.control(text, language: language) {
-            executor.run(control)
+            executor.run(control) { completion(PaletteEntryBuilder.clean(text)) }
             return
         }
-        if handleReply(text, context: context) { return }
+        if let isMatched = handleReply(text, context: context) {
+            completion(isMatched ? "Reply to an agent" : nil)
+            return
+        }
         let items = PaletteEntryBuilder(context: context).entries().map(\.item)
         switch VoiceGrammar.parse(text, items: items, language: language) {
-        case .action(let action): executor.run(action)
-        case .paletteItem(let item): executor.run(item)
-        case .noMatch: VoiceCoordinator.shared.announce("Beth did not understand \"\(PaletteEntryBuilder.clean(text))\".")
+        case .action(let action): executor.run(action) { completion(PaletteEntryBuilder.clean(text)) }
+        case .paletteItem(let item):
+            executor.run(item)
+            completion(PaletteEntryBuilder.clean(item.title))
+        case .noMatch:
+            VoiceCoordinator.shared.announce("Beth did not understand \"\(PaletteEntryBuilder.clean(text))\".")
+            completion(nil)
         }
     }
 
-    private static func handleReply(_ text: String, context: PaletteContext) -> Bool {
+    private static func handleReply(_ text: String, context: PaletteContext) -> Bool? {
         let coordinator = context.coordinator
         switch VoiceReplyParser.decide(text, targets: coordinator.replyTargets) {
         case .notAReply:
-            return false
+            return nil
         case .reply(let targetId, let message):
-            guard let snapshot = coordinator.sessionsStore.snapshot(id: targetId) else { return false }
+            guard let snapshot = coordinator.sessionsStore.snapshot(id: targetId) else { return nil }
             if let refusal = AgentReplyPolicy.refusal(for: message) {
                 VoiceCoordinator.shared.announce(refusal)
             } else {
@@ -48,6 +57,7 @@ enum VoiceCommandRunner {
         case .emptyMessage:
             VoiceCoordinator.shared.announce("Beth did not hear what to send.")
         }
-        return true
+        if case .reply = VoiceReplyParser.decide(text, targets: coordinator.replyTargets) { return true }
+        return false
     }
 }

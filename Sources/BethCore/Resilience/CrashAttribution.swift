@@ -11,6 +11,7 @@ public struct CrashFrame: Equatable, Sendable {
 public enum CrashAttribution {
     private static let rules: [(prefix: String, feature: FeatureId)] = [
         ("Slack", .slack),
+        ("VoiceControl", .voiceControl),
         ("SwiftTerm", .terminal),
         ("Terminal", .terminal),
         ("LocalProcess", .terminal),
