@@ -49,6 +49,10 @@ final class VoiceCoordinator {
         self.appModel = appModel
     }
 
+    func selectInbox(_ id: String) {
+        appModel?.selectedInboxId = id
+    }
+
     func announce(_ text: String) {
         session.announce(text)
         VoiceControlCoordinator.shared.speakNotice(text)

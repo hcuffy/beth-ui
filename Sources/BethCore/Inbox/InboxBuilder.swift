@@ -1,5 +1,9 @@
 import Foundation
 
+enum InboxRevision {
+    static let assigned = "assigned"
+}
+
 public enum InboxBuilder {
     public static func entries(_ sources: InboxSources) -> [InboxEntry] {
         let all =
@@ -50,14 +54,17 @@ public enum InboxBuilder {
     }
 
     private static func issueEntry(_ item: WorkItem, sources: InboxSources, unreadIds: String?) -> InboxEntry? {
-        if sources.newIssueIds.contains(item.id) {
-            return InboxEntry(id: "task:\(item.id)", reason: .newAssignment, date: item.updatedAt, revision: "assigned", content: .workItem(item))
+        let hasUnreadAssignment = unreadIds != nil && item.attention?.reasons.contains(.newlyAssigned) == true
+        if sources.newIssueIds.contains(item.id), !hasUnreadAssignment {
+            return InboxEntry(
+                id: "task:\(item.id)", reason: .newAssignment, date: item.updatedAt, revision: InboxRevision.assigned, content: .workItem(item))
         }
         guard let unreadIds, let attention = item.attention else { return nil }
         let date = max(item.updatedAt, attention.latestDate)
         if attention.reasons.contains(.newlyAssigned) {
             return InboxEntry(
-                id: "task:\(item.id)", reason: .newAssignment, date: date, revision: "assigned:\(unreadIds)", content: .workItem(item))
+                id: "task:\(item.id)", reason: .newAssignment, date: date, revision: "\(InboxRevision.assigned):\(unreadIds)",
+                content: .workItem(item))
         }
         guard attention.reasons.contains(.newComment) else { return nil }
         return InboxEntry(id: "task:\(item.id)", reason: .newComment, date: date, revision: "comment:\(unreadIds)", content: .workItem(item))

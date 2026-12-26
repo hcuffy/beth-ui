@@ -25,27 +25,13 @@ extension VoiceActionExecutor {
             VoiceCoordinator.shared.announce(reason)
             return
         }
-        let previous = list.selected
         guard let outcome = inbox.run(command) else { return }
         if let failure = outcome.failure {
             VoiceCoordinator.shared.announce(failure)
             return
         }
-        guard let undo = outcome.undo else { return }
-        rememberTriageUndo(undo, selecting: previous?.id)
+        guard outcome.undo != nil else { return }
         VoiceCoordinator.shared.announce(command == .done ? "Done." : "Snoozed.")
-    }
-
-    private func rememberTriageUndo(_ undo: @escaping InboxUndo, selecting id: String?) {
-        let appModel = context.appModel
-        VoiceCoordinator.shared.confirmations.rememberUndo {
-            if let problem = undo() {
-                VoiceCoordinator.shared.announce(problem)
-                rememberTriageUndo(undo, selecting: id)
-            } else {
-                appModel.selectedInboxId = id
-            }
-        }
     }
 
     func setFilter(_ text: String) {

@@ -26,6 +26,7 @@ public struct InboxIssueObservation: Sendable {
 public enum InboxChange: Equatable, Sendable {
     case record(id: String, previous: InboxTriageRecord?)
     case knownIssue(id: String, previous: Date?)
+    case combined([InboxChange])
 }
 
 @MainActor
@@ -70,7 +71,12 @@ public final class InboxStore {
 
     public func isSeen(_ entry: InboxEntry) -> Bool {
         guard entry.reason != .focusPending else { return false }
-        return memory.seen[entry.id]?.revision == entry.revision
+        guard let seen = memory.seen[entry.id]?.revision else { return false }
+        return seen == entry.revision || Self.lostOnlyUnreadIds(from: seen, to: entry.revision)
+    }
+
+    private static func lostOnlyUnreadIds(from seen: String, to current: String) -> Bool {
+        current == InboxRevision.assigned && seen.hasPrefix(InboxRevision.assigned + ":")
     }
 
     public func unseen(_ entries: [InboxEntry]) -> [InboxEntry] {
@@ -120,13 +126,11 @@ public final class InboxStore {
     public func markDone(_ entry: InboxEntry) -> InboxChange? {
         load()
         guard entry.reason != .focusPending else { return nil }
-        if entry.reason == .newAssignment, case .workItem(let item) = entry.content {
-            let change = InboxChange.knownIssue(id: item.id, previous: memory.knownIssues[item.id])
-            memory.knownIssues[item.id] = now()
-            persist()
-            return change
-        }
-        return record(InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now()), for: entry.id)
+        let done = InboxTriageRecord(state: .done(revision: entry.revision), recordedAt: now())
+        guard entry.reason == .newAssignment, case .workItem(let item) = entry.content else { return record(done, for: entry.id) }
+        let known = InboxChange.knownIssue(id: item.id, previous: memory.knownIssues[item.id])
+        memory.knownIssues[item.id] = now()
+        return .combined([known, record(done, for: entry.id)])
     }
 
     @discardableResult
@@ -144,11 +148,16 @@ public final class InboxStore {
 
     public func revert(_ change: InboxChange) {
         load()
+        apply(reverting: change)
+        persist()
+    }
+
+    private func apply(reverting change: InboxChange) {
         switch change {
         case .record(let id, let previous): memory.records[id] = previous
         case .knownIssue(let id, let previous): memory.knownIssues[id] = previous
+        case .combined(let changes): changes.forEach { apply(reverting: $0) }
         }
-        persist()
     }
 
     private static func trackedIssues(_ items: [WorkItem]) -> [WorkItem] {

@@ -143,7 +143,7 @@ Search finds a session by what was said in it, not only by its title. Type words
 
 From a session you can:
 
-- Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed.
+- Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed. When a herdr folder has more than one agent, open session or running Claude process, Beth cannot tell which pane is which. It then turns Jump to pane and replies off for those sessions and says so on the session page.
 - Resume in Beth, which reopens the session in Beth's own terminal.
 - Fork in Beth, which starts a copy of the session so you can try a different path.
 - Stop session, which shows only while the session is running. It also sits in the right-click menu of a running session in the list. Beth asks first and names the session and its folder. Cancel does nothing. If you confirm, Beth asks Claude to exit. If Claude is still running after a few seconds, Beth ends it. The conversation stays and you can resume it later. In Beth's own terminal the tab stays open as a normal shell. Stop is greyed out, with a reason, when Beth cannot tell which process belongs to the session, for example when two Claude sessions run in the same folder. Beth stops the Claude process only. It does not close the terminal window or herdr pane.
@@ -190,6 +190,8 @@ On a "Waiting for your reply" row, only ↵, ⌘↵ and E work. S, T and H do no
 When the Inbox is empty, it says "All clear" only if at least one service is connected and loaded. With nothing connected it says "Nothing connected yet" and offers a button to Settings → Accounts. If a service fails to load, the Inbox shows a line such as "2 sources failed to load" with a "Check accounts" button, so an empty list is not mistaken for a clear one.
 
 The right-click menu has the same actions, plus Snooze until tomorrow, Open in browser and Copy link. Done and snooze are saved only on your Mac. A done item comes back if something new happens on it, such as a new comment.
+
+After Done or Snooze, a small "Done · Undo" or "Snoozed · Undo" bar shows at the bottom of the Inbox. Click Undo or press ⌘Z to take back that one step. The × hides the bar; ⌘Z still works. Only the last step is kept. A later voice "add task", terminal show or hide, or notification mute replaces it. Dismissing a "waiting for your reply" item cannot be undone and also clears it. While the terminal has the keyboard, ⌘Z does not undo an Inbox step.
 
 Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the blue dot and the bold time beside the row go away, but the row stays in the list at full strength. Press E to remove it. If something new happens on the item, the dot comes back and it counts again. "Mark all as read" in the toolbar marks every item as seen.
 
@@ -417,7 +419,7 @@ Phrases you can say with "Run commands":
 - With the Inbox open: "next", "previous", "first", "open", "done", "snooze" (one hour) and "snooze until tomorrow". They do the same as the J, K, ↵, E and H keys. A "waiting for your reply" item can only be dismissed on screen.
 - With the Inbox, Tasks, MCP or Plugins open: "filter <words>" types the words into that screen's filter or search field. "Clear filter" empties it; on Tasks it also resets the filter menu.
 - "Add task <title>" adds a task to your Beth Inbox.
-- "Undo" reverses the last voice "done", "snooze", "add task", terminal show or hide, or notification mute. It goes back one step only.
+- "Undo" reverses the last Inbox done or snooze (by voice, key or menu), or the last voice "add task", terminal show or hide, or notification mute. It goes back one step only.
 - The exact title of a command palette item, such as "jump to waiting agent", "refresh tasks" or "close terminal tab". For a task or project, say the whole title.
 - "Turn focus on", "turn focus off", "turn vacation on" and "turn vacation off". "Focus" or "toggle focus" alone does nothing.
 
@@ -427,7 +429,7 @@ Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insi
 
 You can also reply to an agent, control the timer and speak German:
 
-- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. Beth refuses text that looks like a token or key.
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. It refuses, and sends nothing, when more than one agent, open session or Claude process shares the folder. Beth refuses text that looks like a token or key.
 - "Start timer <note>" or "stop timer", when a TMetric timer is linked. Beth shows the confirm card and checks the timer again before it acts. "Start timer" without a note opens a sheet that asks for one.
 - In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "nächster", "erledigt", "bis morgen zurückstellen", "filtern nach <Wort>", "Filter löschen", "neue Aufgabe <Titel>", "starte Timer <Notiz>", "stoppe den Timer" or "antworte an <Agent>: weiter".
 

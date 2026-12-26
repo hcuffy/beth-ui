@@ -65,6 +65,7 @@ public struct SessionSnapshot: Sendable, Equatable, Identifiable {
     public let status: AgentStatus
     public let isLive: Bool
     public let paneId: String?
+    public var isPaneAmbiguous = false
 
     public var id: String { session.id }
     public var title: String { session.summary.title }

@@ -4,6 +4,7 @@ import SwiftUI
 struct TaskDetailView: View {
     let item: WorkItem
     let coordinator: TasksCoordinator
+    var marksSeenOnAppear = true
     @State private var markReadError: String?
     @State private var isMarkingRead = false
     @State private var tab = TaskDetailTab.details
@@ -32,7 +33,9 @@ struct TaskDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(item.identifier)
-        .task(id: item.attention?.notificationIds) { coordinator.store.markSeen(item) }
+        .task(id: item.attention?.notificationIds) {
+            if marksSeenOnAppear { coordinator.store.markSeen(item) }
+        }
         .task {
             if item.isEditable { await coordinator.editor(for: item).load() }
         }

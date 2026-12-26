@@ -76,7 +76,8 @@ final class AgentCoordinator {
     }
 
     func jump(_ snapshot: SessionSnapshot) {
-        guard canJump(snapshot), let paneId = snapshot.paneId, let herdr = sessionsStore.herdr, let terminal = terminalApp else { return }
+        let current = sessionsStore.snapshot(id: snapshot.id)
+        guard let current, canJump(current), let paneId = current.paneId, let herdr = sessionsStore.herdr, let terminal = terminalApp else { return }
         Task {
             _ = await herdr.focus(paneId: paneId)
             _ = try? await NSWorkspace.shared.openApplication(at: terminal.url, configuration: NSWorkspace.OpenConfiguration())
@@ -97,16 +98,15 @@ final class AgentCoordinator {
     }
 
     var replyTargets: [VoiceReplyTarget] {
-        sessionsStore.liveSessions.filter { $0.paneId != nil }.map {
+        sessionsStore.liveSessions.filter { $0.paneId != nil || $0.isPaneAmbiguous }.map {
             VoiceReplyTarget(id: $0.id, names: [$0.title, $0.projectName].filter { !$0.isEmpty })
         }
     }
 
     func sendReply(_ reply: PendingAgentReply) async -> String? {
         if let refusal = AgentReplyPolicy.refusal(for: reply.message) { return refusal }
-        guard let snapshot = sessionsStore.snapshot(id: reply.sessionId), snapshot.paneId == reply.paneId, let herdr = sessionsStore.herdr else {
-            return "The agent is no longer in the same herdr pane. Nothing was sent."
-        }
+        if let refusal = PanePolicy.replyRefusal(for: sessionsStore.snapshot(id: reply.sessionId), paneId: reply.paneId) { return refusal }
+        guard let herdr = sessionsStore.herdr else { return "\(PanePolicy.movedMessage) Nothing was sent." }
         return await herdr.prompt(paneId: reply.paneId, text: reply.message) ? nil : "herdr did not accept the text."
     }
 
