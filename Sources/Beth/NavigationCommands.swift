@@ -11,6 +11,11 @@ struct NavigationCommands: Commands {
                 appModel.isPaletteVisible.toggle()
             }
             .keyboardShortcut("k", modifiers: .command)
+            Button(VoiceControlCoordinator.shared.mode.isOn ? "Stop Voice Control" : "Start Voice Control") {
+                VoiceControlCoordinator.shared.mode.toggle()
+            }
+            .keyboardShortcut("v", modifiers: [.control, .command])
+            .disabled(!VoiceControlCoordinator.shared.canToggle)
             Divider()
             ForEach(SidebarSection.visible(with: connectionStatus.services)) { section in
                 Button(section.title) {

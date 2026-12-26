@@ -105,6 +105,13 @@ struct MainWindowView: View {
             appModel.pendingVoiceCommand = nil
             VoiceCommandRunner.run(text, context: paletteContext)
         }
+        .onChange(of: appModel.pendingVoiceControlUtterance, initial: true) {
+            guard let utterance = appModel.pendingVoiceControlUtterance else { return }
+            appModel.pendingVoiceControlUtterance = nil
+            VoiceCommandRunner.run(utterance.text, context: paletteContext) { matched in
+                VoiceControlCoordinator.shared.finish(utterance, matched: matched)
+            }
+        }
         .onChange(of: visibleSections, initial: true) {
             if !visibleSections.contains(appModel.selection) { appModel.selection = .inbox }
         }

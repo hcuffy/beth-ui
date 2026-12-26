@@ -2,12 +2,12 @@ import BethCore
 import Foundation
 
 extension VoiceActionExecutor {
-    func afterReadingTimer(_ then: @escaping @MainActor () -> Void) {
+    func afterReadingTimer(_ then: @escaping @MainActor () -> Void, finally done: @escaping @MainActor () -> Void) {
         let utterance = VoiceCoordinator.shared.confirmations.utterance
         Task {
             let isFresh = await readTimer()
-            guard utterance == VoiceCoordinator.shared.confirmations.utterance else { return }
-            if isFresh { then() }
+            if isFresh, utterance == VoiceCoordinator.shared.confirmations.utterance { then() }
+            done()
         }
     }
 

@@ -1098,3 +1098,16 @@ Voice control mode, step 3 of 5. No mode in the app yet.
 - `VoiceControlSession` stops capture while suspended, so push-to-talk gets the microphone and Beth does not hear itself. An open confirmation or decision is restored on resume. It accepts English and German only, through `SpeechAnalyzer`.
 - A stream that ends, an `ended` event, or 3 s without an audio level is a failure, in both sessions. Push-to-talk then shows the error and drops the words, because a cut-off sentence must not run as a command. The heartbeat uses `SuspendingClock`, so Mac sleep does not count.
 - A device change builds a new `AVAudioEngine`, with 3 attempts 300 ms apart. Only when all fail is a fault reported.
+
+## B113: Voice Control Mode
+
+Voice control mode, step 4 of 5.
+
+- `VoiceControlMode` in `BethCore` owns the lifecycle. The app only wires buttons, the HUD, system notifications and the command runner. The mode is never stored, so it is off at every launch.
+- It needs "Turn on voice input", which stays the one switch that lets Beth use the microphone.
+- `FeatureId.voiceControl` is separate from `.voice` and not on the Safe Mode list. Its startup step only wires things, so "Resume all" never opens the microphone. Microphone faults are reported to `.voiceControl`; a refused permission or an unsupported language is not a fault.
+- Off on screen lock, sleep, display sleep, user switch, or `VoiceControlPreferences.idleLimit` (5 minutes) without a matched command.
+- `VoiceControlRoute` gates each utterance: behind other apps only "show Beth" and "stop listening"; with a sheet, dialog or ⌘K open only "cancel" and "stop listening". "confirm" also passes for a pending agent reply, because that confirmation is itself a sheet. "scroll" comes with step 5.
+- `SpeechGate` closes the microphone while `SpokenAlertSpeaker` speaks, plus 300 ms.
+- Push-to-talk suspends the mode and waits for its capture to stop before it starts. The mode resumes when the push-to-talk phase is idle again.
+- The endpointer's flush and speech level (0.25) stay as they are until step 5 measures them on real hardware.

@@ -13,6 +13,8 @@ final class VoiceCoordinator {
     @ObservationIgnored private var settings: AppSettings?
     @ObservationIgnored private var monitor: PushToTalkMonitor?
     @ObservationIgnored private var isKeyHeld = false
+    @ObservationIgnored private var isPressing = false
+    @ObservationIgnored private var isCapsulePrepared = false
     @ObservationIgnored private lazy var presenter = VoiceCapsulePresenter(session: session, confirmations: confirmations.store)
     @ObservationIgnored private let panel = VoiceCapsulePanel()
     @ObservationIgnored private weak var appModel: AppModel?
@@ -25,12 +27,20 @@ final class VoiceCoordinator {
 
     var isEnabled: Bool { settings?.voiceEnabled ?? false }
 
+    var isIdle: Bool { !isKeyHeld && !isPressing && session.phase == .idle }
+
     func configure(settings: AppSettings) {
         self.settings = settings
+        prepareCapsule()
+        apply()
+    }
+
+    func prepareCapsule() {
+        guard !isCapsulePrepared else { return }
+        isCapsulePrepared = true
         panel.actions = actions
         panel.onEscape = { [weak self] in self?.closeCapsule() }
         panel.onBecomeKey = { [weak self] in self?.confirmations.store.markKeyFocus() }
-        apply()
         presenter.start(surface)
     }
 
@@ -49,6 +59,7 @@ final class VoiceCoordinator {
         guard settings.voiceEnabled else {
             monitor?.stop()
             monitor = nil
+            VoiceControlCoordinator.shared.mode.stop()
             confirmations.cancel()
             Task { await session.cancel() }
             return
@@ -82,12 +93,16 @@ final class VoiceCoordinator {
     private func press() {
         guard isEnabled, !isKeyHeld else { return }
         isKeyHeld = true
+        isPressing = true
         presenter.cancelAutoDismiss()
         textTarget = VoiceTextTarget.current()
         Task {
             if await permissions.current().access == .needsPrompt { NSApplication.shared.activate() }
+            await VoiceControlCoordinator.shared.mode.yieldMicrophone()
             session.press()
             if !isKeyHeld { session.release() }
+            await session.waitUntilSettled()
+            isPressing = false
         }
     }
 

@@ -21,11 +21,16 @@ struct VoiceActionExecutor {
         return state
     }
 
-    func run(_ action: VoiceAction) {
+    func run(_ action: VoiceAction, then done: @escaping @MainActor () -> Void = {}) {
         if VoiceActionPlanner.isTimer(action) {
-            afterReadingTimer { plan(action) }
+            afterReadingTimer {
+                plan(action)
+            } finally: {
+                done()
+            }
         } else {
             plan(action)
+            done()
         }
     }
 
@@ -99,9 +104,11 @@ struct VoiceActionExecutor {
         case .setFocus(let isOn): context.focus.store.setEnabled(isOn)
         case .setVacation(let isOn): context.focus.vacation.store.setEnabled(isOn)
         case .confirm: voice.announce("Nothing to confirm.")
-        case .cancel, .stopListening:
-            context.appModel.pendingAgentReply = nil
-            confirmations.cancel()
+        case .cancel: dismissPending()
+        case .stopListening:
+            dismissPending()
+            VoiceControlCoordinator.shared.mode.stop()
+        case .showBeth: VoiceControlCoordinator.shared.showBeth()
         case .undo: if !confirmations.undo() { voice.announce("Nothing to undo.") }
         case .inbox(let command): triage(command)
         case .setFilter(let text): setFilter(text)
@@ -111,6 +118,11 @@ struct VoiceActionExecutor {
         case .stopTimer: stopTimer()
         case .screenTask: break
         }
+    }
+
+    private func dismissPending() {
+        context.appModel.pendingAgentReply = nil
+        confirmations.cancel()
     }
 
     private func show(section: VoiceSection, tab: VoiceSettingsTab?) {

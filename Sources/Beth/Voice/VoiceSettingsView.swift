@@ -22,6 +22,13 @@ struct VoiceSettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
+            Section("Voice Control") {
+                Text(
+                    "Voice Control listens all the time until you stop it. Start it with \(AppShortcut.voiceControl.keys), the toolbar button or the menu bar panel. It needs voice input turned on, and English or German. It turns itself off when the screen locks, the Mac sleeps, you switch users, or nothing has matched for 5 minutes. It is always off when Beth starts."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
             Section("Spoken alerts") {
                 Toggle("Read agent alerts aloud", isOn: $settings.speaksAlerts)
                     .disabled(!settings.notifyWhenAgentNeedsMe)

@@ -31,9 +31,9 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Beth reads your calendar events to remind you of upcoming meetings. Events stay on this Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Beth listens to your microphone only while you hold the push-to-talk key. The audio is turned into text on this Mac and is never sent anywhere.</string>
+	<string>Beth listens to your microphone only while you hold the push-to-talk key, or while you have turned on Voice Control. The audio is turned into text on this Mac and is never sent anywhere.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Beth turns what you say into text on this Mac while you hold the push-to-talk key. Nothing is sent to a server.</string>
+	<string>Beth turns what you say into text on this Mac while you hold the push-to-talk key or while Voice Control is on. Nothing is sent to a server.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Beth reads git repositories in your projects folder when it is inside Desktop. It changes nothing without asking.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

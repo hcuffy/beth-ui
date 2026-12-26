@@ -31,6 +31,7 @@ final class AppModel {
     var paletteAfterDismiss: (@MainActor () -> Void)?
     var paletteSeed: PaletteSeed?
     var pendingVoiceCommand: String?
+    var pendingVoiceControlUtterance: VoiceUtterance?
     var pendingAgentReply: PendingAgentReply?
     var agentReplySendRequest = 0
     var timerRequest: TimerRequest?

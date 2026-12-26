@@ -1,6 +1,6 @@
 public enum FeatureId: String, Codable, Hashable, CaseIterable, Sendable {
     case slack, tasks, tmetric, calendar, mcpServers, mcpWidgets, connector, helper, sessions, projects
-    case focus, vacation, insights, updates, voice, hotkey, terminal, plugins
+    case focus, vacation, insights, updates, voice, voiceControl, hotkey, terminal, plugins
 
     public var title: String {
         switch self {
@@ -19,6 +19,7 @@ public enum FeatureId: String, Codable, Hashable, CaseIterable, Sendable {
         case .insights: "Insights"
         case .updates: "Updates"
         case .voice: "Voice"
+        case .voiceControl: "Voice Control"
         case .hotkey: "Global hotkey"
         case .terminal: "Terminal"
         case .plugins: "Plugins"

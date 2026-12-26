@@ -9,7 +9,10 @@ enum VoiceGrammarPhrases {
     static let controlActions: [VoiceAction] = [.confirm, .cancel, .undo, .stopListening]
 
     private static var controls: [(VoiceAction, [String])] {
-        [(.confirm, ["confirm"]), (.cancel, ["cancel"]), (.undo, ["undo"]), (.stopListening, ["stop listening"])]
+        [
+            (.confirm, ["confirm"]), (.cancel, ["cancel"]), (.undo, ["undo"]), (.stopListening, ["stop listening", "exit voice control"]),
+            (.showBeth, ["show beth"]),
+        ]
     }
 
     private static var terminal: [(VoiceAction, [String])] {
@@ -81,7 +84,8 @@ enum VoiceGrammarPhrases {
 
     private static var germanPhrases: [(VoiceAction, [String])] {
         [
-            (.confirm, ["bestatigen"]), (.cancel, ["abbrechen"]), (.undo, ["ruckgangig"]), (.stopListening, ["hor auf zuzuhoren"]),
+            (.confirm, ["bestatigen"]), (.cancel, ["abbrechen"]), (.undo, ["ruckgangig"]),
+            (.stopListening, ["hor auf zuzuhoren", "sprachsteuerung beenden"]), (.showBeth, ["zeige beth", "zeig beth"]),
             (.setTerminal(isVisible: true), ["terminal einblenden"]),
             (.setTerminal(isVisible: false), ["terminal ausblenden", "verstecke terminal"]),
             (.setFocus(true), ["fokus einschalten", "schalte fokus ein"]),

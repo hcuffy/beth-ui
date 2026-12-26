@@ -60,7 +60,7 @@ Click the Beth icon in the menu bar to open a compact panel. Agents always come 
 
 A number next to the menu bar icon shows how many Inbox items you have not seen yet. It goes down when you open an item or mark it done. It is hidden when there are none, and shows "99+" above 99.
 
-From the panel you can use Open Beth, Commands (the command palette), Terminal (a new terminal tab), Settings and Quit. These are text buttons in rows of three at the bottom of the panel. A Voice button joins them when voice input is on. The last row fills the full width. Click a waiting session to jump to it.
+From the panel you can use Open Beth, Commands (the command palette), Terminal (a new terminal tab), Settings and Quit. These are text buttons in rows of three at the bottom of the panel. A Voice button and a Voice Control button join them when voice input is on. The last row fills the full width. Click a waiting session to jump to it.
 
 Open Beth to get the full window. Beth opens on the Inbox. The sidebar only shows a section once its service is set up. The sidebar lists the sections in the same order as their shortcuts, ⌘1 down to ⌘0. Agents, Inbox, Projects, Plugins and Settings are always there.
 
@@ -435,6 +435,31 @@ Language: in Settings → Voice, the picker lists every language your Mac's spee
 
 While the capsule shows a message or a result, Esc or its Close button closes it; Esc in other windows is never taken. While you speak, use Cancel or tap the key. Errors and blocked messages stay until you close them, and VoiceOver announces each step (listening, finishing, what you said, errors).
 
+### Voice Control
+
+Voice Control listens all the time, so you do not have to hold a key. Turn on voice input first. Then start it with ⌃⌘V (menu Go → Start Voice Control), the toolbar button, or "Voice Control" in the menu bar panel. It works in English and German.
+
+Beth is always off when it starts. It never opens the microphone by itself.
+
+While it is on you see three signs:
+
+- A small "Voice Control" window shows the state, the sound level, what Beth heard and what it matched. It has Stop, and Cancel or Undo when there is something to cancel or undo. Closing the window also stops listening.
+- A microphone symbol sits next to the Beth icon in the menu bar.
+- The toolbar button turns red.
+
+You say the same phrases as with push-to-talk. Pause after each one. Confirm cards work the same way; say "confirm" or "cancel".
+
+Stop it with the same button, menu item or shortcut, with Stop or by closing the window, or by saying "stop listening" or "exit voice control". It also turns itself off when the screen locks, the Mac sleeps, you switch users, or no command has matched for 5 minutes.
+
+Limits:
+
+- When Beth is not in front, only "show Beth" and "stop listening" work. Everything else is ignored.
+- While a sheet, dialog or the command palette is open, only "cancel" and "stop listening" work. "Cancel" closes the command palette and Beth's run and start sheets. A reply to an agent can still be confirmed.
+- Beth stops listening while it speaks an alert, and for a moment afterwards.
+- Holding the push-to-talk key pauses Voice Control. It resumes when the push-to-talk capsule is closed or finished.
+
+If the microphone stops, for example when it is unplugged, the window says why and listening ends. Push-to-talk keeps working.
+
 Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 
 Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front.
@@ -730,7 +755,7 @@ Beth always opens to the menu bar, also after a crash. It never stops at a quest
 | What happened | What Beth does |
 | --- | --- |
 | One failed start | Pauses only the part that was starting, if Beth knows which one |
-| Two failed starts in a row | Safe Mode: pauses Slack, tasks, TMetric, calendar, MCP servers and widgets, the remote connector, Focus, Vacation Mode, Insights, plugins and voice |
+| Two failed starts in a row | Safe Mode: pauses Slack, tasks, TMetric, calendar, MCP servers and widgets, the remote connector, Focus, Vacation Mode, Insights, plugins, voice and Voice Control |
 | Three failed starts in a row | Pauses more: only updates and the terminal start by themselves |
 | Four or more | The same, and Beth suggests resetting your settings. It never resets them by itself |
 

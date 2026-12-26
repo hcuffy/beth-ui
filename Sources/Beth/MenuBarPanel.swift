@@ -97,6 +97,17 @@ struct MenuBarPanel: View {
                     VoiceCoordinator.shared.toggleFromButton()
                 })
         }
+        let voiceControl = VoiceControlCoordinator.shared
+        if voiceControl.canToggle {
+            let isOn = voiceControl.mode.isOn
+            items.append(
+                FooterItem(
+                    id: "voice-control", title: isOn ? "Stop listening" : "Voice Control", systemImage: isOn ? "mic.fill" : "waveform",
+                    tooltip: AppShortcut.voiceControl.tooltip
+                ) {
+                    voiceControl.mode.toggle()
+                })
+        }
         items.append(
             FooterItem(id: "quit", title: "Quit", tooltip: "Quit Beth and stop its notifications") {
                 NSApplication.shared.terminate(nil)

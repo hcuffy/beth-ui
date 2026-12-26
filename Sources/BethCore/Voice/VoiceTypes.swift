@@ -30,6 +30,7 @@ public enum VoiceError: Error, Equatable, Sendable {
     case onDeviceUnavailable(SpeechLanguage)
     case noMicrophone
     case failed(String)
+    case notAllowed(String)
 
     public static let microphoneStopped = VoiceError.failed("The microphone stopped. Try again.")
 
@@ -40,9 +41,20 @@ public enum VoiceError: Error, Equatable, Sendable {
         case .onDeviceUnavailable(let language):
             "On-device speech recognition for \(language.title) is not available. Beth never sends your voice to a server."
         case .noMicrophone: "No microphone was found."
-        case .failed(let text): text
+        case .failed(let text), .notAllowed(let text): text
         }
     }
+
+    public var isFault: Bool {
+        switch self {
+        case .failed, .noMicrophone: true
+        case .modelNotInstalled, .languageUnsupported, .onDeviceUnavailable, .notAllowed: false
+        }
+    }
+}
+
+extension VoiceError: ClassifiedError {
+    public var failureKind: FailureKind { .transient }
 }
 
 public protocol VoicePermissionProviding: Sendable {
@@ -116,8 +128,8 @@ extension VoicePermissions {
     var listeningError: VoiceError? {
         switch access {
         case .ready: nil
-        case .blocked(let block): .failed(block.message)
-        case .needsPrompt: .failed("Voice needs microphone and speech recognition access before it can listen.")
+        case .blocked(let block): .notAllowed(block.message)
+        case .needsPrompt: .notAllowed("Voice needs microphone and speech recognition access before it can listen.")
         }
     }
 }

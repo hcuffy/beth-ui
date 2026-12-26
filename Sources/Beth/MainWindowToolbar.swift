@@ -6,6 +6,8 @@ struct MainWindowToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            VoiceControlToolbarButton()
+
             Button {
                 opener.appModel.isPaletteVisible.toggle()
             } label: {
