@@ -34,6 +34,25 @@ public enum ProcessListParser {
         return command.contains("@anthropic-ai/claude-code/cli.js") || command.contains("@anthropic-ai/claude-code/cli.mjs")
     }
 
+    public static func isHeadlessCommand(_ command: String) -> Bool {
+        let tokens = command.split(separator: " ").map(String.init)
+        guard let entry = tokens.firstIndex(where: isClaudeEntryPoint) else { return false }
+        let arguments = Array(tokens.dropFirst(entry + 1))
+        if arguments.starts(with: ["mcp", "serve"]) { return true }
+        var previousWasFlag = false
+        for argument in arguments {
+            if argument == "-p" || argument == "--print" { return true }
+            let isFlag = argument.hasPrefix("-")
+            guard isFlag || previousWasFlag else { return false }
+            previousWasFlag = isFlag
+        }
+        return false
+    }
+
+    private static func isClaudeEntryPoint(_ token: String) -> Bool {
+        URL(fileURLWithPath: token).lastPathComponent == "claude" || isClaudeCommand(token)
+    }
+
     public static func parseElapsed(_ text: String) -> TimeInterval? {
         var rest = text
         var days = 0.0

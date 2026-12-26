@@ -94,7 +94,9 @@ public final class McpWidgetsStore {
         case .notReadOnly: throw .notReadOnly
         case .secretLike(let field): throw .secretLike(field)
         }
-        try persist(widgets + [widget])
+        var approved = widget
+        approved.scheduledRunApproval = widget.currentRunApproval
+        try persist(widgets + [approved])
     }
 
     public func update(_ widget: McpWidget) throws(McpWidgetError) {
@@ -108,6 +110,16 @@ public final class McpWidgetsStore {
         if previous.arguments != widget.arguments || previous.toolName != widget.toolName || previous.serverId != widget.serverId {
             forgetResult(of: widget.id)
         }
+    }
+
+    public func approveScheduledRefresh(of reviewed: McpWidget) throws(McpWidgetError) {
+        try ensureStorageAvailable()
+        guard let index = widgets.firstIndex(where: { $0.id == reviewed.id }), widgets[index].currentRunApproval == reviewed.currentRunApproval
+        else { throw .unknownWidget }
+        var changed = widgets
+        changed[index].scheduledRunApproval = reviewed.currentRunApproval
+        try persist(changed)
+        lastAttempts[reviewed.id] = nil
     }
 
     public func unpin(id: UUID) throws(McpWidgetError) {

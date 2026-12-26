@@ -86,6 +86,26 @@ struct SessionPaneAmbiguityTests {
         #expect(merge(hooks: [], openIds: [older.id], processCounts: ["/work/alpha": 1])[older.id]?.paneId == "w1:p1")
     }
 
+    @Test(arguments: [
+        "claude -p hello", "/opt/homebrew/bin/claude --print", "claude mcp serve", "claude --model opus -p hi",
+        "node /lib/@anthropic-ai/claude-code/cli.js mcp serve",
+    ])
+    func headlessCommandsAreRecognised(command: String) {
+        #expect(ProcessListParser.isHeadlessCommand(command))
+    }
+
+    @Test(arguments: ["claude", "claude --resume \(SessionFixtures.firstId)", "claude mcp list", "claude explain the -p flag"])
+    func interactiveCommandsAreNotHeadless(command: String) {
+        #expect(!ProcessListParser.isHeadlessCommand(command))
+    }
+
+    @Test func headlessProcessesAreNotCountedPerFolder() {
+        let processes = ["claude", "claude mcp serve"].map { command in
+            ClaudeProcess(pid: 1, startedAt: now, resumedSessionId: nil, isFork: false, cwd: "/work/alpha", arguments: command)
+        }
+        #expect(OpenSessionMatcher.interactiveCounts(processes) == ["/work/alpha": 1])
+    }
+
     @Test func aChangedOrMissingPaneIsRefused() {
         let result = merge(agents: [agent("w1:p1")], openIds: [newer.id])
         let moved = "\(PanePolicy.movedMessage) Nothing was sent."

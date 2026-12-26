@@ -225,7 +225,7 @@ public final class SessionsStore {
         let current = now()
         let openIds = processes.map { OpenSessionMatcher.openIds(processes: $0, sessions: sessions) }
         var input = SessionMergeInput(sessions: sessions, hooks: hooks, herdrAgents: herdrAgents, openIds: openIds, now: current)
-        input.processCounts = (processes ?? []).compactMap(\.cwd).reduce(into: [:]) { counts, cwd in counts[cwd, default: 0] += 1 }
+        input.processCounts = OpenSessionMatcher.interactiveCounts(processes ?? [])
         let merged = SessionStatusMerger.merge(input)
         history = merged.sorted { $0.modified > $1.modified }
         liveSessions = merged.filter(\.isLive).sorted { left, right in

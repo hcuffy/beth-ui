@@ -22,9 +22,9 @@ extension FocusStore {
         let session = focusStartedAt
         let startedAt = session ?? dependencies.now()
         let ownUserId = context.account.userId
-        let pendingChannelIds = Set(pendingEntries.map(\.channelId))
+        let skippedChannelIds = handledChannelIds.union(pendingEntries.map(\.channelId))
         let channels = try await client.directChannels().filter { channel in
-            FocusDirectMessageFilter.isEligible(channel, ownUserId: ownUserId) && !pendingChannelIds.contains(channel.id)
+            FocusDirectMessageFilter.isEligible(channel, ownUserId: ownUserId) && !skippedChannelIds.contains(channel.id)
         }
         let due = channelsDueForScan(channels, startedAt: startedAt)
         for (channel, messages) in await fetchMessages(of: due, using: client) {
@@ -59,6 +59,10 @@ extension FocusStore {
             await register(record, client: client)
             return
         }
+        guard !hasOwnMessageThisSession(input) else {
+            markHandled(channelId)
+            return
+        }
         guard let incoming = FocusDirectMessageFilter.triggeringMessage(input), let senderUserId = incoming.userId,
             canSend(to: channelId)
         else { return }
@@ -73,6 +77,16 @@ extension FocusStore {
         return input.messages.first {
             $0.userId == input.ownUserId && $0.text == attempt.text && SlackTimestamp.value($0.ts) > incomingValue
         }?.ts
+    }
+
+    private func hasOwnMessageThisSession(_ input: FocusScanInput) -> Bool {
+        let startedValue = input.focusStartedAt.timeIntervalSince1970
+        return input.messages.contains { $0.userId == input.ownUserId && SlackTimestamp.value($0.ts) > startedValue }
+    }
+
+    private func markHandled(_ channelId: String) {
+        guard handledChannelIds.insert(channelId).inserted else { return }
+        persist()
     }
 
     private func canSend(to channelId: String) -> Bool {
@@ -108,6 +122,7 @@ extension FocusStore {
         pendingEntries.append(entry)
         pendingEntries = Array(pendingEntries.suffix(Self.maximumPendingEntries))
         attempts[record.channelId] = nil
+        handledChannelIds.insert(record.channelId)
         persist()
         reconcile()
     }

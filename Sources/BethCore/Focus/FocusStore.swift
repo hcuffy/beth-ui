@@ -54,6 +54,7 @@ public final class FocusStore {
     @ObservationIgnored var rateLimitedUntil: Date?
     @ObservationIgnored var channelScans: [String: FocusChannelScan] = [:]
     @ObservationIgnored var dismissedThrough: [String: String] = [:]
+    @ObservationIgnored var handledChannelIds = Set<String>()
     @ObservationIgnored var attempts: [String: FocusSendAttempt] = [:]
     @ObservationIgnored var isPolling = false
     @ObservationIgnored var hasStarted = false
@@ -83,6 +84,7 @@ public final class FocusStore {
         focusStartedAt = saved.focusStartedAt
         teamId = saved.teamId
         dismissedThrough = saved.dismissedThrough
+        handledChannelIds = saved.handledChannelIds
     }
 
     public var isEnabled: Bool { settings.focusAutoReplyEnabled }
@@ -120,6 +122,7 @@ public final class FocusStore {
         load()
         settings.focusAutoReplyEnabled = enabled
         resetProblems()
+        handledChannelIds.removeAll()
         if enabled {
             focusStartedAt = dependencies.now()
             previousTimerState = nil
@@ -181,6 +184,7 @@ public final class FocusStore {
     func persist() {
         var state = FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries)
         state.dismissedThrough = dismissedThrough
+        state.handledChannelIds = handledChannelIds
         try? dependencies.storage?.save(state)
     }
 

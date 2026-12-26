@@ -28,7 +28,8 @@ struct McpWidgetsStoreTests {
             servers: fixture.servers,
             dependencies: McpWidgetsDependencies(storage: McpWidgetsStorage(paths: BethSupportPaths(directory: fixture.directory)))
         ).loaded()
-        #expect(reloaded.widgets == [widget])
+        #expect(reloaded.widgets == fixture.widgets.widgets)
+        #expect(reloaded.widget(id: widget.id)?.isScheduledRunApproved == true)
         try fixture.widgets.unpin(id: widget.id)
         #expect(fixture.widgets.widgets.isEmpty)
     }
@@ -97,6 +98,53 @@ struct McpWidgetsStoreTests {
         fixture.advance(minutes: 5)
         await fixture.widgets.refreshDueWidgets()
         #expect(fixture.notifiedIds == [widget.id])
+    }
+
+    private func unapprove(_ widget: McpWidget) throws {
+        var unapproved = widget
+        unapproved.scheduledRunApproval = nil
+        try fixture.widgets.update(unapproved)
+    }
+
+    @Test func unapprovedWidgetNeverRunsOnScheduleDespiteTheReadOnlyHint() async throws {
+        let id = try fixture.addHttp()
+        let widget = try fixture.pin(serverId: id, notifies: true)
+        try unapprove(widget)
+        fixture.widgets.viewerAppeared(.inbox)
+        await fixture.widgets.refreshDueWidgets()
+        #expect(callCount() == 0)
+        await fixture.widgets.refresh(id: widget.id)
+        #expect(callCount() == 1)
+        fixture.advance(minutes: 5)
+        await fixture.widgets.refreshDueWidgets()
+        #expect(callCount() == 1)
+    }
+
+    @Test func approvingAllowsTheScheduledRun() async throws {
+        let id = try fixture.addHttp()
+        let widget = try fixture.pin(serverId: id, notifies: true)
+        try unapprove(widget)
+        try fixture.widgets.approveScheduledRefresh(of: widget)
+        await fixture.widgets.refreshDueWidgets()
+        #expect(callCount() == 1)
+    }
+
+    @Test(arguments: ["arguments", "tool", "server"])
+    func changingTheRequestInvalidatesTheApproval(change: String) async throws {
+        let id = try fixture.addHttp()
+        let pinned = try fixture.pin(serverId: id, notifies: true)
+        var widget = try #require(fixture.widgets.widget(id: pinned.id))
+        #expect(widget.isScheduledRunApproved)
+        switch change {
+        case "arguments": widget.arguments = ["query": .string("new")]
+        case "tool": widget.toolName = "other"
+        default: widget.serverId = try fixture.addHttp(name: "second")
+        }
+        try fixture.widgets.update(widget)
+        #expect(!widget.isScheduledRunApproved)
+        await fixture.widgets.refreshDueWidgets()
+        #expect(callCount() == 0)
+        #expect(throws: McpWidgetError.unknownWidget) { try fixture.widgets.approveScheduledRefresh(of: pinned) }
     }
 
     @Test func refreshFailsWithoutCallingWhenTheToolIsNoLongerReadOnly() async throws {

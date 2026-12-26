@@ -32,6 +32,11 @@ public struct OpenSessionDetector: Sendable {
 }
 
 public enum OpenSessionMatcher {
+    static func interactiveCounts(_ processes: [ClaudeProcess]) -> [String: Int] {
+        processes.filter { !ProcessListParser.isHeadlessCommand($0.arguments) }.compactMap(\.cwd)
+            .reduce(into: [:]) { counts, cwd in counts[cwd, default: 0] += 1 }
+    }
+
     public static func openIds(processes: [ClaudeProcess], sessions: [IndexedSession]) -> Set<String> {
         var ids = Set(processes.filter { !$0.isFork }.compactMap(\.resumedSessionId))
         struct Group {

@@ -32,7 +32,56 @@ struct FocusSpamGuardTests {
         #expect(fixture.store.pendingEntries.count == 2)
     }
 
-    @Test func afterOwnerRepliesANewMessageGetsANewReply() async throws {
+    @Test func afterOwnerRepliesTheSameSessionSendsNoSecondReply() async throws {
+        let fixture = try FocusStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.client.configure { $0.channels = [FocusFixtures.channel(), FocusFixtures.channel("D000B", user: "U000B")] }
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+        #expect(fixture.store.pendingEntries.count == 1)
+        fixture.client.add(FocusFixtures.own("1800000100.000100"), to: "D000A")
+        await fixture.store.poll()
+        #expect(fixture.store.pendingEntries.isEmpty)
+        fixture.incoming("1800000200.000100")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+        fixture.incoming("1800000210.000100", in: "D000B", from: "U000B")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.map(\.channelId) == ["D000A", "D000B"])
+    }
+
+    @Test func aChatTheOwnerAnsweredBeforeBethDidStaysQuiet() async throws {
+        let fixture = try FocusStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.client.configure { $0.channels = [FocusFixtures.channel()] }
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        fixture.client.add(FocusFixtures.own("1800000060.000100"), to: "D000A")
+        fixture.incoming("1800000070.000100")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.isEmpty)
+    }
+
+    @Test func handledChatsSurviveARestartOfTheSameSession() async throws {
+        let first = try FocusStoreFixture.make()
+        defer { first.cleanUp() }
+        first.client.configure { $0.channels = [FocusFixtures.channel()] }
+        first.store.setEnabled(true)
+        first.incoming("1800000050.000100")
+        await first.store.poll()
+        first.client.add(FocusFixtures.own("1800000100.000100"), to: "D000A")
+        await first.store.poll()
+        let second = try FocusStoreFixture.make(directory: first.directory, suite: first.suite)
+        second.client.configure { $0.channels = [FocusFixtures.channel()] }
+        second.store.load()
+        second.incoming("1800000200.000100")
+        await second.store.poll()
+        #expect(second.client.posts.isEmpty)
+    }
+
+    @Test func aNewFocusSessionAllowsAReplyAgain() async throws {
         let fixture = try FocusStoreFixture.make()
         defer { fixture.cleanUp() }
         fixture.client.configure { $0.channels = [FocusFixtures.channel()] }
@@ -43,6 +92,9 @@ struct FocusSpamGuardTests {
         await fixture.store.poll()
         #expect(fixture.store.pendingEntries.isEmpty)
         #expect(fixture.client.posts.count == 1)
+        fixture.store.setEnabled(false)
+        fixture.clock.advance(by: 150)
+        fixture.store.setEnabled(true)
         fixture.incoming("1800000200.000100")
         await fixture.store.poll()
         #expect(fixture.client.posts.count == 2)

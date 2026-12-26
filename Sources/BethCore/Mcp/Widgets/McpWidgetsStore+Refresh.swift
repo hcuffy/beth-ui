@@ -33,6 +33,7 @@ extension McpWidgetsStore {
         let now = dependencies.now()
         let visible = Set(visibleCounts.filter { $0.value > 0 }.keys)
         let due = widgets.filter { widget in
+            guard widget.isScheduledRunApproved else { return false }
             guard widget.notifiesOnChange || !widget.placements.isDisjoint(with: visible) else { return false }
             guard let last = lastAttempts[widget.id] else { return true }
             return now.timeIntervalSince(last) >= widget.refreshInterval

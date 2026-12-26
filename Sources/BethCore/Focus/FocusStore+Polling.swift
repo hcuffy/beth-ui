@@ -64,6 +64,7 @@ extension FocusStore {
         }
         guard !answered.isEmpty else { return 0 }
         pendingEntries.removeAll { answered.contains($0.channelId) }
+        if isEnabled { handledChannelIds.formUnion(answered) }
         if pendingEntries.isEmpty { isReminderActive = false }
         persist()
         reconcile()

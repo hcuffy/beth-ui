@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum McpWidgetPlacement: String, Codable, CaseIterable, Hashable, Sendable {
@@ -9,6 +10,25 @@ public enum McpWidgetPlacement: String, Codable, CaseIterable, Hashable, Sendabl
         case .inbox: "Inbox"
         case .menuBar: "Menu bar"
         }
+    }
+}
+
+public struct McpScheduledRunApproval: Codable, Equatable, Sendable {
+    public var serverId: UUID
+    public var toolName: String
+    public var argumentsHash: String
+
+    public init(serverId: UUID, toolName: String, arguments: [String: JsonValue]) {
+        self.serverId = serverId
+        self.toolName = toolName
+        argumentsHash = Self.canonicalHash(of: arguments)
+    }
+
+    static func canonicalHash(of arguments: [String: JsonValue]) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(JsonValue.object(arguments)) else { return "" }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
 
@@ -24,6 +44,7 @@ public struct McpWidget: Codable, Equatable, Identifiable, Sendable {
     public var refreshMinutes: Int
     public var notifiesOnChange: Bool
     public var placements: Set<McpWidgetPlacement>
+    public var scheduledRunApproval: McpScheduledRunApproval?
 
     public init(
         id: UUID = UUID(), serverId: UUID, toolName: String, arguments: [String: JsonValue], title: String,
@@ -40,6 +61,12 @@ public struct McpWidget: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var refreshInterval: TimeInterval { TimeInterval(refreshMinutes * 60) }
+
+    public var currentRunApproval: McpScheduledRunApproval {
+        McpScheduledRunApproval(serverId: serverId, toolName: toolName, arguments: arguments)
+    }
+
+    public var isScheduledRunApproved: Bool { scheduledRunApproval == currentRunApproval }
 }
 
 public struct McpWidgetSettings: Equatable, Sendable {

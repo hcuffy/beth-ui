@@ -42,7 +42,7 @@ struct FocusDismissAndScopeTests {
         #expect(postsBefore == 1)
     }
 
-    @Test func aNewMessageAfterTheDismissedOneIsAnsweredAgain() async throws {
+    @Test func aDismissedChatIsAnsweredAgainOnlyInANewSession() async throws {
         let fixture = try enabled()
         defer { fixture.cleanUp() }
         fixture.incoming("1800000100.000100")
@@ -50,6 +50,12 @@ struct FocusDismissAndScopeTests {
         let entry = try #require(fixture.store.pendingEntries.first)
         fixture.store.dismiss(entry)
         fixture.incoming("1800000500.000100")
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 1)
+        fixture.store.setEnabled(false)
+        fixture.clock.advance(by: 550)
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000600.000100")
         await fixture.store.poll()
         #expect(fixture.store.pendingEntries.count == 1)
         #expect(fixture.client.posts.count == 2)
