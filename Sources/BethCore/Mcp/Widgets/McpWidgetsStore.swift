@@ -68,6 +68,14 @@ public final class McpWidgetsStore {
         widgets.filter { $0.placements.contains(placement) }
     }
 
+    public var inboxWidgets: [McpWidget] {
+        widgets.filter { $0.placements.contains(.inbox) || !$0.isScheduledRunApproved }
+    }
+
+    public func serverName(of widget: McpWidget) -> String? {
+        servers.enabledServers.first { $0.id == widget.serverId }?.name
+    }
+
     public func widget(id: UUID) -> McpWidget? {
         widgets.first { $0.id == id }
     }
@@ -94,7 +102,9 @@ public final class McpWidgetsStore {
         case .notReadOnly: throw .notReadOnly
         case .secretLike(let field): throw .secretLike(field)
         }
-        try persist(widgets + [widget])
+        var approved = widget
+        approved.scheduledRunApproval = widget.currentRunApproval
+        try persist(widgets + [approved])
     }
 
     public func update(_ widget: McpWidget) throws(McpWidgetError) {
@@ -108,6 +118,17 @@ public final class McpWidgetsStore {
         if previous.arguments != widget.arguments || previous.toolName != widget.toolName || previous.serverId != widget.serverId {
             forgetResult(of: widget.id)
         }
+    }
+
+    public func approveScheduledRefresh(of reviewed: McpWidget) throws(McpWidgetError) {
+        try ensureStorageAvailable()
+        guard let index = widgets.firstIndex(where: { $0.id == reviewed.id }), let approval = reviewed.currentRunApproval,
+            widgets[index].currentRunApproval == approval
+        else { throw .unknownWidget }
+        var changed = widgets
+        changed[index].scheduledRunApproval = approval
+        try persist(changed)
+        lastAttempts[reviewed.id] = nil
     }
 
     public func unpin(id: UUID) throws(McpWidgetError) {

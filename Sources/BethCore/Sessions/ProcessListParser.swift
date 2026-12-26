@@ -34,6 +34,38 @@ public enum ProcessListParser {
         return command.contains("@anthropic-ai/claude-code/cli.js") || command.contains("@anthropic-ai/claude-code/cli.mjs")
     }
 
+    private static let singleValueFlags: Set<String> = ["--model", "--output-format", "--input-format", "--permission-mode", "--max-turns"]
+
+    public static func isHeadlessCommand(_ command: String) -> Bool {
+        if isMcpServerCommand(command) { return true }
+        var arguments = claudeArguments(of: command)[...]
+        while let argument = arguments.first {
+            if argument == "-p" || argument == "--print" { return true }
+            if singleValueFlags.contains(argument) {
+                arguments = arguments.dropFirst(2)
+            } else if singleValueFlags.contains(String(argument.prefix { $0 != "=" })) {
+                arguments = arguments.dropFirst()
+            } else {
+                return false
+            }
+        }
+        return false
+    }
+
+    static func isMcpServerCommand(_ command: String) -> Bool {
+        claudeArguments(of: command).starts(with: ["mcp", "serve"])
+    }
+
+    private static func claudeArguments(of command: String) -> [String] {
+        let tokens = command.split(separator: " ").map(String.init)
+        guard let entry = tokens.firstIndex(where: isClaudeEntryPoint) else { return [] }
+        return Array(tokens.dropFirst(entry + 1))
+    }
+
+    private static func isClaudeEntryPoint(_ token: String) -> Bool {
+        URL(fileURLWithPath: token).lastPathComponent == "claude" || isClaudeCommand(token)
+    }
+
     public static func parseElapsed(_ text: String) -> TimeInterval? {
         var rest = text
         var days = 0.0

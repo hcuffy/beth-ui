@@ -33,15 +33,20 @@ extension McpWidgetsStore {
         let now = dependencies.now()
         let visible = Set(visibleCounts.filter { $0.value > 0 }.keys)
         let due = widgets.filter { widget in
+            guard widget.isScheduledRunApproved else { return false }
             guard widget.notifiesOnChange || !widget.placements.isDisjoint(with: visible) else { return false }
             guard let last = lastAttempts[widget.id] else { return true }
             return now.timeIntervalSince(last) >= widget.refreshInterval
         }
-        for widget in due { await refresh(id: widget.id) }
+        for widget in due { await run(id: widget.id, isScheduled: true) }
     }
 
     public func refresh(id: UUID) async {
-        guard let widget = widget(id: id) else { return }
+        await run(id: id, isScheduled: false)
+    }
+
+    private func run(id: UUID, isScheduled: Bool) async {
+        guard let widget = widget(id: id), !isScheduled || widget.isScheduledRunApproved else { return }
         lastAttempts[id] = dependencies.now()
         guard servers.enabledServers.contains(where: { $0.id == widget.serverId }) else {
             states[id] = .serverMissing
@@ -50,6 +55,11 @@ extension McpWidgetsStore {
         guard await prepareServer(for: widget) else { return }
         if fullTexts[id] == nil { states[id] = .loading }
         let request = McpRunRequest(serverId: widget.serverId, toolName: widget.toolName, arguments: widget.arguments)
+        guard !isScheduled || isStillApproved(widget) else {
+            if states[id] == .loading { states[id] = nil }
+            lastAttempts[id] = nil
+            return
+        }
         let outcome = await servers.run(request, recordsResult: false)
         guard let current = self.widget(id: id), current.sameRequest(as: widget) else { return }
         switch outcome {
@@ -57,6 +67,11 @@ extension McpWidgetsStore {
         case .failed(let message): states[id] = .failed(message: message)
         case .finished(let result): apply(result, to: current)
         }
+    }
+
+    private func isStillApproved(_ widget: McpWidget) -> Bool {
+        guard let current = self.widget(id: widget.id) else { return false }
+        return current.isScheduledRunApproved && current.sameRequest(as: widget)
     }
 
     private func prepareServer(for widget: McpWidget) async -> Bool {

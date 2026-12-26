@@ -26,9 +26,9 @@ struct FocusPollingEfficiencyTests {
     @Test func laterScanOfANonPendingChatStartsAtTheLastSeenMessage() async throws {
         let fixture = try await enabled()
         defer { fixture.cleanUp() }
-        fixture.client.add(FocusFixtures.own("1800000100.000100"), to: "D000A")
+        fixture.client.add(FocusFixtures.message("1800000100.000100", botId: "B000"), to: "D000A")
         await fixture.store.poll()
-        fixture.client.add(FocusFixtures.own("1800000300.000100"), to: "D000A")
+        fixture.client.add(FocusFixtures.message("1800000300.000100", botId: "B000"), to: "D000A")
         await fixture.store.poll()
         let requests = fixture.client.sinceRequests(for: "D000A").compactMap(Double.init)
         #expect(requests.count == 2)

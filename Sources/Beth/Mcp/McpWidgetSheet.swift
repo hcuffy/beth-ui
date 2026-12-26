@@ -44,6 +44,11 @@ struct McpWidgetSheet: View {
             }
             .frame(minHeight: 60, maxHeight: 160)
             .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 6))
+            if isNew {
+                Text("Pinning allows Beth to run this tool with these arguments automatically.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             if let errorMessage {
                 Text(verbatim: errorMessage).font(.callout).foregroundStyle(.red)
             }

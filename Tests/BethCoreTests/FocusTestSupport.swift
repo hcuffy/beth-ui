@@ -44,6 +44,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         var scopes: Set<String>?
         var onHistory: (@Sendable () async -> Void)?
         var counter = 0
+        var onPost: (@Sendable () async -> Void)?
 
         mutating func bump(_ channelId: String, to ts: String) {
             guard let index = channels.firstIndex(where: { $0.id == channelId }) else { return }
@@ -105,7 +106,8 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
     }
 
     func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String {
-        try storage.withLock { state throws(SlackError) in
+        if let hook = storage.withLock({ $0.onPost }) { await hook() }
+        return try storage.withLock { state throws(SlackError) in
             state.posts.append(message)
             if let error = state.postError { throw error }
             state.counter += 1

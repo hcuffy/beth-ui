@@ -86,6 +86,39 @@ struct SessionPaneAmbiguityTests {
         #expect(merge(hooks: [], openIds: [older.id], processCounts: ["/work/alpha": 1])[older.id]?.paneId == "w1:p1")
     }
 
+    @Test(arguments: [
+        "claude -p hello", "/opt/homebrew/bin/claude --print", "claude mcp serve", "claude --model opus -p hi",
+        "node /lib/@anthropic-ai/claude-code/cli.js mcp serve",
+    ])
+    func headlessCommandsAreRecognised(command: String) {
+        #expect(ProcessListParser.isHeadlessCommand(command))
+    }
+
+    @Test(arguments: [
+        "claude", "claude --resume \(SessionFixtures.firstId)", "claude mcp list", "claude explain the -p flag",
+        "claude --allowedTools Bash(mkdir -p *)",
+        "claude --append-system-prompt use -p for ports", "claude --dangerously-skip-permissions explain -p",
+    ])
+    func interactiveCommandsAreNotHeadless(command: String) {
+        #expect(!ProcessListParser.isHeadlessCommand(command))
+    }
+
+    @Test func headlessProcessesAreNotCountedPerFolder() {
+        let processes = ["claude", "claude mcp serve"].map { command in
+            ClaudeProcess(pid: 1, startedAt: now, resumedSessionId: nil, isFork: false, cwd: "/work/alpha", arguments: command)
+        }
+        #expect(OpenSessionMatcher.interactiveCounts(processes) == ["/work/alpha": 1])
+    }
+
+    @Test func anMcpServerDoesNotOpenASecondSession() {
+        let processes = ["claude", "claude mcp serve"].map { command in
+            ClaudeProcess(
+                pid: 1, startedAt: now.addingTimeInterval(-1000), resumedSessionId: nil, isFork: false, cwd: "/work/alpha",
+                configPath: older.config.path, arguments: command)
+        }
+        #expect(OpenSessionMatcher.openIds(processes: processes, sessions: [older, newer]) == [newer.id])
+    }
+
     @Test func aChangedOrMissingPaneIsRefused() {
         let result = merge(agents: [agent("w1:p1")], openIds: [newer.id])
         let moved = "\(PanePolicy.movedMessage) Nothing was sent."

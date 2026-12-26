@@ -51,11 +51,14 @@ extension FocusStore {
     @discardableResult
     func removeAnswered(using client: any SlackDirectMessaging, ownUserId: String) async -> Int {
         var answered = Set<String>()
+        var answeredThisSession = Set<String>()
         for entry in pendingEntries {
             guard !isRateLimited else { break }
             do {
                 let messages = try await client.messages(in: entry.channelId, since: entry.incomingMessageTs)
-                if FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: ownUserId) { answered.insert(entry.channelId) }
+                guard FocusReplyCheck.hasReplied(entry, in: messages, ownUserId: ownUserId) else { continue }
+                answered.insert(entry.channelId)
+                if hasRepliedThisSession(entry, in: messages, ownUserId: ownUserId) { answeredThisSession.insert(entry.channelId) }
             } catch {
                 guard case .rateLimited = error else { continue }
                 record(error)
@@ -64,10 +67,17 @@ extension FocusStore {
         }
         guard !answered.isEmpty else { return 0 }
         pendingEntries.removeAll { answered.contains($0.channelId) }
+        handledChannelIds.formUnion(answeredThisSession)
         if pendingEntries.isEmpty { isReminderActive = false }
         persist()
         reconcile()
         return answered.count
+    }
+
+    private func hasRepliedThisSession(_ entry: FocusPendingEntry, in messages: [SlackDirectMessage], ownUserId: String) -> Bool {
+        guard isEnabled, let focusStartedAt else { return false }
+        let ownMessages = messages.filter { SlackTimestamp.value($0.ts) > focusStartedAt.timeIntervalSince1970 }
+        return FocusReplyCheck.hasReplied(entry, in: ownMessages, ownUserId: ownUserId)
     }
 
     func handleSwitch() async {

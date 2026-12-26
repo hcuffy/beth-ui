@@ -7,6 +7,7 @@ extension FocusStore {
         guard pendingEntries.contains(where: { $0.id == entry.id }) else { return }
         pendingEntries.removeAll { $0.id == entry.id }
         dismissedThrough[entry.channelId] = entry.incomingMessageTs
+        if isEnabled, let focusStartedAt, entry.createdAt >= focusStartedAt { handledChannelIds.insert(entry.channelId) }
         trimDismissed()
         if pendingEntries.isEmpty { isReminderActive = false }
         persist()

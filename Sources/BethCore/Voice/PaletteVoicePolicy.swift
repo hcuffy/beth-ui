@@ -30,7 +30,7 @@ public enum PaletteVoicePolicy {
         "mcp:": .immediate,
         "mcp-login:": .immediate,
         "mcp-connect:": .immediate,
-        "mcp-widget:": .immediate,
+        "mcp-widget:": .confirm,
         "plugin:": .immediate,
     ]
 

@@ -9,6 +9,7 @@ struct McpWidgetCardView: View {
     let onConfirmConnection: () -> Void
     @State private var isExpanded = false
     @State private var isConfirmingUnpin = false
+    @State private var reviewed: McpWidget?
 
     private var state: McpWidgetState { widgets.state(for: widget.id) }
 
@@ -26,6 +27,7 @@ struct McpWidgetCardView: View {
                 }
             }
             content
+            if !widget.isScheduledRunApproved { approvalNotice }
             HStack(spacing: 6) {
                 Button("Refresh") { Task { await widgets.refresh(id: widget.id) } }
                 Button("Copy", action: copy).disabled(widgets.fullText(for: widget.id) == nil)
@@ -38,6 +40,16 @@ struct McpWidgetCardView: View {
         .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
         .confirmationDialog("Unpin this widget?", isPresented: $isConfirmingUnpin) {
             Button("Unpin", role: .destructive) { try? widgets.unpin(id: widget.id) }
+        }
+        .sheet(item: $reviewed) { candidate in
+            McpWidgetApprovalSheet(widgets: widgets, candidate: candidate)
+        }
+    }
+
+    private var approvalNotice: some View {
+        HStack {
+            statusText("Automatic refresh is off until you approve it.", color: .orange)
+            Button("Approve…") { reviewed = widget }.controlSize(.small)
         }
     }
 

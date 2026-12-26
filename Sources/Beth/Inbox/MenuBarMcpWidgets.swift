@@ -41,6 +41,7 @@ struct MenuBarMcpWidgets: View {
 
     private func firstLine(_ widget: McpWidget) -> String {
         switch context.widgets.state(for: widget.id) {
+        case .idle where !widget.isScheduledRunApproved: "Needs approval"
         case .loaded(let text, _): String(ControlCharacterSanitizer.singleLine(text.split(separator: "\n").first.map(String.init) ?? "").prefix(80))
         case .needsConfirmation: "Needs confirmation"
         case .failed: "Failed"
