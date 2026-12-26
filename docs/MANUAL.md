@@ -506,7 +506,7 @@ The MCP section lists your servers and their tools. Pick a tool, fill in the for
 After a run you can:
 
 - Send to Claude in terminal. Beth shows the full text, the folder and the model, and asks every time. Claude opens in plan mode, so it cannot change anything without you.
-- Pin… a read-only tool as a widget, in the Inbox, the menu bar, or both. It refreshes every 1, 5, 15 or 60 minutes. It can notify you when the result changes; the notification never shows the result itself. Pinning allows Beth to run that tool with those arguments automatically. A widget without this approval (for example one pinned with an older version, or whose tool or arguments changed) does not refresh by itself: its card says so, and "Approve…" allows it. The Refresh button always runs it once. Turn these off in Settings → Notifications with "MCP widget changes".
+- Pin… a read-only tool as a widget, in the Inbox, the menu bar, or both. It refreshes every 1, 5, 15 or 60 minutes. It can notify you when the result changes; the notification never shows the result itself. Pinning allows Beth to run that tool with those arguments automatically. A widget without this approval (for example one pinned with an older version, or whose tool or arguments changed) does not refresh by itself: its card says so, and "Approve…" allows it. A menu bar widget that needs approval also shows in the Inbox under Pinned until you approve it. The Refresh button always runs it once. Turn these off in Settings → Notifications with "MCP widget changes".
 
 ### Logging in to a server
 

@@ -38,6 +38,7 @@ public enum OpenSessionMatcher {
     }
 
     public static func openIds(processes: [ClaudeProcess], sessions: [IndexedSession]) -> Set<String> {
+        let processes = processes.filter { !ProcessListParser.isMcpServerCommand($0.arguments) }
         var ids = Set(processes.filter { !$0.isFork }.compactMap(\.resumedSessionId))
         struct Group {
             var start: Date

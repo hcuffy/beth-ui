@@ -10,7 +10,6 @@ struct McpWidgetCardView: View {
     @State private var isExpanded = false
     @State private var isConfirmingUnpin = false
     @State private var reviewed: McpWidget?
-    @State private var approvalError: String?
 
     private var state: McpWidgetState { widgets.state(for: widget.id) }
 
@@ -42,39 +41,15 @@ struct McpWidgetCardView: View {
         .confirmationDialog("Unpin this widget?", isPresented: $isConfirmingUnpin) {
             Button("Unpin", role: .destructive) { try? widgets.unpin(id: widget.id) }
         }
-        .confirmationDialog("Allow automatic refresh?", isPresented: isReviewing, presenting: reviewed) { candidate in
-            Button("Allow") { approve(candidate) }
-        } message: { candidate in
-            Text(verbatim: approvalSummary(candidate))
+        .sheet(item: $reviewed) { candidate in
+            McpWidgetApprovalSheet(widgets: widgets, candidate: candidate)
         }
     }
 
     private var approvalNotice: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                statusText("Automatic refresh is off until you approve it.", color: .orange)
-                Button("Approve…") { reviewed = widget }.controlSize(.small)
-            }
-            if let approvalError { statusText(approvalError, color: .red) }
-        }
-    }
-
-    private var isReviewing: Binding<Bool> {
-        Binding(get: { reviewed != nil }, set: { isShown in if !isShown { reviewed = nil } })
-    }
-
-    private func approvalSummary(_ candidate: McpWidget) -> String {
-        let arguments = String(ControlCharacterSanitizer.sanitized(JsonValue.object(candidate.arguments).renderedText).prefix(500))
-        let tool = ControlCharacterSanitizer.singleLine(candidate.toolName)
-        return "Beth will run \(tool) every \(candidate.refreshMinutes) min with these arguments:\n\(arguments)"
-    }
-
-    private func approve(_ candidate: McpWidget) {
-        do {
-            try widgets.approveScheduledRefresh(of: candidate)
-            approvalError = nil
-        } catch {
-            approvalError = error.message
+        HStack {
+            statusText("Automatic refresh is off until you approve it.", color: .orange)
+            Button("Approve…") { reviewed = widget }.controlSize(.small)
         }
     }
 

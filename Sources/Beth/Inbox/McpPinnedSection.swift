@@ -8,7 +8,7 @@ struct McpPinnedSection: View {
     @State private var editing: McpWidget?
 
     var body: some View {
-        let pinned = widgets.widgets(placedIn: .inbox)
+        let pinned = widgets.inboxWidgets
         if !pinned.isEmpty {
             DisclosureGroup("Pinned", isExpanded: $isExpanded) {
                 ScrollView {

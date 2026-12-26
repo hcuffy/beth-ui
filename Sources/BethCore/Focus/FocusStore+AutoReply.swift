@@ -13,6 +13,8 @@ struct FocusReplyRecord {
     var incomingTs: String
     var senderUserId: String
     var autoReplyTs: String
+    var focusStartedAt: Date?
+    var attemptedAt: Date
 }
 
 extension FocusStore {
@@ -55,7 +57,8 @@ extension FocusStore {
         let channelId = input.channel.id
         if let attempt = attempts[channelId], let replyTs = adoptedReplyTimestamp(for: attempt, in: input) {
             let record = FocusReplyRecord(
-                channelId: channelId, incomingTs: attempt.incomingTs, senderUserId: attempt.incomingUserId, autoReplyTs: replyTs)
+                channelId: channelId, incomingTs: attempt.incomingTs, senderUserId: attempt.incomingUserId, autoReplyTs: replyTs,
+                focusStartedAt: sender.session, attemptedAt: dependencies.now())
             await register(record, client: client)
             return
         }
@@ -103,10 +106,12 @@ extension FocusStore {
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
         let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
         attempts[job.channelId] = FocusSendAttempt(text: text, incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
+        let attemptedAt = dependencies.now()
         do {
             let replyTs = try await client.post(SlackOutgoingMessage(channelId: job.channelId, text: text))
             let record = FocusReplyRecord(
-                channelId: job.channelId, incomingTs: job.incoming.ts, senderUserId: job.senderUserId, autoReplyTs: replyTs)
+                channelId: job.channelId, incomingTs: job.incoming.ts, senderUserId: job.senderUserId, autoReplyTs: replyTs,
+                focusStartedAt: job.focusStartedAt, attemptedAt: attemptedAt)
             await register(record, client: client)
         } catch {
             handleSendFailure(error, channelId: job.channelId)
@@ -117,12 +122,12 @@ extension FocusStore {
         let name = String(ControlCharacterSanitizer.singleLine(await client.displayName(ofUserId: record.senderUserId)).prefix(80))
         let entry = FocusPendingEntry(
             channelId: record.channelId, incomingMessageTs: record.incomingTs, senderUserId: record.senderUserId,
-            senderDisplayName: name.isEmpty ? "Someone" : name, autoReplyTs: record.autoReplyTs, createdAt: dependencies.now())
+            senderDisplayName: name.isEmpty ? "Someone" : name, autoReplyTs: record.autoReplyTs, createdAt: record.attemptedAt)
         pendingEntries.removeAll { $0.channelId == entry.channelId }
         pendingEntries.append(entry)
         pendingEntries = Array(pendingEntries.suffix(Self.maximumPendingEntries))
         attempts[record.channelId] = nil
-        handledChannelIds.insert(record.channelId)
+        if isEnabled, focusStartedAt == record.focusStartedAt { handledChannelIds.insert(record.channelId) }
         persist()
         reconcile()
     }

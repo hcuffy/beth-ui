@@ -18,16 +18,17 @@ public struct McpScheduledRunApproval: Codable, Equatable, Sendable {
     public var toolName: String
     public var argumentsHash: String
 
-    public init(serverId: UUID, toolName: String, arguments: [String: JsonValue]) {
+    public init?(serverId: UUID, toolName: String, arguments: [String: JsonValue]) {
+        guard let hash = Self.canonicalHash(of: arguments) else { return nil }
         self.serverId = serverId
         self.toolName = toolName
-        argumentsHash = Self.canonicalHash(of: arguments)
+        argumentsHash = hash
     }
 
-    static func canonicalHash(of arguments: [String: JsonValue]) -> String {
+    static func canonicalHash(of arguments: [String: JsonValue]) -> String? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(JsonValue.object(arguments)) else { return "" }
+        guard let data = try? encoder.encode(JsonValue.object(arguments)) else { return nil }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
@@ -62,11 +63,14 @@ public struct McpWidget: Codable, Equatable, Identifiable, Sendable {
 
     public var refreshInterval: TimeInterval { TimeInterval(refreshMinutes * 60) }
 
-    public var currentRunApproval: McpScheduledRunApproval {
+    public var currentRunApproval: McpScheduledRunApproval? {
         McpScheduledRunApproval(serverId: serverId, toolName: toolName, arguments: arguments)
     }
 
-    public var isScheduledRunApproved: Bool { scheduledRunApproval == currentRunApproval }
+    public var isScheduledRunApproved: Bool {
+        guard let current = currentRunApproval else { return false }
+        return scheduledRunApproval == current
+    }
 }
 
 public struct McpWidgetSettings: Equatable, Sendable {

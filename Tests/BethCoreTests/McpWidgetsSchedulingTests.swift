@@ -56,4 +56,47 @@ struct McpWidgetsSchedulingTests {
         _ = makeFixture()
         #expect(supervisor.supervisedFeatures.contains(.mcpWidgets))
     }
+
+    @Test func approvalRemovedWhileAnEarlierWidgetRunsStopsTheLaterOne() async throws {
+        let fixture = McpWidgetsFixture(callDelay: .milliseconds(300))
+        let id = try fixture.addHttp()
+        try fixture.pin(serverId: id, notifies: true)
+        let second = try fixture.pin(serverId: id, notifies: true)
+        let task = Task { await fixture.widgets.refreshDueWidgets() }
+        #expect(await waitUntil { fixture.client.calls.count == 1 })
+        var unapproved = second
+        unapproved.scheduledRunApproval = nil
+        try fixture.widgets.update(unapproved)
+        await task.value
+        #expect(fixture.client.calls.count == 1)
+    }
+
+    @Test func approvalRemovedWhileTheServerConnectsStopsTheCall() async throws {
+        let fixture = McpWidgetsFixture()
+        let id = try fixture.addHttp()
+        let widget = try fixture.pin(serverId: id, notifies: true)
+        let store = fixture.widgets
+        fixture.client.onConnect {
+            await MainActor.run {
+                var unapproved = widget
+                unapproved.scheduledRunApproval = nil
+                try? store.update(unapproved)
+            }
+        }
+        await store.refreshDueWidgets()
+        #expect(fixture.client.connectCount == 1)
+        #expect(fixture.client.calls.isEmpty)
+        #expect(store.state(for: widget.id) == .idle)
+    }
+
+    @Test func unapprovedMenuBarWidgetsAlsoShowInTheInbox() throws {
+        let fixture = McpWidgetsFixture()
+        let id = try fixture.addHttp()
+        let widget = try fixture.pin(serverId: id, placements: [.menuBar])
+        #expect(fixture.widgets.inboxWidgets.isEmpty)
+        var unapproved = widget
+        unapproved.scheduledRunApproval = nil
+        try fixture.widgets.update(unapproved)
+        #expect(fixture.widgets.inboxWidgets.map(\.id) == [widget.id])
+    }
 }
