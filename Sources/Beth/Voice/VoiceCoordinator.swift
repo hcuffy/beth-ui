@@ -56,6 +56,7 @@ final class VoiceCoordinator {
         guard let settings else { return }
         session.language = settings.preferences.display.voiceLanguage(
             supported: SystemSpeechLocales.identifiers, currentLocale: Locale.current.identifier)
+        VoiceControlCoordinator.shared.mode.useLanguage(session.language)
         guard settings.voiceEnabled else {
             monitor?.stop()
             monitor = nil
@@ -94,6 +95,7 @@ final class VoiceCoordinator {
         guard isEnabled, !isKeyHeld else { return }
         isKeyHeld = true
         isPressing = true
+        confirmations.store.isHandsFree = false
         presenter.cancelAutoDismiss()
         textTarget = VoiceTextTarget.current()
         Task {

@@ -4,7 +4,6 @@ import BethCore
 @MainActor
 final class SpokenAlertSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
-    private let gateName = UUID().uuidString
 
     override init() {
         super.init()
@@ -14,7 +13,7 @@ final class SpokenAlertSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     func speak(_ phrase: String, language: SpeechLanguage) {
         let utterance = AVSpeechUtterance(string: phrase)
         utterance.voice = AVSpeechSynthesisVoice(language: language.localeIdentifier)
-        VoiceControlCoordinator.shared.mode.speechBegan(gateName)
+        VoiceControlCoordinator.shared.mode.speechBegan()
         synthesizer.speak(utterance)
     }
 
@@ -27,7 +26,6 @@ final class SpokenAlertSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func finished() {
-        guard !synthesizer.isSpeaking else { return }
-        VoiceControlCoordinator.shared.mode.speechEnded(gateName)
+        VoiceControlCoordinator.shared.mode.speechEnded()
     }
 }

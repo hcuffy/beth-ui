@@ -12,6 +12,7 @@ struct StartTaskSheetHost: View {
     let item: WorkItem
     let coordinator: TasksCoordinator
     let services: StartTaskServices
+    @Binding var isRunning: Bool
     let onClose: () -> Void
     @Environment(GitActionsStore.self) private var gitActions
     @State private var model: StartTaskModel?
@@ -20,6 +21,8 @@ struct StartTaskSheetHost: View {
         Group {
             if let model {
                 StartTaskSheet(model: model, onClose: onClose)
+                    .onChange(of: model.phase == .running, initial: true) { isRunning = model.phase == .running }
+                    .onDisappear { isRunning = false }
             }
         }
         .task {

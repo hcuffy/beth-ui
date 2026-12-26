@@ -1105,9 +1105,11 @@ Voice control mode, step 4 of 5.
 
 - `VoiceControlMode` in `BethCore` owns the lifecycle. The app only wires buttons, the HUD, system notifications and the command runner. The mode is never stored, so it is off at every launch.
 - It needs "Turn on voice input", which stays the one switch that lets Beth use the microphone.
-- `FeatureId.voiceControl` is separate from `.voice` and not on the Safe Mode list. Its startup step only wires things, so "Resume all" never opens the microphone. Microphone faults are reported to `.voiceControl`; a refused permission or an unsupported language is not a fault.
+- `FeatureId.voiceControl` is separate from `.voice` and is paused in Safe Mode. Its startup step only wires things, so "Resume all" never opens the microphone. Microphone faults are reported to `.voiceControl`; a refused permission or an unsupported language is not a fault.
 - Off on screen lock, sleep, display sleep, user switch, or `VoiceControlPreferences.idleLimit` (5 minutes) without a matched command.
 - `VoiceControlRoute` gates each utterance: behind other apps only "show Beth" and "stop listening"; with a sheet, dialog or ⌘K open only "cancel" and "stop listening". "confirm" also passes for a pending agent reply, because that confirmation is itself a sheet. "scroll" comes with step 5.
+- Voice Control notices and confirm cards never take the keyboard, so ambient speech cannot capture typing. Push-to-talk keeps its focus behaviour.
+- Stopping the mode, or a lock or sleep, drops the pending confirmation. A voice language change stops the mode.
 - `SpeechGate` closes the microphone while `SpokenAlertSpeaker` speaks, plus 300 ms.
 - Push-to-talk suspends the mode and waits for its capture to stop before it starts. The mode resumes when the push-to-talk phase is idle again.
 - The endpointer's flush and speech level (0.25) stay as they are until step 5 measures them on real hardware.

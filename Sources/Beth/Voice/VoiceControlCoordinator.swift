@@ -37,6 +37,7 @@ final class VoiceControlCoordinator {
         mode.isEnabledBySettings = { [weak settings] in settings?.voiceEnabled ?? false }
         mode.isPushToTalkIdle = { [weak self] in self?.voice.isIdle ?? true }
         mode.prepare = { [weak self] in self?.prepare() }
+        mode.onStop = { [weak self] in self?.dropPending() }
         mode.onUtterance = { [weak self] utterance in self?.route(utterance) }
         hud.onClose = { [weak self] in self?.mode.stop() }
         observeSystem()
@@ -66,6 +67,7 @@ final class VoiceControlCoordinator {
 
     private func route(_ utterance: VoiceUtterance) {
         confirmations.beginUtterance()
+        confirmations.store.isHandsFree = true
         let route = VoiceControlRoute.resolve(utterance.text, language: mode.session.language, surroundings: surroundings)
         switch route {
         case .stop:
@@ -77,7 +79,7 @@ final class VoiceControlCoordinator {
         case .control(let control): run(control, for: utterance)
         case .command: hand(over: utterance)
         case .ignore(let reason):
-            mode.noteIgnored(reason)
+            mode.noteUnmatched(reason.message)
             mode.session.finishDeciding(utterance.number, needsConfirmation: confirmations.isPending)
         }
     }
@@ -91,12 +93,22 @@ final class VoiceControlCoordinator {
             matched = confirmations.undo() ? "Undo" : nil
             if matched == nil { voice.announce("Nothing to undo.") }
         } else if control == .cancel {
-            closeSheets()
-            matched = "Cancel"
+            cancelSheets(for: utterance)
+            return
         } else {
             voice.announce("Nothing to confirm.")
         }
         finish(utterance, matched: matched)
+    }
+
+    private func cancelSheets(for utterance: VoiceUtterance) {
+        let isModalOpen = surroundings.isModalOpen
+        if closeSheets() {
+            finish(utterance, matched: "Cancel")
+        } else {
+            mode.noteUnmatched(isModalOpen ? "Close this one by hand." : "Nothing to cancel.")
+            mode.session.finishDeciding(utterance.number, needsConfirmation: confirmations.isPending)
+        }
     }
 
     private func hand(over utterance: VoiceUtterance) {
@@ -108,13 +120,21 @@ final class VoiceControlCoordinator {
         if MainWindowReference.window?.isVisible != true { openMainWindow() }
     }
 
-    private func closeSheets() {
-        appModel?.isPaletteVisible = false
-        appModel?.mcpSheet = nil
-        appModel?.pluginRun = nil
-        appModel?.pluginAction = nil
-        appModel?.startTaskItem = nil
-        appModel?.timerRequest = nil
+    private func closeSheets() -> Bool {
+        guard let appModel else { return false }
+        var didClose = appModel.isPaletteVisible || appModel.pendingAgentReply != nil || appModel.mcpSheet != nil
+        didClose = didClose || appModel.pluginRun != nil || appModel.pluginAction != nil || appModel.timerRequest != nil
+        appModel.isPaletteVisible = false
+        appModel.pendingAgentReply = nil
+        appModel.mcpSheet = nil
+        appModel.pluginRun = nil
+        appModel.pluginAction = nil
+        appModel.timerRequest = nil
+        if appModel.startTaskItem != nil, !appModel.isStartTaskRunning {
+            appModel.startTaskItem = nil
+            didClose = true
+        }
+        return didClose
     }
 
     private var surroundings: VoiceControlSurroundings {
@@ -144,8 +164,14 @@ final class VoiceControlCoordinator {
     }
 
     private func systemInterrupted() {
-        appModel?.pendingVoiceControlUtterance = nil
         mode.stop()
+        dropPending()
+    }
+
+    private func dropPending() {
+        appModel?.pendingVoiceControlUtterance = nil
+        confirmations.beginUtterance()
+        confirmations.handle(.cancel)
     }
 
     private func trackState() {

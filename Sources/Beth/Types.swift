@@ -27,6 +27,7 @@ final class AppModel {
     var pluginRun: PluginRunnable?
     var pluginAction: PluginCommandPlan?
     var startTaskItem: WorkItem?
+    var isStartTaskRunning = false
     var isPaletteVisible = false
     var paletteAfterDismiss: (@MainActor () -> Void)?
     var paletteSeed: PaletteSeed?

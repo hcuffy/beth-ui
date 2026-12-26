@@ -447,14 +447,16 @@ While it is on you see three signs:
 - A microphone symbol sits next to the Beth icon in the menu bar.
 - The toolbar button turns red.
 
-You say the same phrases as with push-to-talk. Pause after each one. Confirm cards work the same way; say "confirm" or "cancel".
+You say the same phrases as with push-to-talk. Pause after each one. Say "confirm" or "cancel" to a confirm card, or click it. Messages and cards from Voice Control never take the keyboard from what you are typing.
+
+Stopping it also drops a waiting confirmation. Changing the voice language stops it.
 
 Stop it with the same button, menu item or shortcut, with Stop or by closing the window, or by saying "stop listening" or "exit voice control". It also turns itself off when the screen locks, the Mac sleeps, you switch users, or no command has matched for 5 minutes.
 
 Limits:
 
 - When Beth is not in front, only "show Beth" and "stop listening" work. Everything else is ignored.
-- While a sheet, dialog or the command palette is open, only "cancel" and "stop listening" work. "Cancel" closes the command palette and Beth's run and start sheets. A reply to an agent can still be confirmed.
+- While a sheet, dialog or the command palette is open, only "cancel" and "stop listening" work. "Cancel" closes the command palette, Beth's run and start sheets and the agent reply sheet. It does not close a task start that is already running; the window says to close other dialogs by hand. A reply to an agent can still be confirmed.
 - Beth stops listening while it speaks an alert, and for a moment afterwards.
 - Holding the push-to-talk key pauses Voice Control. It resumes when the push-to-talk capsule is closed or finished.
 

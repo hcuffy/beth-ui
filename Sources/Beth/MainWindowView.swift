@@ -78,7 +78,8 @@ struct MainWindowView: View {
         .sheet(item: $appModel.startTaskItem) { item in
             StartTaskSheetHost(
                 item: item, coordinator: tasksCoordinator,
-                services: StartTaskServices(projectsStore: projectsStore, settings: settings, tmetricStore: tmetricStore, opener: opener)
+                services: StartTaskServices(projectsStore: projectsStore, settings: settings, tmetricStore: tmetricStore, opener: opener),
+                isRunning: $appModel.isStartTaskRunning
             ) { appModel.startTaskItem = nil }
         }
         .modifier(VoiceSheets(appModel: appModel, coordinator: coordinator, tmetricStore: tmetricStore))

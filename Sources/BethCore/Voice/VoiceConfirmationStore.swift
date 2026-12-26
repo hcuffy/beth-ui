@@ -5,6 +5,7 @@ import Observation
 @Observable
 public final class VoiceConfirmationStore {
     public private(set) var pending: VoiceConfirmation?
+    @ObservationIgnored public var isHandsFree = false
     @ObservationIgnored private var hasClaimedKeyFocus = false
     @ObservationIgnored private let now: @Sendable () -> Date
 

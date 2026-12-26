@@ -22,6 +22,7 @@ public final class VoiceControlMode {
     @ObservationIgnored public var isEnabledBySettings: () -> Bool = { true }
     @ObservationIgnored public var isPushToTalkIdle: () -> Bool = { true }
     @ObservationIgnored public var prepare: () -> Void = {}
+    @ObservationIgnored public var onStop: () -> Void = {}
     @ObservationIgnored public var onUtterance: ((VoiceUtterance) -> Void)?
     @ObservationIgnored public var idleLimit: Duration
     @ObservationIgnored private let supervisor: FeatureSupervisor
@@ -61,14 +62,26 @@ public final class VoiceControlMode {
         hasReported = false
         matchedAt = clock.now()
         openGate()
-        if !isPushToTalkIdle() { session.suspend(.pushToTalk) }
+        if isPushToTalkIdle() {
+            session.resume(.pushToTalk)
+        } else {
+            session.suspend(.pushToTalk)
+        }
         session.start()
         watch()
     }
 
     public func stop() {
+        let wasRunning = session.state != .off
         watchTask?.cancel()
         session.stop()
+        if wasRunning { onStop() }
+    }
+
+    public func useLanguage(_ language: SpeechLanguage) {
+        guard session.language != language else { return }
+        stop()
+        session.language = language
     }
 
     public func yieldMicrophone() async {
@@ -76,13 +89,13 @@ public final class VoiceControlMode {
         await session.waitUntilSettled()
     }
 
-    public func speechBegan(_ speaker: String) {
-        gate.began(speaker)
+    public func speechBegan() {
+        gate.began()
         session.suspend(.speaking)
     }
 
-    public func speechEnded(_ speaker: String) {
-        gate.ended(speaker, at: clock.now())
+    public func speechEnded() {
+        gate.ended(at: clock.now())
     }
 
     public func noteResult(_ label: String?) {
@@ -94,8 +107,8 @@ public final class VoiceControlMode {
         matchedAt = clock.now()
     }
 
-    public func noteIgnored(_ reason: VoiceControlIgnoreReason) {
-        matched = reason.message
+    public func noteUnmatched(_ message: String) {
+        matched = message
     }
 
     public func tick() {
