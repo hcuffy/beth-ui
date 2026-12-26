@@ -48,6 +48,44 @@ struct SessionPaneAmbiguityTests {
         #expect(result.values.allSatisfy { $0.paneId == nil && $0.isPaneAmbiguous })
     }
 
+    private func merge(hooks: [HookEvent], openIds: Set<String>?, processCounts: [String: Int] = [:]) -> [String: SessionSnapshot] {
+        var table = HookStateTable()
+        table.apply(hooks)
+        var input = SessionMergeInput(sessions: [older, newer], hooks: table, herdrAgents: [agent("w1:p1")], openIds: openIds, now: now)
+        input.processCounts = processCounts
+        return Dictionary(uniqueKeysWithValues: SessionStatusMerger.merge(input).map { ($0.id, $0) })
+    }
+
+    private var crashedHook: HookEvent {
+        HookEvent(date: now.addingTimeInterval(-3600), name: "Stop", sessionId: SessionFixtures.secondId, notificationType: "")
+    }
+
+    @Test func aStaleHookNeverTakesThePaneFromTheOpenSession() {
+        let result = merge(hooks: [crashedHook], openIds: [older.id])
+        #expect(result[older.id]?.paneId == "w1:p1")
+        #expect(result[newer.id]?.paneId == nil)
+        #expect(result[newer.id]?.isLive == false)
+    }
+
+    @Test func withoutAProcessScanAStaleHookAndARecentOneAreAmbiguous() {
+        let recent = HookEvent(date: now.addingTimeInterval(-10), name: "Stop", sessionId: older.id, notificationType: "")
+        let result = merge(hooks: [crashedHook, recent], openIds: nil)
+        #expect(result.values.allSatisfy { $0.paneId == nil && $0.isPaneAmbiguous })
+    }
+
+    @Test func withoutAProcessScanASingleHookedSessionIsPaired() {
+        let result = merge(hooks: [crashedHook], openIds: nil)
+        #expect(result[newer.id]?.paneId == "w1:p1")
+        #expect(result[older.id]?.paneId == nil)
+    }
+
+    @Test func aSecondProcessWithoutATranscriptMakesTheFolderAmbiguous() {
+        let result = merge(hooks: [], openIds: [older.id], processCounts: ["/work/alpha": 2])
+        #expect(result[older.id]?.paneId == nil)
+        #expect(result[older.id]?.isPaneAmbiguous == true)
+        #expect(merge(hooks: [], openIds: [older.id], processCounts: ["/work/alpha": 1])[older.id]?.paneId == "w1:p1")
+    }
+
     @Test func aChangedOrMissingPaneIsRefused() {
         let result = merge(agents: [agent("w1:p1")], openIds: [newer.id])
         let moved = "\(PanePolicy.movedMessage) Nothing was sent."

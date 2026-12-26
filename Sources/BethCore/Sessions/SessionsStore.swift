@@ -224,8 +224,9 @@ public final class SessionsStore {
     func recompute() {
         let current = now()
         let openIds = processes.map { OpenSessionMatcher.openIds(processes: $0, sessions: sessions) }
-        let merged = SessionStatusMerger.merge(
-            SessionMergeInput(sessions: sessions, hooks: hooks, herdrAgents: herdrAgents, openIds: openIds, now: current))
+        var input = SessionMergeInput(sessions: sessions, hooks: hooks, herdrAgents: herdrAgents, openIds: openIds, now: current)
+        input.processCounts = (processes ?? []).compactMap(\.cwd).reduce(into: [:]) { counts, cwd in counts[cwd, default: 0] += 1 }
+        let merged = SessionStatusMerger.merge(input)
         history = merged.sorted { $0.modified > $1.modified }
         liveSessions = merged.filter(\.isLive).sorted { left, right in
             left.status.attentionRank != right.status.attentionRank

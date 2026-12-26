@@ -46,6 +46,7 @@ public final class LastActionUndo {
         guard let failure = action.revert() else { return UndoResult(selectedId: action.selectedId) }
         if latest == nil { latest = action }
         problem = failure
+        isBarDismissed = false
         return UndoResult(problem: failure)
     }
 

@@ -6,6 +6,7 @@ public struct SessionMergeInput: Sendable {
     public var herdrAgents: [HerdrAgent]
     public var openIds: Set<String>?
     public var now: Date
+    public var processCounts: [String: Int] = [:]
 
     public init(sessions: [IndexedSession], hooks: HookStateTable, herdrAgents: [HerdrAgent], openIds: Set<String>?, now: Date) {
         self.sessions = sessions
@@ -67,15 +68,12 @@ public enum SessionStatusMerger {
         var match = PaneMatch()
         let agents = input.herdrAgents.filter { $0.agent == "claude" }
         for (cwd, group) in Dictionary(grouping: agents, by: \.cwd) {
-            let candidates = input.sessions.filter { $0.summary.cwd == cwd }.sorted { left, right in
-                let leftOpen = hasOpenEvidence(left, input: input)
-                let rightOpen = hasOpenEvidence(right, input: input)
-                return leftOpen != rightOpen ? leftOpen : left.modified > right.modified
+            let inFolder = input.sessions.filter { $0.summary.cwd == cwd }
+            let open = Set(inFolder.filter { isLiveWithoutHerdr($0, input: input) }.map(\.id))
+            let candidates = inFolder.sorted { left, right in
+                open.contains(left.id) != open.contains(right.id) ? open.contains(left.id) : left.modified > right.modified
             }
-            let openCount = candidates.filter {
-                !isClosed($0, hook: input.hooks[$0.id]) && isOpen($0, hook: input.hooks[$0.id], input: input)
-            }.count
-            if group.count > 1 || openCount > 1 {
+            if group.count > 1 || open.count > 1 || input.processCounts[cwd, default: 0] > 1 {
                 match.ambiguousFolders.insert(cwd)
                 match.unpaired.formUnion(candidates.prefix(group.count).map(\.id))
             } else if let agent = group.first, let session = candidates.first {
@@ -85,9 +83,8 @@ public enum SessionStatusMerger {
         return match
     }
 
-    private static func hasOpenEvidence(_ session: IndexedSession, input: SessionMergeInput) -> Bool {
-        if input.openIds?.contains(session.id) == true { return true }
-        guard let hook = input.hooks[session.id] else { return false }
-        return !hook.isClosed
+    private static func isLiveWithoutHerdr(_ session: IndexedSession, input: SessionMergeInput) -> Bool {
+        let hook = input.hooks[session.id]
+        return !isClosed(session, hook: hook) && isOpen(session, hook: hook, input: input)
     }
 }

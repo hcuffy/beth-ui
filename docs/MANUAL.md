@@ -143,7 +143,7 @@ Search finds a session by what was said in it, not only by its title. Type words
 
 From a session you can:
 
-- Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed. When a herdr folder has more than one agent or open session, Beth cannot tell which pane is which. It then turns Jump to pane and replies off for those sessions and says so on the session page.
+- Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed. When a herdr folder has more than one agent, open session or running Claude process, Beth cannot tell which pane is which. It then turns Jump to pane and replies off for those sessions and says so on the session page.
 - Resume in Beth, which reopens the session in Beth's own terminal.
 - Fork in Beth, which starts a copy of the session so you can try a different path.
 - Stop session, which shows only while the session is running. It also sits in the right-click menu of a running session in the list. Beth asks first and names the session and its folder. Cancel does nothing. If you confirm, Beth asks Claude to exit. If Claude is still running after a few seconds, Beth ends it. The conversation stays and you can resume it later. In Beth's own terminal the tab stays open as a normal shell. Stop is greyed out, with a reason, when Beth cannot tell which process belongs to the session, for example when two Claude sessions run in the same folder. Beth stops the Claude process only. It does not close the terminal window or herdr pane.
@@ -191,7 +191,7 @@ When the Inbox is empty, it says "All clear" only if at least one service is con
 
 The right-click menu has the same actions, plus Snooze until tomorrow, Open in browser and Copy link. Done and snooze are saved only on your Mac. A done item comes back if something new happens on it, such as a new comment.
 
-After Done or Snooze, a small "Done · Undo" or "Snoozed · Undo" bar shows at the bottom of the Inbox. Click Undo or press ⌘Z to take back that one step. The × hides the bar; ⌘Z still works. Dismissing a "waiting for your reply" item cannot be undone.
+After Done or Snooze, a small "Done · Undo" or "Snoozed · Undo" bar shows at the bottom of the Inbox. Click Undo or press ⌘Z to take back that one step. The × hides the bar; ⌘Z still works. Only the last step is kept. A later voice "add task", terminal show or hide, or notification mute replaces it. Dismissing a "waiting for your reply" item cannot be undone and also clears it. While the terminal has the keyboard, ⌘Z does not undo an Inbox step.
 
 Seen items: when you select an item or press ↵ on it, Beth counts it as seen. The numbers in the menu bar and the sidebar go down by one, and the blue dot and the bold time beside the row go away, but the row stays in the list at full strength. Press E to remove it. If something new happens on the item, the dot comes back and it counts again. "Mark all as read" in the toolbar marks every item as seen.
 
@@ -429,7 +429,7 @@ Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insi
 
 You can also reply to an agent, control the timer and speak German:
 
-- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. It refuses, and sends nothing, when more than one agent or open session shares the folder. Beth refuses text that looks like a token or key.
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. It refuses, and sends nothing, when more than one agent, open session or Claude process shares the folder. Beth refuses text that looks like a token or key.
 - "Start timer <note>" or "stop timer", when a TMetric timer is linked. Beth shows the confirm card and checks the timer again before it acts. "Start timer" without a note opens a sheet that asks for one.
 - In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "nächster", "erledigt", "bis morgen zurückstellen", "filtern nach <Wort>", "Filter löschen", "neue Aufgabe <Titel>", "starte Timer <Notiz>", "stoppe den Timer" or "antworte an <Agent>: weiter".
 

@@ -95,4 +95,16 @@ struct InboxTriageUndoTests {
         #expect(lastAction.problem == "Failed.")
         #expect(lastAction.canUndoTriage)
     }
+
+    @Test func aFailedUndoShowsADismissedBarAgain() {
+        lastAction.remember(UndoableAction(label: "Done", revert: { "Failed." }))
+        lastAction.dismissBar()
+        _ = lastAction.undoTriage()
+        #expect(lastAction.barTitle == "Done")
+    }
+
+    @Test(arguments: [(UndoShortcutFocus.textField, UndoShortcutTarget.textUndo), (.terminal, .nothing), (.other, .triage)])
+    func theUndoShortcutLeavesTextAndTerminalAlone(focus: UndoShortcutFocus, target: UndoShortcutTarget) {
+        #expect(UndoShortcutPolicy.target(for: focus) == target)
+    }
 }

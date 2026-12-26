@@ -1130,7 +1130,9 @@ Voice control mode, step 5 of 5.
 
 ## B115: Ambiguous herdr panes are refused, and Inbox undo is one shared step
 
-- herdr reports only a folder for an agent. With more than one claude agent in a folder, or more than one open session there, nothing ties a pane to a session, so `SessionStatusMerger` sets no pane id and no herdr status and marks the sessions `isPaneAmbiguous`. Jump and reply are refused. Pairing by list order could type a confirmed reply into another agent. The cost: two agents in one folder lose herdr status and jump until only one is left.
+- herdr reports only a folder for an agent. With more than one claude agent in a folder, or more than one open session or Claude process there, nothing ties a pane to a session, so `SessionStatusMerger` sets no pane id and no herdr status and marks the sessions `isPaneAmbiguous`. Jump and reply are refused. Pairing by list order could type a confirmed reply into another agent. The cost: two agents in one folder lose herdr status and jump until only one is left.
+- A process is counted even before it has a transcript. Any `claude` process in the folder counts, including a headless one, which errs toward refusing.
+- The Inbox detail does not mark task notifications seen on appear, because undo selects the restored row and a notification-only assignment would vanish at once. A seen `assigned:<ids>` revision still covers `assigned`, so reading the ids elsewhere is not new activity.
 - "Open" uses the same evidence as the live list. Without a process scan, any hook state that was never closed counts, which errs toward refusing.
 - `LastActionUndo` is the one undo slot. `InboxCommandRunner` records keys, menu and voice triage there, so ⌘Z, the Inbox undo bar and voice "undo" cannot undo the same step twice. ⌘Z only takes back triage; in a text field it stays the normal text undo.
 - Done on a new assignment records both the known issue and a done revision. An unread assignment notification gives the entry its revision even for a newly seen issue, so Done keeps it hidden.

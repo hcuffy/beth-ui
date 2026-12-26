@@ -1,5 +1,6 @@
 import AppKit
 import BethCore
+import SwiftTerm
 import SwiftUI
 
 struct InboxUndoBar: View {
@@ -46,10 +47,16 @@ struct InboxUndoBar: View {
     }
 
     private func undoFromKeyboard() {
-        if NSApp.keyWindow?.firstResponder is NSText {
-            NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
-        } else {
-            context.undoTriage()
+        switch UndoShortcutPolicy.target(for: focus) {
+        case .textUndo: NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
+        case .nothing: break
+        case .triage: context.undoTriage()
         }
+    }
+
+    private var focus: UndoShortcutFocus {
+        let responder = NSApp.keyWindow?.firstResponder
+        if responder is TerminalView { return .terminal }
+        return responder is NSText ? .textField : .other
     }
 }

@@ -71,7 +71,12 @@ public final class InboxStore {
 
     public func isSeen(_ entry: InboxEntry) -> Bool {
         guard entry.reason != .focusPending else { return false }
-        return memory.seen[entry.id]?.revision == entry.revision
+        guard let seen = memory.seen[entry.id]?.revision else { return false }
+        return seen == entry.revision || Self.lostOnlyUnreadIds(from: seen, to: entry.revision)
+    }
+
+    private static func lostOnlyUnreadIds(from seen: String, to current: String) -> Bool {
+        current == InboxRevision.assigned && seen.hasPrefix(InboxRevision.assigned + ":")
     }
 
     public func unseen(_ entries: [InboxEntry]) -> [InboxEntry] {
