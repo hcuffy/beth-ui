@@ -58,19 +58,18 @@ public final class TokenRefresher {
     }
 
     private func resumeReplies() async {
-        if targets.vacation.isEnabled {
-            await resumeIfFaulted(.vacation, supervisor: targets.vacation.supervisor)
+        if targets.vacation.isEnabled, await resumeUnlessPaused(.vacation, supervisor: targets.vacation.supervisor) {
             targets.vacation.retry()
         }
-        if targets.focus.isActive {
-            await resumeIfFaulted(.focus, supervisor: targets.focus.supervisor)
+        if targets.focus.isActive, await resumeUnlessPaused(.focus, supervisor: targets.focus.supervisor) {
             targets.focus.retry()
         }
     }
 
-    private func resumeIfFaulted(_ feature: FeatureId, supervisor: FeatureSupervisor) async {
-        guard supervisor.health(of: feature).isFaulted else { return }
-        await supervisor.resume(feature)
+    private func resumeUnlessPaused(_ feature: FeatureId, supervisor: FeatureSupervisor) async -> Bool {
+        if case .paused = supervisor.health(of: feature) { return false }
+        if supervisor.health(of: feature).isFaulted { await supervisor.resume(feature) }
+        return true
     }
 
     private func taskStatus(for integration: Integration) -> TokenCheckStatus? {

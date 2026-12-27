@@ -113,7 +113,7 @@ public enum SecretDetector {
 
     private static func isSlashBase64Token(_ value: String) -> Bool {
         guard value.count >= 32, !value.hasPrefix("/"), value.wholeMatch(of: /[A-Za-z0-9+\/]+={0,2}/) != nil else { return false }
-        let isPathLike = value.split(separator: "/").contains { $0.wholeMatch(of: /(?:[A-Z]?[a-z]{2,})+[0-9]{0,4}/) != nil }
+        let isPathLike = value.split(separator: "/").contains { $0.wholeMatch(of: /[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,})*[0-9]{0,4}/) != nil }
         guard !isPathLike else { return false }
         let hasAllClasses = value.contains(where: \.isNumber) && value.contains(where: \.isLowercase) && value.contains(where: \.isUppercase)
         return hasAllClasses && shannonEntropy(value) >= 3.5

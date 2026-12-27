@@ -51,6 +51,22 @@ import Testing
         #expect(!SecretDetector.containsSecretLikeValue("see \(value) for details"))
     }
 
+    @Test func slashValuesNeedThirtyTwoCharacters() {
+        #expect(TestSecrets.shortestSlashCredential.count == 32)
+        #expect(SecretDetector.isSecretLikeValue(TestSecrets.shortestSlashCredential))
+        #expect(!SecretDetector.isSecretLikeValue(TestSecrets.tooShortSlashValue))
+    }
+
+    @Test(arguments: TestSecrets.slashValuesMissingACharacterClass)
+    func slashValuesNeedDigitsAndBothCases(value: String) {
+        #expect(!SecretDetector.isSecretLikeValue(value))
+    }
+
+    @Test func longLowercaseRunsAreCheckedQuickly() {
+        let elapsed = ContinuousClock().measure { _ = SecretDetector.isSecretLikeValue(TestSecrets.backtrackingBait) }
+        #expect(elapsed < .seconds(1))
+    }
+
     @Test func textScanFindsAssignedTokens() {
         #expect(SecretDetector.containsSecretLikeValue("let client = Client(token: \"glpat-AbCdEf1234567890xyz\")"))
         #expect(SecretDetector.containsSecretLikeValue("API_KEY=Zx8qW2mN7vB4kL9pR3tY6uH1jD5sA0cE"))

@@ -1165,7 +1165,7 @@ Voice control mode, step 5 of 5.
 
 ## B119: Token checks, reminder clicks, kept filters, slash secrets, helper stop
 
-- Saving or removing a token refreshes only the sections that use it: GitHub, GitLab and Linear refresh Tasks; Slack refreshes Slack and resumes Focus and Vacation Mode. A faulted section is resumed. A section paused by Safe Mode stays paused, and the account row says so. A refresh already in flight is waited for, then run again.
+- Saving or removing a token refreshes only the sections that use it: GitHub, GitLab and Linear refresh Tasks; Slack refreshes Slack and resumes Focus and Vacation Mode. A faulted section is resumed. A section paused by Safe Mode stays paused, and the account row says so. A refresh or Focus or Vacation poll already in flight finishes first, then runs again, so a late rejection of the old token cannot block sends.
 - A click on a meeting reminder opens the meeting in Beth's Calendar section, like other notification clicks, not in Calendar.app, which has no documented link to one event.
 - Leaving a section now keeps its filter text. This replaces the clearing in B111. The cost: "Show in section" can land on a row the kept filter hides.
 - A value with `/` counts as a secret only if it is at least 32 base64 characters, mixes digits and both cases, and no segment reads like a word. Paths and URLs fail one of these. The cost: a secret that starts with `/` or holds a word-like segment is missed.

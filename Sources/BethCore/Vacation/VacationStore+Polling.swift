@@ -9,6 +9,10 @@ extension VacationStore {
         await runPoll()
         if !sendsAreBlocked { slackProblem = isEnabled ? pollProblem : nil }
         isPolling = false
+        guard isRetryPending else { return }
+        isRetryPending = false
+        resetForRetry()
+        await poll()
     }
 
     private func runPoll() async {

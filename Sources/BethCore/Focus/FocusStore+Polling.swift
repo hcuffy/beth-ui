@@ -9,6 +9,10 @@ extension FocusStore {
         await runPoll()
         if !sendsAreBlocked { slackProblem = isEnabled ? pollProblem : nil }
         isPolling = false
+        guard isRetryPending else { return }
+        isRetryPending = false
+        resetProblems()
+        await poll()
     }
 
     private func runPoll() async {

@@ -44,6 +44,7 @@ public final class VacationStore {
     @ObservationIgnored var attempts: [String: VacationSendAttempt] = [:]
     @ObservationIgnored var answeredMentions = Set<String>()
     @ObservationIgnored var isPolling = false
+    @ObservationIgnored var isRetryPending = false
     @ObservationIgnored var hasStarted = false
     @ObservationIgnored var isLoaded = false
     @ObservationIgnored lazy var poller = SupervisedPoller(
@@ -155,6 +156,7 @@ public final class VacationStore {
 
     public func retry() {
         resetForRetry()
+        isRetryPending = isPolling
         Task { await poll() }
     }
 
