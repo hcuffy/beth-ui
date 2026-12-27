@@ -148,7 +148,7 @@ public final class ConflictResolverModel {
 
     public func applyCurrentFile() async {
         guard let entry = selectedEntry, let session, let repository = environment.repositoryProvider() else { return }
-        await perform { await self.environment.service.applyResult(session.resultText, file: entry.id, in: repository) }
+        await perform { await self.environment.service.applyResult(session.resultText, file: entry.file, in: repository) }
     }
 
     public var needsApplyConfirmation: Bool {
@@ -168,7 +168,7 @@ public final class ConflictResolverModel {
 
     public func resolveWholeFile(_ choice: ConflictFileChoice) async {
         guard let entry = selectedEntry, let repository = environment.repositoryProvider() else { return }
-        await perform { await self.environment.service.resolveWholeFile(choice, file: entry.id, in: repository) }
+        await perform { await self.environment.service.resolveWholeFile(choice, file: entry.file, in: repository) }
     }
 
     public func finishOperation() async {
@@ -197,7 +197,10 @@ public final class ConflictResolverModel {
         isWorking = true
         let outcome = await work()
         statusMessage = outcome
-        if case .succeeded = outcome, let index = entries.firstIndex(where: { $0.id == path }) {
+        if outcome == .refused(ConflictResolverService.changedConflictRefusal) {
+            entries = []
+            await load()
+        } else if case .succeeded = outcome, let index = entries.firstIndex(where: { $0.id == path }) {
             entries[index].isResolved = true
             await environment.onChanged(repositoryPath)
             if let next = entries.first(where: { !$0.isResolved }) {

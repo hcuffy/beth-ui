@@ -76,6 +76,25 @@ struct GitResetSnapshotTests {
         #expect(before.refusal(comparedWith: after) != nil)
     }
 
+    @Test func aLargeDirtyBinaryDoesNotBlockTheSnapshot() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "data.bin", text: "\0", in: path)
+        let url = URL(fileURLWithPath: path + "/data.bin")
+        var bytes = Data(count: 56 * 1024 * 1024)
+        bytes.withUnsafeMutableBytes { buffer in
+            if let base = buffer.baseAddress { arc4random_buf(base, buffer.count) }
+        }
+        bytes[0] = 0
+        try bytes.write(to: url)
+        let before = try await workspace.service.resetSnapshot(path: path)
+        bytes[1] &+= 1
+        try bytes.write(to: url)
+        let after = try await workspace.service.resetSnapshot(path: path)
+        #expect(before.refusal(comparedWith: after) != nil)
+    }
+
     @Test func aStagedContentChangeRefuses() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }

@@ -8,6 +8,7 @@ public enum ConflictFileChoice: Sendable, Equatable {
 
 public struct ConflictResolverService: Sendable {
     static let literal = ["--literal-pathspecs"]
+    static let changedConflictRefusal = "This conflict changed since the window opened."
 
     public let actions: GitActionService
     public let queries: GitRepositoryQueries
@@ -19,7 +20,8 @@ public struct ConflictResolverService: Sendable {
         self.backups = backups
     }
 
-    public func applyResult(_ text: String, file: String, in repository: GitRepository) async -> GitActionOutcome {
+    public func applyResult(_ text: String, file conflict: UnmergedFile, in repository: GitRepository) async -> GitActionOutcome {
+        let file = conflict.path
         if let refusal = GitActionService.refusal(for: repository) {
             return .refused(refusal)
         }
@@ -31,6 +33,9 @@ public struct ConflictResolverService: Sendable {
         }
         guard !Self.isSymbolicLink(url) else {
             return .refused("\"\(file)\" is a symbolic link, so Beth will not write through it.")
+        }
+        guard await isUnchanged(conflict, path: repository.path) else {
+            return .refused(Self.changedConflictRefusal)
         }
         let backup: URL?
         do {
@@ -48,18 +53,19 @@ public struct ConflictResolverService: Sendable {
         return .succeeded("Staged \(file). Backup saved to \(backup.path)")
     }
 
-    public func resolveWholeFile(_ choice: ConflictFileChoice, file: String, in repository: GitRepository) async -> GitActionOutcome {
+    public func resolveWholeFile(_ choice: ConflictFileChoice, file conflict: UnmergedFile, in repository: GitRepository) async -> GitActionOutcome {
+        let file = conflict.path
         if let refusal = GitActionService.refusal(for: repository) {
             return .refused(refusal)
         }
         guard Self.location(of: file, repositoryPath: repository.path) != nil else {
             return .refused("\"\(file)\" is outside the repository.")
         }
+        guard await isUnchanged(conflict, path: repository.path) else {
+            return .refused(Self.changedConflictRefusal)
+        }
         if choice == .delete {
             return await actions.run(Self.literal + ["rm", "--", file], path: repository.path)
-        }
-        guard let conflict = await queries.unmergedFiles(path: repository.path).first(where: { $0.path == file }) else {
-            return .refused("Beth could not find the conflict for \"\(file)\", so it did nothing.")
         }
         if let stage = conflict.stages[choice == .useOurs ? 2 : 3], stage.mode == UnmergedStage.submoduleMode {
             return await actions.run(["update-index", "--add", "--cacheinfo", "\(stage.mode),\(stage.object),\(file)"], path: repository.path)
@@ -68,6 +74,10 @@ public struct ConflictResolverService: Sendable {
         let checkout = await actions.run(Self.literal + ["checkout", side, "--", file], path: repository.path)
         guard case .succeeded = checkout else { return checkout }
         return await actions.run(Self.literal + ["add", "--", file], path: repository.path)
+    }
+
+    private func isUnchanged(_ conflict: UnmergedFile, path: String) async -> Bool {
+        await queries.unmergedFiles(path: path).contains(conflict)
     }
 
     public func finish(_ operation: RepositoryOperation, in repository: GitRepository) async -> GitActionOutcome {

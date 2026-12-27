@@ -10,6 +10,7 @@ actor McpStdioTransport: McpTransport {
     private let standardOutput = Pipe()
     private let standardError = Pipe()
     private let collector = McpStreamCollector()
+    private let children: McpChildProcesses
     private var isClosed = false
     private var closing: Task<Void, Never>?
     private var pendingWrite: Task<Bool, Never>?
@@ -20,6 +21,7 @@ actor McpStdioTransport: McpTransport {
         guard let executable = resolver.resolve(spec.command) else {
             throw .launchFailed("\(spec.command) was not found or is not executable.")
         }
+        self.children = children
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = spec.arguments
         var environment = ProcessInfo.processInfo.environment
@@ -112,6 +114,7 @@ actor McpStdioTransport: McpTransport {
         standardError.fileHandleForReading.readabilityHandler = nil
         try? standardOutput.fileHandleForReading.close()
         try? standardError.fileHandleForReading.close()
+        children.removeIfExited(process.processIdentifier)
     }
 
     private func terminateThenKill() async {

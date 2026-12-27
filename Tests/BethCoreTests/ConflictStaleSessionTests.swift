@@ -76,4 +76,72 @@ struct ConflictStaleSessionTests {
         model.mutateSession { $0.resolve($0.unresolvedConflictIndexes[0], as: .acceptTheirs) }
         #expect(model.session?.resultText == "a\ntwo\n")
     }
+
+    private func conflictedMerge(_ workspace: GitTestWorkspace) async throws -> String {
+        let path = try await workspace.makeRepository("work")
+        try await workspace.makeConflict("file.txt", in: path)
+        try await workspace.git(["merge", "--abort"], in: path)
+        try await workspace.git(["checkout", "-b", "two", "HEAD~1"], in: path)
+        try await workspace.commit("Two", file: "file.txt", text: "two\n", in: path)
+        try await workspace.git(["checkout", "main"], in: path)
+        try await workspace.git(["merge", "topic"], in: path, allowFailure: true)
+        return path
+    }
+
+    private func isRefusedAsChanged(_ model: ConflictResolverModel) -> Bool {
+        model.statusMessage == .refused(ConflictResolverService.changedConflictRefusal)
+    }
+
+    @Test func applyAfterAnExternalRemergeIsRefusedAndReloads() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await conflictedMerge(workspace)
+        let model = try await model(workspace, path: path)
+        await model.load()
+        model.mutateSession { $0.resolve($0.unresolvedConflictIndexes[0], as: .acceptTheirs) }
+        try await workspace.git(["merge", "--abort"], in: path)
+        try await workspace.git(["merge", "two"], in: path, allowFailure: true)
+        let untouched = try workspace.read("file.txt", in: path)
+        await model.applyCurrentFile()
+        #expect(isRefusedAsChanged(model))
+        #expect(try workspace.read("file.txt", in: path) == untouched)
+        #expect(model.document?.theirs == "two\n")
+        #expect(model.unresolvedCount == 1)
+    }
+
+    @Test func applyAfterAnExternalAbortLeavesTheCleanFile() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await conflictedMerge(workspace)
+        let model = try await model(workspace, path: path)
+        await model.load()
+        model.mutateSession { $0.resolve($0.unresolvedConflictIndexes[0], as: .acceptTheirs) }
+        try await workspace.git(["merge", "--abort"], in: path)
+        await model.applyCurrentFile()
+        #expect(isRefusedAsChanged(model))
+        #expect(try workspace.read("file.txt", in: path) == "main\n")
+        #expect(try await workspace.git(["status", "--porcelain"], in: path).isEmpty)
+        #expect(model.entries.isEmpty)
+    }
+
+    @Test func deleteAfterAnExternalAbortKeepsTheFile() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("Base", file: "gone.txt", text: "x\n", in: path)
+        try await workspace.git(["checkout", "-b", "topic"], in: path)
+        try await workspace.git(["rm", "gone.txt"], in: path)
+        try await workspace.git(["commit", "-m", "Delete"], in: path)
+        try await workspace.git(["checkout", "main"], in: path)
+        try await workspace.commit("Edit", file: "gone.txt", text: "edited\n", in: path)
+        try await workspace.git(["merge", "topic"], in: path, allowFailure: true)
+        let model = try await model(workspace, path: path)
+        await model.load()
+        #expect(model.document?.kind == .deletedByThem)
+        try await workspace.git(["merge", "--abort"], in: path)
+        await model.resolveWholeFile(.delete)
+        #expect(isRefusedAsChanged(model))
+        #expect(try workspace.read("gone.txt", in: path) == "edited\n")
+        #expect(model.entries.isEmpty)
+    }
 }

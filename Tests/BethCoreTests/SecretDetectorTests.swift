@@ -95,12 +95,16 @@ import Testing
 
     @Test(arguments: [
         ["--header", "Authorization: Bearer abc123"], ["-H", "X-Api-Key: plainvalue"], ["--header", "Cookie: id=1"],
+        ["--Header", "X-Api-Key: plainvalue"], ["--headers", "X-Api-Key: plainvalue"],
     ])
     func secretHeaderValueArguments(arguments: [String]) {
         #expect(SecretDetector.secretArgumentIndices(arguments) == [1])
     }
 
-    @Test(arguments: ["--header=Authorization: Bearer abc123", "-H=X-Api-Key: plainvalue"])
+    @Test(arguments: [
+        "--header=Authorization: Bearer abc123", "-H=X-Api-Key: plainvalue", "-HX-Api-Key: plainvalue", "-HAuthorization: Bearer abc123",
+        "--HEADERS=X-Api-Key: plainvalue",
+    ])
     func secretHeaderAssignmentArguments(argument: String) {
         #expect(SecretDetector.secretArgumentIndices([argument]) == [0])
     }
@@ -110,7 +114,9 @@ import Testing
         #expect(SecretDetector.secretArgumentIndices(arguments) == [0, 1])
     }
 
-    @Test(arguments: [["-H", "Accept: application/json"], ["--header=Accept: application/json"], ["-h", "Authorization: help"]])
+    @Test(arguments: [
+        ["-H", "Accept: application/json"], ["--header=Accept: application/json"], ["-h", "Authorization: help"], ["-HAccept: application/json"],
+    ])
     func plainHeaderArguments(arguments: [String]) {
         #expect(SecretDetector.secretArgumentIndices(arguments).isEmpty)
     }

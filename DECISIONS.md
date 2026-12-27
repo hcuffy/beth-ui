@@ -1184,6 +1184,7 @@ Voice control mode, step 5 of 5.
 
 ## B121: Conflict, secret, git, uninstall and process hardening from the second audit
 
+- Apply and the whole-file choices re-read the conflict first. If its stages differ from the ones on screen, nothing is written and the window loads again.
 - A merge session and its "do not ask again" choice belong to the path plus the mode and object id of every conflict stage. Finishing an operation also drops them and any AI state.
 - Conflict stages are read as bytes. A stage that is not valid UTF-8 is a binary file: whole-file choices only. A failed `git show` of a present stage is a load error, not an empty side.
 - A conflict with a symbolic link offers whole-file choices only, and Beth never writes through a link. A submodule conflict stages the chosen commit with `update-index --cacheinfo` and leaves the submodule folder as it is.
@@ -1192,4 +1193,4 @@ Voice control mode, step 5 of 5.
 - Hook files are not probed or fingerprinted. Writes run the hooks in the repository's hooks folder on purpose, as a terminal does (see the write actions entry above), and approval covers config only. Planting a hook needs local write access to the repository.
 - Uninstall stops when hook removal fails or a settings file cannot be read, so the hook script and the app stay while settings may point at them. Unchecking the hooks item skips this.
 - A timeout, cancel or MCP server close signals the child's whole process group. `Process` already starts each child as the leader of its own group.
-- The reset snapshot also hashes the unstaged and staged diffs, plus the mode, size and modification time of each untracked file.
+- The reset snapshot also hashes the unstaged and staged diffs (`--full-index`, so binary files add only their blob ids), plus the mode, size and modification time of each untracked file.

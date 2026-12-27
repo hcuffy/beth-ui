@@ -39,7 +39,10 @@ struct ConflictContentSafetyTests {
         let document = try await load(workspace, path: path)
         #expect(document.kind == .binary && !document.isMergeable)
         let repository = await workspace.repositoryModel(at: path)
-        guard case .succeeded = await resolver(workspace).resolveWholeFile(.useTheirs, file: "latin.txt", in: repository) else {
+        guard
+            case .succeeded = await resolver(workspace).resolveWholeFile(
+                .useTheirs, file: try await workspace.conflict("latin.txt", in: path), in: repository)
+        else {
             throw GitTestError(message: "theirs failed")
         }
         #expect(try Data(contentsOf: URL(fileURLWithPath: path + "/latin.txt")) == bytes("topic"))
@@ -66,10 +69,13 @@ struct ConflictContentSafetyTests {
         let document = try await load(workspace, path: path)
         #expect(document.kind == .symbolicLink && !document.isMergeable)
         let repository = await workspace.repositoryModel(at: path)
-        let refused = await resolver(workspace).applyResult("overwritten\n", file: "link", in: repository)
+        let refused = await resolver(workspace).applyResult("overwritten\n", file: try await workspace.conflict("link", in: path), in: repository)
         guard case .refused = refused else { throw GitTestError(message: "\(refused)") }
         #expect(try workspace.read("main.target", in: path) == "keep main\n")
-        guard case .succeeded = await resolver(workspace).resolveWholeFile(.useTheirs, file: "link", in: repository) else {
+        guard
+            case .succeeded = await resolver(workspace).resolveWholeFile(
+                .useTheirs, file: try await workspace.conflict("link", in: path), in: repository)
+        else {
             throw GitTestError(message: "theirs failed")
         }
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: path + "/link") == "topic.target")
@@ -96,7 +102,7 @@ struct ConflictContentSafetyTests {
         let document = try await load(workspace, path: path)
         #expect(document.kind == .submodule)
         let repository = await workspace.repositoryModel(at: path)
-        let outcome = await resolver(workspace).resolveWholeFile(choice, file: "sub", in: repository)
+        let outcome = await resolver(workspace).resolveWholeFile(choice, file: try await workspace.conflict("sub", in: path), in: repository)
         guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
         #expect(try await workspace.git(["ls-files", "-s", "sub"], in: path).hasPrefix("160000 \(commits[stage - 1]) 0"))
     }

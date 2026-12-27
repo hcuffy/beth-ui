@@ -16,7 +16,8 @@ public enum SecretDetector {
         "--token", "--api-key", "--apikey", "--api_key", "--key", "--secret", "--password", "--pass", "--passwd", "--auth", "--auth-token",
         "--access-token", "--bearer", "--client-secret", "--private-key", "--cookie", "--session", "--pat",
     ]
-    private static let headerFlags: Set<String> = ["--header", "-H"]
+    private static let shortHeaderFlag = "-H"
+    private static let longHeaderFlags: Set<String> = ["--header", "--headers"]
     private static let secretFileSuffixes = [
         ".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".tfvars", ".tfstate", ".kdbx", ".asc", ".gpg", ".ppk", ".der", ".crt",
     ]
@@ -81,10 +82,12 @@ public enum SecretDetector {
             } else if secretFlags.contains(lowered), index + 1 < arguments.count {
                 indices.insert(index + 1)
             }
-            if headerFlags.contains(argument), index + 1 < arguments.count, isSecretHeader(arguments[index + 1]) {
+            if isHeaderFlag(argument), index + 1 < arguments.count, isSecretHeader(arguments[index + 1]) {
                 indices.insert(index + 1)
             }
-            if isSecretHeaderAssignment(argument) || isSecretLikeValue(argument) || containsSecretLikeValue(argument) {
+            if isSecretHeaderAssignment(argument) || isSecretAttachedHeader(argument) || isSecretLikeValue(argument)
+                || containsSecretLikeValue(argument)
+            {
                 indices.insert(index)
             }
         }
@@ -93,7 +96,15 @@ public enum SecretDetector {
 
     private static func isSecretHeaderAssignment(_ argument: String) -> Bool {
         let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
-        return parts.count == 2 && headerFlags.contains(parts[0]) && isSecretHeader(parts[1])
+        return parts.count == 2 && isHeaderFlag(parts[0]) && isSecretHeader(parts[1])
+    }
+
+    private static func isHeaderFlag(_ argument: String) -> Bool {
+        argument == shortHeaderFlag || longHeaderFlags.contains(argument.lowercased())
+    }
+
+    private static func isSecretAttachedHeader(_ argument: String) -> Bool {
+        argument.hasPrefix(shortHeaderFlag) && isSecretHeader(String(argument.dropFirst(shortHeaderFlag.count)))
     }
 
     private static func isSecretHeader(_ header: String) -> Bool {

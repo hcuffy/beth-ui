@@ -45,7 +45,7 @@ struct ConflictRebaseTests {
         let path = try await conflictedRebase(workspace)
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        let applied = await resolver.applyResult("a\nresolved\nc\n", file: "file.txt", in: repository)
+        let applied = await resolver.applyResult("a\nresolved\nc\n", file: try await workspace.conflict("file.txt", in: path), in: repository)
         guard case .succeeded = applied else { throw GitTestError(message: "\(applied)") }
         #expect(await workspace.queries.unmergedFiles(path: path).isEmpty)
         let finished = await resolver.finish(.rebase, in: repository)
@@ -110,7 +110,7 @@ struct ConflictRebaseTests {
         #expect(document.kind == .deletedByUs && !document.isMergeable && document.theirs == "edited\n")
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        guard case .succeeded = await resolver.resolveWholeFile(.useTheirs, file: "gone.txt", in: repository) else {
+        guard case .succeeded = await resolver.resolveWholeFile(.useTheirs, file: unmerged[0], in: repository) else {
             throw GitTestError(message: "keep failed")
         }
         #expect(try workspace.read("gone.txt", in: path) == "edited\n")
@@ -143,7 +143,8 @@ struct ConflictRebaseTests {
         #expect(ConflictDocument.isBinary("a\0b") && !ConflictDocument.isBinary("plain"))
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        guard case .succeeded = await resolver.resolveWholeFile(.useOurs, file: "data.bin", in: repository) else {
+        guard case .succeeded = await resolver.resolveWholeFile(.useOurs, file: try await workspace.conflict("data.bin", in: path), in: repository)
+        else {
             throw GitTestError(message: "ours failed")
         }
         #expect(try workspace.read("data.bin", in: path) == "main\0bin")

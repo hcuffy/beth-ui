@@ -54,7 +54,7 @@ extension GitActionService {
     }
 
     private func contentDigest(path: String) async -> String? {
-        let diff = ["diff", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"]
+        let diff = ["diff", "--full-index", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"]
         guard let unstaged = await rawOutput(diff, path: path),
             let staged = await rawOutput(diff + ["--cached"], path: path),
             let untracked = await rawOutput(["ls-files", "--others", "--exclude-standard", "-z"], path: path)

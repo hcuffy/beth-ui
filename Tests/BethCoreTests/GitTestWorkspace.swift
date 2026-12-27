@@ -1,5 +1,6 @@
 import BethCore
 import Foundation
+import Testing
 
 struct IsolatedGitRunner: CommandRunner {
     static let environment = [
@@ -100,6 +101,19 @@ struct GitTestWorkspace {
         try write(text, to: file, in: repository)
         try await git(["add", "--", file], in: repository)
         try await git(["commit", "-m", message], in: repository)
+    }
+
+    func conflict(_ file: String, in repository: String) async throws -> UnmergedFile {
+        try #require(await queries.unmergedFiles(path: repository).first { $0.path == file })
+    }
+
+    func makeConflict(_ file: String, in repository: String) async throws {
+        try await commit("Base", file: file, text: "a\n", in: repository)
+        try await git(["checkout", "-b", "topic"], in: repository)
+        try await commit("Topic", file: file, text: "topic\n", in: repository)
+        try await git(["checkout", "main"], in: repository)
+        try await commit("Main", file: file, text: "main\n", in: repository)
+        try await git(["merge", "topic"], in: repository, allowFailure: true)
     }
 
     func repositoryModel(at path: String) async -> GitRepository {
