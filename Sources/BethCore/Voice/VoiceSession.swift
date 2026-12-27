@@ -8,6 +8,7 @@ public final class VoiceSession {
     public private(set) var transcript = ""
     public private(set) var level: Double = 0
     public var language: SpeechLanguage
+    @ObservationIgnored public private(set) var generation = 0
 
     @ObservationIgnored private let permissions: any VoicePermissionProviding
     @ObservationIgnored private let capture: any SpeechCapturing
@@ -40,10 +41,16 @@ public final class VoiceSession {
         isStarting = true
         endRequested = false
         resetTranscript()
+        let pressed = generation
         startTask = Task { [weak self] in
-            await self?.begin()
+            await self?.begin(generation: pressed)
             self?.isStarting = false
         }
+    }
+
+    public func press(ifCurrent expected: Int) {
+        guard expected == generation else { return }
+        press()
     }
 
     public func release() {
@@ -56,7 +63,8 @@ public final class VoiceSession {
         await endTask?.value
     }
 
-    private func begin() async {
+    private func begin(generation started: Int) async {
+        guard started == generation else { return }
         var wasPrompted = false
         var current = await permissions.current()
         if current.access == .needsPrompt {
@@ -64,6 +72,7 @@ public final class VoiceSession {
             phase = .requestingPermission
             current = await permissions.request()
         }
+        guard started == generation else { return }
         switch current.access {
         case .blocked(let block):
             phase = .blocked(block)
@@ -78,7 +87,7 @@ public final class VoiceSession {
             phase = wasPrompted ? .notice("Voice is ready. Hold the key and speak.") : .idle
             return
         }
-        await startCapture()
+        await startCapture(generation: started)
     }
 
     private func end() async {
@@ -86,20 +95,23 @@ public final class VoiceSession {
         guard phase == .listening else { return }
         phase = .finishing
         watchTask?.cancel()
+        let ending = generation
         await capture.stop()
         await consumeTask?.value
+        guard ending == generation else { return }
         consumeTask = nil
         finish()
     }
 
     public func cancel() async {
+        generation += 1
         endRequested = true
         consumeTask?.cancel()
         consumeTask = nil
         watchTask?.cancel()
-        await capture.stop()
         resetTranscript()
         phase = .idle
+        await capture.stop()
     }
 
     public func announce(_ text: String) {
@@ -124,10 +136,14 @@ public final class VoiceSession {
         }
     }
 
-    private func startCapture() async {
+    private func startCapture(generation started: Int) async {
         phase = .preparing
         do {
             let events = try await capture.start(language: language)
+            guard started == generation else {
+                await capture.stop()
+                return
+            }
             phase = .listening
             startWatching()
             consumeTask = Task { [weak self] in
@@ -140,6 +156,7 @@ public final class VoiceSession {
             }
             if endRequested { await end() }
         } catch {
+            guard started == generation else { return }
             if case .modelNotInstalled(let missing) = error {
                 phase = .needsModel(missing)
             } else {

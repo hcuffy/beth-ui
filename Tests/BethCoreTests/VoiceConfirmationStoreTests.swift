@@ -19,6 +19,8 @@ struct VoiceConfirmationStoreTests {
     private let clock = VoiceTestClock()
     private let focusOn = VoiceConfirmation.Subject.action(.setFocus(true))
 
+    private let reply = VoiceConfirmation.Subject.agentReply(sessionId: "session", target: "api (demo)", message: "run the tests")
+
     private func pendingStore(_ subject: VoiceConfirmation.Subject) -> VoiceConfirmationStore {
         let store = VoiceConfirmationStore(now: { [clock] in clock.now })
         store.request(subject, effect: "Effect", utterance: 3)
@@ -54,7 +56,7 @@ struct VoiceConfirmationStoreTests {
     }
 
     @Test func agentRepliesNeverAcceptReturn() {
-        let subject = VoiceConfirmation.Subject.agentReply(sessionId: "session")
+        let subject = reply
         let store = pendingStore(subject)
         clock.advance(2)
         #expect(store.take(.returnKey) == nil)
@@ -77,6 +79,38 @@ struct VoiceConfirmationStoreTests {
         #expect(!store.claimKeyFocus())
         store.request(focusOn, effect: "Effect", utterance: 5)
         #expect(store.claimKeyFocus())
+    }
+
+    @Test func anAgentReplyShowsACardWithTargetAndText() {
+        let card = pendingStore(reply).card
+        #expect(card?.title == "Send this to api (demo)?")
+        #expect(card?.detail == "run the tests")
+    }
+
+    @Test func otherCardsShowTheirEffectOnly() {
+        let card = pendingStore(focusOn).card
+        #expect(card?.title == "Effect")
+        #expect(card?.detail == nil)
+    }
+
+    @Test func anAgentReplyCardIsConfirmedByAClick() {
+        let store = pendingStore(reply)
+        #expect(store.take(.click) == reply)
+        #expect(store.card == nil)
+    }
+
+    @Test func cancellingAnAgentReplyRemovesTheCard() {
+        let store = pendingStore(reply)
+        store.cancel()
+        #expect(store.card == nil)
+        #expect(store.take(.click) == nil)
+    }
+
+    @Test func anExpiredAgentReplyCardGoesAway() {
+        let store = pendingStore(reply)
+        clock.advance(15.1)
+        store.discardIfExpired()
+        #expect(store.card == nil)
     }
 
     @Test func cancelDiscards() {

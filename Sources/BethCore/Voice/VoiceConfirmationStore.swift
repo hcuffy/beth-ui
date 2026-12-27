@@ -13,11 +13,7 @@ public final class VoiceConfirmationStore {
         self.now = now
     }
 
-    public var card: VoiceConfirmation? {
-        guard let pending else { return nil }
-        if case .agentReply = pending.subject { return nil }
-        return pending
-    }
+    public var card: VoiceConfirmation? { pending }
 
     public func request(_ subject: VoiceConfirmation.Subject, effect: String, utterance: Int) {
         hasClaimedKeyFocus = false

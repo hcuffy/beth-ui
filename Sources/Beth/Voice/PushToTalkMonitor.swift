@@ -20,15 +20,17 @@ final class PushToTalkMonitor {
 
     func start() {
         guard globalMonitor == nil else { return }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+            let isKeyDown = event.type == .keyDown
             let code = event.keyCode
             let flags = event.modifierFlags.rawValue
-            MainActor.assumeIsolated { self?.handle(keyCode: code, flags: flags) }
+            MainActor.assumeIsolated { self?.handle(isKeyDown: isKeyDown, keyCode: code, flags: flags) }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+            let isKeyDown = event.type == .keyDown
             let code = event.keyCode
             let flags = event.modifierFlags.rawValue
-            MainActor.assumeIsolated { self?.handle(keyCode: code, flags: flags) }
+            MainActor.assumeIsolated { self?.handle(isKeyDown: isKeyDown, keyCode: code, flags: flags) }
             return event
         }
     }
@@ -45,8 +47,9 @@ final class PushToTalkMonitor {
         tracker = PushToTalkTracker(key: key)
     }
 
-    private func handle(keyCode: UInt16, flags: UInt) {
-        guard let signal = tracker.handle(keyCode: keyCode, rawFlags: flags, at: Date()) else { return }
+    private func handle(isKeyDown: Bool, keyCode: UInt16, flags: UInt) {
+        let signal = isKeyDown ? tracker.handleKeyDown() : tracker.handle(keyCode: keyCode, rawFlags: flags, at: Date())
+        guard let signal else { return }
         onSignal?(signal)
     }
 }
