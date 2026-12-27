@@ -58,6 +58,7 @@ public final class FocusStore {
     @ObservationIgnored var handledChannelIds = Set<String>()
     @ObservationIgnored var attempts: [String: FocusSendAttempt] = [:]
     @ObservationIgnored var isPolling = false
+    @ObservationIgnored var isRetryPending = false
     @ObservationIgnored var hasStarted = false
     @ObservationIgnored var isLoaded = false
     @ObservationIgnored var needsBackgroundWork = false
@@ -147,6 +148,7 @@ public final class FocusStore {
 
     public func retry() {
         resetProblems()
+        isRetryPending = isPolling
         Task { await poll() }
     }
 
@@ -176,7 +178,7 @@ public final class FocusStore {
         if event != nil { await handleSwitch() }
     }
 
-    private func resetProblems() {
+    func resetProblems() {
         slackProblem = nil
         pollProblem = nil
         sendsAreBlocked = false

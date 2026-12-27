@@ -32,6 +32,41 @@ import Testing
         #expect(!SecretDetector.isSecretLikeValue(value))
     }
 
+    @Test(arguments: TestSecrets.slashCredentials)
+    func secretValuesWithSlashes(value: String) {
+        #expect(SecretDetector.isSecretLikeValue(value))
+        #expect(SecretDetector.containsSecretLikeValue("aws_secret_access_key = \(value)"))
+        #expect(SecretDetector.containsSecretLikeValue("AWS_SECRET=\"\(value)\""))
+    }
+
+    @Test(arguments: [
+        "/Users/example/Library/Developer9/BethProject", "/usr/local/Cellar/OpenSSL3/include/openssl",
+        "Sources/BethCore/Security/SecretDetector2", "src/components/UserProfile2/AvatarImage", "../Fixtures/Version2/SampleResponse/Data",
+        "./build/Release/Beth4Tests/output", "~/Projects/Example9/DerivedData/Logs", "Tests/BethCoreTests/Fixtures/issue42.json",
+        "https://example.com/Ab3dE6gH9jK2mN5pQ8sT1vW4yZ7", "github.com/example/Repo2/pull/1234/Files", "feature/ABC1234addNewLoginScreen/part2",
+        "DIR=/opt/Example9/Caches/ModuleCache", "/Zx8qW2mN7vB4kL9pR3tY6uH1jD5sA0cE",
+    ])
+    func pathsAndUrlsAreNotSecrets(value: String) {
+        #expect(!SecretDetector.isSecretLikeValue(value))
+        #expect(!SecretDetector.containsSecretLikeValue("see \(value) for details"))
+    }
+
+    @Test func slashValuesNeedThirtyTwoCharacters() {
+        #expect(TestSecrets.shortestSlashCredential.count == 32)
+        #expect(SecretDetector.isSecretLikeValue(TestSecrets.shortestSlashCredential))
+        #expect(!SecretDetector.isSecretLikeValue(TestSecrets.tooShortSlashValue))
+    }
+
+    @Test(arguments: TestSecrets.slashValuesMissingACharacterClass)
+    func slashValuesNeedDigitsAndBothCases(value: String) {
+        #expect(!SecretDetector.isSecretLikeValue(value))
+    }
+
+    @Test func longLowercaseRunsAreCheckedQuickly() {
+        let elapsed = ContinuousClock().measure { _ = SecretDetector.isSecretLikeValue(TestSecrets.backtrackingBait) }
+        #expect(elapsed < .seconds(1))
+    }
+
     @Test func textScanFindsAssignedTokens() {
         #expect(SecretDetector.containsSecretLikeValue("let client = Client(token: \"glpat-AbCdEf1234567890xyz\")"))
         #expect(SecretDetector.containsSecretLikeValue("API_KEY=Zx8qW2mN7vB4kL9pR3tY6uH1jD5sA0cE"))

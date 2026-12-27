@@ -7,6 +7,7 @@ final class CalendarCoordinator {
     static let privacySettingsAddress = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
 
     let store: CalendarStore
+    var showMeeting: ((String) -> Void)?
     private var wakeObserver: NSObjectProtocol?
 
     init(store: CalendarStore) {
@@ -56,6 +57,8 @@ final class CalendarCoordinator {
             join(url)
         case .snooze:
             store.snooze(key: response.occurrenceKey)
+        case .open:
+            showMeeting?(response.occurrenceKey)
         }
     }
 }

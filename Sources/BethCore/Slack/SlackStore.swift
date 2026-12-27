@@ -31,6 +31,7 @@ public final class SlackStore {
 
     @ObservationIgnored public var onNewMessages: (([SlackNewMessage]) -> Void)?
     @ObservationIgnored let dependencies: SlackStoreDependencies
+    @ObservationIgnored var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private let seenStorage: SlackSeenStorage?
     private var seen: [String: SlackSeenEntry] = [:]
     @ObservationIgnored private var isLoaded = false
@@ -112,7 +113,10 @@ public final class SlackStore {
     public func refreshOnce() async throws {
         guard !isRefreshing else { throw OperationSkipped() }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            resumeRefreshWaiters()
+        }
         load()
         guard let client = dependencies.makeClient() else {
             state = .notConfigured

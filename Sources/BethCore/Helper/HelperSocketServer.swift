@@ -5,10 +5,19 @@ import Synchronization
 public final class HelperSocketServer: Sendable {
     public typealias Handler = @Sendable (Data) async -> Data
 
+    private struct State {
+        var generation = 0
+        var isRunning = false
+        var handlers: [Int32: Task<Void, Never>?] = [:]
+
+        func isCurrent(_ candidate: Int) -> Bool {
+            isRunning && generation == candidate
+        }
+    }
+
     private let path: String
     private let handler: Handler
-    private let isRunning = Mutex(false)
-    private let activeConnections = Mutex(0)
+    private let state = Mutex(State())
 
     public init(socketPath: String, handler: @escaping Handler) {
         path = socketPath
@@ -16,7 +25,7 @@ public final class HelperSocketServer: Sendable {
     }
 
     public func start() throws(HelperSocketError) {
-        guard !isRunning.withLock({ $0 }) else { return }
+        guard !state.withLock({ $0.isRunning }) else { return }
         let address = try HelperSocketIO.address(for: path)
         try prepareDirectory()
         try removeStaleSocket(address: address)
@@ -31,14 +40,23 @@ public final class HelperSocketServer: Sendable {
             unlink(path)
             throw .system(message)
         }
-        isRunning.withLock { $0 = true }
-        Thread.detachNewThread { [self] in acceptLoop(descriptor) }
+        let generation = state.withLock { state in
+            state.isRunning = true
+            state.generation += 1
+            return state.generation
+        }
+        Thread.detachNewThread { [self] in acceptLoop(descriptor, generation: generation) }
     }
 
     public func stop() {
-        let wasRunning = isRunning.withLock { running -> Bool in
-            defer { running = false }
-            return running
+        let wasRunning = state.withLock { state -> Bool in
+            guard state.isRunning else { return false }
+            state.isRunning = false
+            for (connection, handler) in state.handlers {
+                handler?.cancel()
+                shutdown(connection, SHUT_RDWR)
+            }
+            return true
         }
         guard wasRunning else { return }
         unlink(path)
@@ -65,61 +83,74 @@ public final class HelperSocketServer: Sendable {
         unlink(path)
     }
 
-    private func acceptLoop(_ listener: Int32) {
+    private func acceptLoop(_ listener: Int32, generation: Int) {
         defer { close(listener) }
         var failures = AcceptBackoff()
-        while isRunning.withLock({ $0 }) {
+        while state.withLock({ $0.isCurrent(generation) }) {
             var pollDescriptor = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
             guard poll(&pollDescriptor, 1, 250) > 0 else { continue }
             let connection = accept(listener, nil, nil)
             guard connection >= 0 else {
                 failures.recordFailure()
-                guard isRunning.withLock({ $0 }) else { break }
+                guard state.withLock({ $0.isCurrent(generation) }) else { break }
                 Thread.sleep(forTimeInterval: failures.delay)
                 continue
             }
             failures.reset()
-            admit(connection)
+            admit(connection, generation: generation)
         }
     }
 
-    private func admit(_ connection: Int32) {
+    private func admit(_ connection: Int32, generation: Int) {
         guard HelperPeer.isSameUser(descriptor: connection) else {
             close(connection)
             return
         }
-        let admitted = activeConnections.withLock { count -> Bool in
-            guard count < HelperLimits.maximumConnections else { return false }
-            count += 1
+        let admitted = state.withLock { state -> Bool? in
+            guard state.isCurrent(generation) else { return nil }
+            guard state.handlers.count < HelperLimits.maximumConnections else { return false }
+            state.handlers.updateValue(nil, forKey: connection)
             return true
         }
-        guard admitted else {
-            HelperSocketIO.writeAll(descriptor: connection, data: HelperCodec.encode(.failure("Beth is busy. Try again.")))
+        guard admitted == true else {
+            if admitted == false {
+                HelperSocketIO.writeAll(descriptor: connection, data: HelperCodec.encode(.failure("Beth is busy. Try again.")))
+            }
             close(connection)
             return
         }
-        Thread.detachNewThread { [self] in serve(connection) }
+        Thread.detachNewThread { [self] in serve(connection, generation: generation) }
     }
 
-    private func serve(_ connection: Int32) {
+    private func serve(_ connection: Int32, generation: Int) {
         HelperSocketIO.setTimeouts(descriptor: connection, seconds: HelperLimits.serverReadTimeoutSeconds)
         let deadline = Date().addingTimeInterval(TimeInterval(HelperLimits.serverReadTimeoutSeconds))
         guard let request = HelperSocketIO.readRequest(descriptor: connection, limit: HelperLimits.maximumRequestBytes, deadline: deadline) else {
             finish(connection)
             return
         }
-        let handler = handler
-        Task {
-            let reply = await handler(request)
-            Thread.detachNewThread { [self] in
-                HelperSocketIO.writeAll(descriptor: connection, data: reply)
-                finish(connection)
+        let isAccepted = state.withLock { state -> Bool in
+            guard state.isCurrent(generation) else { return false }
+            state.handlers[connection] = Task { [self, handler] in
+                let reply = await handler(request)
+                Thread.detachNewThread { [self] in respond(reply, on: connection, generation: generation) }
             }
+            return true
         }
+        if !isAccepted { finish(connection) }
+    }
+
+    private func respond(_ reply: Data, on connection: Int32, generation: Int) {
+        if state.withLock({ $0.isCurrent(generation) }) {
+            HelperSocketIO.writeAll(descriptor: connection, data: reply)
+        }
+        finish(connection)
     }
 
     private func finish(_ connection: Int32) {
-        close(connection)
-        activeConnections.withLock { $0 -= 1 }
+        state.withLock { state in
+            state.handlers.removeValue(forKey: connection)
+            close(connection)
+        }
     }
 }

@@ -99,7 +99,8 @@ public enum SecretDetector {
     }
 
     private static func isHighEntropyToken(_ value: String) -> Bool {
-        guard value.count >= 24, !value.contains("/"), !value.contains("://") else { return false }
+        guard !value.contains("/") else { return isSlashBase64Token(value) }
+        guard value.count >= 24 else { return false }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-+=."))
         guard value.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
         let hasDigit = value.contains(where: \.isNumber)
@@ -108,6 +109,14 @@ public enum SecretDetector {
         let classes = [hasDigit, hasLower, hasUpper].filter { $0 }.count
         guard classes >= 2, hasDigit else { return false }
         return shannonEntropy(value) >= 3.5
+    }
+
+    private static func isSlashBase64Token(_ value: String) -> Bool {
+        guard value.count >= 32, !value.hasPrefix("/"), value.wholeMatch(of: /[A-Za-z0-9+\/]+={0,2}/) != nil else { return false }
+        let isPathLike = value.split(separator: "/").contains { $0.wholeMatch(of: /[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,})*[0-9]{0,4}/) != nil }
+        guard !isPathLike else { return false }
+        let hasAllClasses = value.contains(where: \.isNumber) && value.contains(where: \.isLowercase) && value.contains(where: \.isUppercase)
+        return hasAllClasses && shannonEntropy(value) >= 3.5
     }
 
     private static func shannonEntropy(_ value: String) -> Double {

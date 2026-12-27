@@ -15,6 +15,7 @@ struct SettingsServices {
     let insightStore: InsightStore
     let focusCoordinator: FocusCoordinator
     let updateStore: UpdateStore
+    let tokenRefresher: TokenRefresher
 }
 
 struct SettingsTabListView: View {
@@ -51,7 +52,8 @@ struct SettingsDetailView: View {
         case .accounts:
             AccountsSettingsView(
                 settings: services.settings, secretStore: services.secretStore, customAccountsStore: services.customAccountsStore,
-                tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore)
+                tmetricStore: services.tmetricStore, discoveryStore: services.discoveryStore,
+                tokenRefresher: services.tokenRefresher)
         case .tasks:
             TasksSettingsView(settings: services.settings, projectsStore: services.projectsStore)
         case .agents:

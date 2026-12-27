@@ -7,6 +7,7 @@ struct AccountsSettingsView: View {
     let customAccountsStore: CustomAccountsStore
     let tmetricStore: TMetricStore
     let discoveryStore: McpDiscoveryStore
+    let tokenRefresher: TokenRefresher
 
     var body: some View {
         Form {
@@ -15,7 +16,8 @@ struct AccountsSettingsView: View {
                     if integration == .tmetric {
                         TMetricAccountRow(store: tmetricStore, customAccountsStore: customAccountsStore, discoveryStore: discoveryStore)
                     } else {
-                        AccountRowView(integration: integration, secretStore: secretStore)
+                        AccountRowView(
+                            integration: integration, secretStore: secretStore, check: tokenRefresher.status(for: integration))
                     }
                     if integration == .gitlab {
                         TextField("Base URL", text: $settings.gitlabBaseUrl)
