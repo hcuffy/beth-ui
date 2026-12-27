@@ -90,6 +90,8 @@ By default Beth stays in the menu bar and does not show a Dock icon. Turn on "Sh
 
 Rest the pointer on a button to see a short tooltip. Turn tooltips off in Settings → General, under Appearance and help.
 
+The filter or search text in Inbox, Tasks, MCP and Plugins stays when you switch to another section. Clear it to see everything again.
+
 ### Silencing sections
 
 Right-click Inbox, Agents, Tasks, Slack, Calendar or MCP in the sidebar, or use Settings → Notifications → Silence.
