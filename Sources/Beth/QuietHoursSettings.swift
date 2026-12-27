@@ -10,7 +10,7 @@ struct QuietHoursSettings: View {
             DatePicker("From", selection: time($settings.quietHoursStartMinute), displayedComponents: .hourAndMinute)
             DatePicker("Until", selection: time($settings.quietHoursEndMinute), displayedComponents: .hourAndMinute)
             Text(
-                "Applies to Slack, task, agent and remote connector notifications. Items still appear in the Inbox. A remote connector request that cannot be shown during quiet hours is refused and nothing is done."
+                "Applies to Slack, task and agent notifications. Items still appear in the Inbox. Remote connector approval requests still notify, because they wait for your answer."
             )
             .font(.callout)
             .foregroundStyle(.secondary)

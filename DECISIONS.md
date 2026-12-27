@@ -1178,7 +1178,6 @@ Voice control mode, step 5 of 5.
 - Voice tiers agree: a spoken widget refresh asks first, spoken `start timer <note>` and `stop timer` ask first, and the palette titles "Start timer" and "Stop timer" stay immediate because they only open a sheet with its own buttons.
 - Connector approval requests ignore quiet hours and mute, because a tool call waits for the answer. A macOS Focus can still hide the banner.
 - A push-to-talk command no longer brings Beth to the front unless it shows something (`VoiceWindowPolicy`). Commands run from an app-level context, so no window has to exist.
-- On wake, TMetric, Tasks and Slack restart their poll, only when it was started. The poll loop keeps a stopped or paused part stopped and keeps a pending retry time. Calendar keeps its own wake refresh. Other pollers keep their timers, as stale state there does no harm.
+- On wake, TMetric, Tasks and Slack restart their poll, only when it was started. The poll loop keeps a stopped or paused part stopped and keeps a pending retry time. A faulted part keeps its recovery probe timer. Calendar keeps its own wake refresh. Other pollers keep their timers, as stale state there does no harm.
 - Token presence is read off the main thread when Beth becomes active. `VaultSecretStore` itself and the reads in account lists, sign-in state and startup stay synchronous: their callers need the answer in place, and changing them is a broad rewrite.
 - The window minimum shrinks to the screen, and the menu bar panel scrolls its sections while the buttons stay in place.
-

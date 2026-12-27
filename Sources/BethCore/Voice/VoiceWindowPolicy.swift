@@ -4,7 +4,7 @@ public enum VoiceWindowPolicy {
         "action:close-tab",
     ]
 
-    private static let backgroundPrefixes = ["mcp-widget:", "mcp-connect:"]
+    private static let backgroundPrefixes = ["mcp-widget:"]
 
     public static func needsWindow(for action: VoiceAction) -> Bool {
         switch action {

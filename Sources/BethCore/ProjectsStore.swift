@@ -210,7 +210,7 @@ public final class ProjectsStore {
 
     func handleChanges(_ paths: Set<String>) {
         changedPaths.formUnion(paths)
-        while changeWorkerCount < min(Self.changeWorkerLimit, changedPaths.count) {
+        for _ in 0..<min(Self.changeWorkerLimit - changeWorkerCount, changedPaths.count) {
             changeWorkerCount += 1
             Task {
                 while let path = changedPaths.popFirst() { await refreshRepository(at: path) }

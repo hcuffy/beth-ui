@@ -10,7 +10,7 @@ public enum ScreenFit {
         guard let visible else { return preferredWindowMinimum }
         return CGSize(
             width: min(preferredWindowMinimum.width, visible.width),
-            height: min(preferredWindowMinimum.height, visible.height - windowChromeHeight))
+            height: max(0, min(preferredWindowMinimum.height, visible.height - windowChromeHeight)))
     }
 
     public static func panelScrollHeight(content: CGFloat, footer: CGFloat, visible: CGFloat?) -> CGFloat {

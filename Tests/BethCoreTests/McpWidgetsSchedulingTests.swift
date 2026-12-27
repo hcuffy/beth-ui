@@ -89,6 +89,24 @@ struct McpWidgetsSchedulingTests {
         #expect(store.state(for: widget.id) == .idle)
     }
 
+    @Test func aRequestChangedAndReapprovedWhileTheServerConnectsStopsTheCall() async throws {
+        let fixture = McpWidgetsFixture()
+        let id = try fixture.addHttp()
+        let widget = try fixture.pin(serverId: id, notifies: true)
+        let store = fixture.widgets
+        fixture.client.onConnect {
+            await MainActor.run {
+                var changed = widget
+                changed.arguments = ["query": .string("other")]
+                changed.scheduledRunApproval = changed.currentRunApproval
+                try? store.update(changed)
+            }
+        }
+        await store.refreshDueWidgets()
+        #expect(fixture.client.connectCount == 1)
+        #expect(fixture.client.calls.isEmpty)
+    }
+
     @Test func unapprovedMenuBarWidgetsAlsoShowInTheInbox() throws {
         let fixture = McpWidgetsFixture()
         let id = try fixture.addHttp()

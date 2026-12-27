@@ -40,13 +40,13 @@ That builds the app, copies it to `~/Applications/Beth.app`, and opens it. To ma
 
 ### Quit and remove
 
-On a small screen, the menu bar panel scrolls its sections and keeps its buttons in view.
-
 To quit, use Quit in the menu bar panel, or the Beth app menu, or press ⌘Q. Quitting takes a few seconds at most. An MCP server that does not stop in time is force-stopped.
 
 To remove Beth, use Settings → General → Uninstall…, or quit it and delete `Beth.app`. Your tokens stay in Keychain Access, in the single `beth.vault` item, until you delete it. See [Settings, accounts and secrets](#settings-accounts-and-secrets).
 
 ## The menu bar and the window
+
+On a small screen, the menu bar panel scrolls its sections and keeps its buttons in view.
 
 Click the Beth icon in the menu bar to open a compact panel. Agents always come first. Below them, the panel shows only what you have connected:
 

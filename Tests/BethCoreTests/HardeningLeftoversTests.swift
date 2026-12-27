@@ -30,10 +30,10 @@ struct HardeningLeftoversPolicyTests {
     }
 
     @Test func paletteItemsShowBethOnlyWhenTheyHaveSomethingToShow() {
-        for id in ["action:mute", "action:refresh-tasks", "action:toggle-focus", "mcp-widget:1", "mcp-connect:1"] {
+        for id in ["action:mute", "action:refresh-tasks", "action:toggle-focus", "mcp-widget:1"] {
             #expect(!VoiceWindowPolicy.needsWindow(forItemId: id), "\(id)")
         }
-        for id in ["go:inbox", "timer:start", "timer:stop", "action:new-tab", "project-claude:/work"] {
+        for id in ["go:inbox", "timer:start", "timer:stop", "action:new-tab", "project-claude:/work", "mcp-connect:1"] {
             #expect(VoiceWindowPolicy.needsWindow(forItemId: id), "\(id)")
         }
         #expect(!VoiceWindowPolicy.needsWindow(forItemId: "ask"))
@@ -54,6 +54,10 @@ struct HardeningLeftoversPolicyTests {
         #expect(ScreenFit.windowMinimum(visible: nil) == CGSize(width: 980, height: 600))
         #expect(ScreenFit.windowMinimum(visible: CGSize(width: 2000, height: 1200)) == CGSize(width: 980, height: 600))
         #expect(ScreenFit.windowMinimum(visible: CGSize(width: 900, height: 550)) == CGSize(width: 900, height: 498))
+    }
+
+    @Test func windowMinimumIsNeverNegative() {
+        #expect(ScreenFit.windowMinimum(visible: .zero) == CGSize(width: 0, height: 0))
     }
 
     @Test func menuPanelScrollsOnlyWhatDoesNotFit() {

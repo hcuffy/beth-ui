@@ -32,6 +32,18 @@ struct TasksStoreBackgroundPollingTests {
         store.stopBackgroundPolling()
     }
 
+    @Test func wakingPollsAgainWithoutWaitingForTheInterval() async {
+        let client = CountingTaskClient()
+        let store = TasksStore(dependencies: TasksStoreDependencies(makeClient: { _ in client }, pollInterval: .seconds(600)))
+        store.startBackgroundPolling()
+        let perPoll = TaskSource.allCases.count
+        #expect(await waitUntil { client.fetchCount == perPoll })
+        await settle()
+        store.handleWake()
+        #expect(await waitUntil { client.fetchCount == perPoll * 2 })
+        store.stopBackgroundPolling()
+    }
+
     @Test func backgroundPollingSurvivesTheLastViewerLeaving() async {
         let client = CountingTaskClient()
         let store = makeStore(client)

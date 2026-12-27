@@ -38,6 +38,27 @@ struct ProjectsStoreTests {
         #expect(reads.withLock { $0.count } == 20)
     }
 
+    @Test func aNewPathDoesNotWaitForABusyWorker() async {
+        let runner = GatedStatusRunner()
+        let store = ProjectsStore(scanner: ProjectScanner(runner: runner), folderPath: "/work")
+        store.handleChanges(["/work/slow"])
+        #expect(await eventually { runner.reads == ["/work/slow"] })
+        store.handleChanges(["/work/fast"])
+        #expect(await eventually { runner.reads.contains("/work/fast") })
+        runner.release()
+        #expect(await eventually { store.changeWorkerCount == 0 })
+    }
+
+    @Test func stoppingTheWatcherDropsQueuedPaths() async {
+        let runner = GatedStatusRunner()
+        let store = ProjectsStore(scanner: ProjectScanner(runner: runner), folderPath: "/work")
+        store.handleChanges(Set((1...20).map { "/work/repository-\($0)" }))
+        store.stopWatching()
+        #expect(store.changedPaths.isEmpty)
+        #expect(await eventually { store.changeWorkerCount == 0 })
+        #expect(runner.reads.isEmpty)
+    }
+
     @Test func refreshIfStaleThrottlesToThirtySeconds() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("beth-store-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("alpha-service/.git"), withIntermediateDirectories: true)
@@ -53,6 +74,24 @@ struct ProjectsStoreTests {
         clock.advance(by: 25)
         await store.refreshIfStale()
         #expect(store.repositories.count == 2)
+    }
+}
+
+private final class GatedStatusRunner: CommandRunner {
+    private let recorded = Mutex<[String]>([])
+    private let isReleased = Mutex(false)
+
+    var reads: [String] { recorded.withLock { $0 } }
+
+    func release() { isReleased.withLock { $0 = true } }
+
+    func run(_ request: CommandRequest) async throws -> CommandResult {
+        let path = request.workingDirectory ?? ""
+        if request.arguments.contains("status") {
+            recorded.withLock { $0.append(path) }
+            while path.hasSuffix("slow"), !isReleased.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+        }
+        return CommandResult(standardOutput: "", standardError: "", exitCode: 0)
     }
 }
 
