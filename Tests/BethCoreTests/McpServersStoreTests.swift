@@ -114,21 +114,42 @@ struct McpServersStoreTests {
         let id = try addHttp(fixture)
         await fixture.store.connect(id: id)
         let request = McpRunRequest(serverId: id, toolName: "echo", arguments: ["a": .string("b")])
-        let first = Task { await fixture.store.run(request) }
+        let first = Task { await fixture.store.run(.confirmedByUser(request)) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(fixture.store.runningServerIds == [id])
-        #expect(await fixture.store.run(request) == .busy)
+        #expect(await fixture.store.run(.confirmedByUser(request)) == .busy)
         #expect(await first.value == .finished(McpToolResult(text: "ok")))
         #expect(fixture.store.runningServerIds.isEmpty)
         #expect(fixture.store.lastResults[McpServersStore.resultKey(serverId: id, toolName: "echo")] == .finished(McpToolResult(text: "ok")))
         #expect(fixture.clients.withLock { $0[0].calls.count } == 1)
     }
 
+    @Test func onlyAUserConfirmedRunReachesAToolThatIsNotReadOnly() async throws {
+        let fixture = makeFixture { FakeMcpToolClient(tools: [McpToolDescriptor(name: "delete_issue")]) }
+        defer { try? FileManager.default.removeItem(atPath: fixture.directory) }
+        let id = try addHttp(fixture)
+        await fixture.store.connect(id: id)
+        let request = McpRunRequest(serverId: id, toolName: "delete_issue", arguments: [:])
+        #expect(await fixture.store.run(.readOnlyRun(request)) == .failed("This tool needs your confirmation before it runs."))
+        #expect(fixture.clients.withLock { $0[0].calls.isEmpty })
+        #expect(await fixture.store.run(.confirmedByUser(request)) == .finished(McpToolResult(text: "ok")))
+        #expect(fixture.clients.withLock { $0[0].calls.count } == 1)
+    }
+
+    @Test func aScheduledRunCannotBeAuthorizedWithoutAMatchingApproval() {
+        var widget = McpWidget(serverId: UUID(), toolName: "echo", arguments: [:], title: "Example")
+        #expect(McpRunAuthorization.approvedSchedule(of: widget) == nil)
+        widget.scheduledRunApproval = widget.currentRunApproval
+        #expect(McpRunAuthorization.approvedSchedule(of: widget) == .readOnlyRun(McpRunRequest(widget: widget)))
+        widget.toolName = "other"
+        #expect(McpRunAuthorization.approvedSchedule(of: widget) == nil)
+    }
+
     @Test func runWithoutConnectionFails() async throws {
         let fixture = makeFixture()
         defer { try? FileManager.default.removeItem(atPath: fixture.directory) }
         let id = try addHttp(fixture)
-        let outcome = await fixture.store.run(McpRunRequest(serverId: id, toolName: "echo", arguments: [:]))
+        let outcome = await fixture.store.run(.confirmedByUser(McpRunRequest(serverId: id, toolName: "echo", arguments: [:])))
         #expect(outcome == .failed("The server is not connected."))
     }
 

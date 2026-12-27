@@ -1170,3 +1170,14 @@ Voice control mode, step 5 of 5.
 - Leaving a section now keeps its filter text. This replaces the clearing in B111. The cost: "Show in section" can land on a row the kept filter hides.
 - A value with `/` counts as a secret only if it is at least 32 base64 characters, mixes digits and both cases, and no segment reads like a word. Paths and URLs fail one of these. The cost: a secret that starts with `/` or holds a word-like segment is missed.
 - `HelperSocketServer.stop()` cancels running handlers, shuts their connections and drops late replies. Each start has its own generation, so an old accept loop ends.
+
+## B120: Low and hardening leftovers from the Beth UI review
+
+- Connector `Origin`: a request without the header is allowed, with or without an allowlist, because it still needs the bearer token. Browsers send `Origin` on every cross-origin request and every POST, so the allowlist stops web pages; command line and server clients send none. A present `Origin` must match exactly, and an empty one is refused. No `requireOrigin` option: the remote services Beth is made for are not browsers.
+- `McpServersStore.run` takes only an `McpRunAuthorization`. `confirmedByUser` is the one way to run a tool that is not read-only. `readOnlyRun` and `approvedSchedule` are refused by the store when the tool does not classify as read-only, and `approvedSchedule` cannot be built for a widget without a matching approval.
+- Voice tiers agree: a spoken widget refresh asks first, spoken `start timer <note>` and `stop timer` ask first, and the palette titles "Start timer" and "Stop timer" stay immediate because they only open a sheet with its own buttons.
+- Connector approval requests ignore quiet hours and mute, because a tool call waits for the answer. A macOS Focus can still hide the banner.
+- A push-to-talk command no longer brings Beth to the front unless it shows something (`VoiceWindowPolicy`). Commands run from an app-level context, so no window has to exist.
+- On wake, TMetric, Tasks and Slack restart their poll, only when it was started. The poll loop keeps a stopped or paused part stopped and keeps a pending retry time. A faulted part keeps its recovery probe timer. Calendar keeps its own wake refresh. Other pollers keep their timers, as stale state there does no harm.
+- Token presence is read off the main thread when Beth becomes active. `VaultSecretStore` itself and the reads in account lists, sign-in state and startup stay synchronous: their callers need the answer in place, and changing them is a broad rewrite.
+- The window minimum shrinks to the screen, and the menu bar panel scrolls its sections while the buttons stay in place.

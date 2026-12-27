@@ -49,6 +49,27 @@ struct ConnectionStatusTests {
         #expect(status.services == .none)
     }
 
+    @Test func backgroundTokenReadsStayOffTheMainThread() async throws {
+        let secrets = ThreadRecordingSecretStore()
+        try secrets.saveSecret("test-token", account: Integration.gitlab.keychainAccount)
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        await status.refreshTokensInBackground()
+        #expect(status.services.hasTaskSource)
+        #expect(!secrets.readOnMainThread)
+    }
+
+    @Test func aSlowBackgroundReadDoesNotOverwriteANewerOne() async throws {
+        let secrets = StaleBackgroundSecretStore()
+        let status = ConnectionStatus(sources: ConnectionSources(secretStore: secrets, settings: try makeSettings(), probes: probes()))
+        let slow = Task { await status.refreshTokensInBackground() }
+        #expect(await eventually { secrets.isReading })
+        try secrets.saveSecret("test-token", account: Integration.gitlab.keychainAccount)
+        status.refreshTokens()
+        secrets.release()
+        await slow.value
+        #expect(status.services.hasTaskSource)
+    }
+
     @Test func anyTaskTokenConnectsTasks() throws {
         let secrets = InMemorySecretStore()
         try secrets.saveToken("test-token", for: .gitlab)
@@ -114,5 +135,61 @@ private final class ChangeCounter: Sendable {
 
     func increment() {
         state.withLock { $0 += 1 }
+    }
+}
+
+private final class ThreadRecordingSecretStore: SecretStore {
+    private let base = InMemorySecretStore()
+    private let onMain = Mutex(false)
+
+    var readOnMainThread: Bool { onMain.withLock { $0 } }
+
+    func readSecret(account: String) throws(SecretStoreError) -> String? {
+        if Thread.isMainThread { onMain.withLock { $0 = true } }
+        return try base.readSecret(account: account)
+    }
+
+    func saveSecret(_ secret: String, account: String) throws(SecretStoreError) {
+        try base.saveSecret(secret, account: account)
+    }
+
+    func deleteSecret(account: String) throws(SecretStoreError) {
+        try base.deleteSecret(account: account)
+    }
+}
+
+private final class StaleBackgroundSecretStore: SecretStore {
+    private let base = InMemorySecretStore()
+    private let reading = Mutex(false)
+    private let gate = DispatchSemaphore(value: 0)
+    private let isReleased = Mutex(false)
+
+    var isReading: Bool { reading.withLock { $0 } }
+
+    func release() {
+        isReleased.withLock { $0 = true }
+        gate.signal()
+    }
+
+    func hasSecret(account: String) -> Bool {
+        guard !Thread.isMainThread else { return (try? base.readSecret(account: account)) != nil }
+        reading.withLock { $0 = true }
+        if !isReleased.withLock({ $0 }) {
+            gate.wait()
+            gate.signal()
+        }
+        return false
+    }
+
+    func readSecret(account: String) throws(SecretStoreError) -> String? {
+        try base.readSecret(account: account)
+    }
+
+    func saveSecret(_ secret: String, account: String) throws(SecretStoreError) {
+        try base.saveSecret(secret, account: account)
+    }
+
+    func deleteSecret(account: String) throws(SecretStoreError) {
+        try base.deleteSecret(account: account)
     }
 }

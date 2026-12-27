@@ -18,6 +18,10 @@ extension TMetricStore {
         poller.startNow()
     }
 
+    public func handleWake() {
+        poller.wake()
+    }
+
     public func stopBackgroundPolling() {
         pollsInBackground = false
         guard viewerCount == 0 else { return }

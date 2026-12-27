@@ -52,6 +52,25 @@ struct SupervisedPollerTests {
         poller.stop()
     }
 
+    @Test func repeatedWakesKeepTheProbeTimerOfAFaultedPoller() async {
+        let operation = ScriptedOperation([.failure(SupervisionTestError.transient)])
+        let poller = poller(operation)
+        poller.start()
+        for step in 1...4 {
+            #expect(await eventually { sleeper.durations.count == step })
+            sleeper.wake()
+        }
+        #expect(await eventually { sleeper.durations.count == 5 && supervisor.health(of: .slack).isFaulted })
+        poller.wake()
+        poller.wake()
+        await settle()
+        #expect(sleeper.durations.count == 5)
+        #expect(operation.callCount == 5)
+        sleeper.wake()
+        #expect(await eventually { operation.callCount == 6 })
+        poller.stop()
+    }
+
     @Test func aPermanentFailureFaultsAtOnceAndStopsCalling() async {
         let operation = ScriptedOperation([.failure(SupervisionTestError.permanent)])
         let poller = poller(operation)

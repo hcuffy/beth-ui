@@ -10,7 +10,7 @@ struct ConnectorNotificationResponse: Sendable {
 typealias ConnectorResponseHandler = @MainActor @Sendable (ConnectorNotificationResponse) -> Void
 
 enum ConnectorNotifications {
-    static let categoryIdentifier = "connector.approval"
+    static let categoryIdentifier = NotificationDeliveryPolicy.approvalCategory
     static let approveActionIdentifier = "connector.approve"
     static let rejectActionIdentifier = "connector.reject"
     static let approvalIdKey = "approvalId"

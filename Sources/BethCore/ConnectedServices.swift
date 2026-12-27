@@ -50,6 +50,7 @@ public struct ConnectionSources {
 public final class ConnectionStatus {
     private var savedTokens: Set<Integration> = []
     @ObservationIgnored private let sources: ConnectionSources
+    @ObservationIgnored private var tokenReadGeneration = 0
 
     public init(sources: ConnectionSources) {
         self.sources = sources
@@ -68,8 +69,25 @@ public final class ConnectionStatus {
     }
 
     public func refreshTokens() {
-        let found = Set(Integration.allCases.filter { sources.secretStore.hasToken(for: $0) })
+        tokenReadGeneration += 1
+        apply(Self.storedTokens(in: sources.secretStore))
+    }
+
+    public func refreshTokensInBackground() async {
+        tokenReadGeneration += 1
+        let generation = tokenReadGeneration
+        let secretStore = sources.secretStore
+        let found = await Task.detached { Self.storedTokens(in: secretStore) }.value
+        guard generation == tokenReadGeneration else { return }
+        apply(found)
+    }
+
+    private func apply(_ found: Set<Integration>) {
         if found != savedTokens { savedTokens = found }
+    }
+
+    private nonisolated static func storedTokens(in secretStore: any SecretStore) -> Set<Integration> {
+        Set(Integration.allCases.filter { secretStore.hasToken(for: $0) })
     }
 }
 

@@ -42,7 +42,7 @@ struct MainWindowView: View {
             .disabled(appModel.isPaletteVisible)
             .accessibilityHidden(appModel.isPaletteVisible)
         }
-        .frame(minWidth: 980, minHeight: 600)
+        .frame(minWidth: windowMinimum.width, minHeight: windowMinimum.height)
         .background(MainWindowReader())
         .toolbar { MainWindowToolbar(opener: opener) }
         .sheet(
@@ -98,13 +98,8 @@ struct MainWindowView: View {
             registry.syncWithTabs(opener.terminalStore.tabs)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            connectionStatus.refreshTokens()
+            Task { await connectionStatus.refreshTokensInBackground() }
             if startup.allows(.projects) { Task { await projectsStore.refreshIfStale() } }
-        }
-        .onChange(of: appModel.pendingVoiceCommand, initial: true) {
-            guard let text = appModel.pendingVoiceCommand else { return }
-            appModel.pendingVoiceCommand = nil
-            VoiceCommandRunner.run(text, context: paletteContext)
         }
         .onChange(of: appModel.pendingVoiceControlUtterance, initial: true) {
             guard let utterance = appModel.pendingVoiceControlUtterance else { return }
@@ -116,6 +111,10 @@ struct MainWindowView: View {
         .onChange(of: visibleSections, initial: true) {
             if !visibleSections.contains(appModel.selection) { appModel.selection = .inbox }
         }
+    }
+
+    private var windowMinimum: CGSize {
+        ScreenFit.windowMinimum(visible: NSScreen.main?.visibleFrame.size)
     }
 
     private var paletteContext: PaletteContext {

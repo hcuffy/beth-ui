@@ -51,6 +51,13 @@ struct ConnectorGatewayTests {
         #expect(await noOriginList.handle(request(extra: ["origin": "https://beth.example.com"])).status == 403)
     }
 
+    @Test func clientsWithoutAnOriginNeedOnlyTheTokenEvenWithAnAllowlist() async {
+        let gateway = makeGateway(recorder: LogRecorder(), origins: ["https://beth.example.com"])
+        #expect(await gateway.handle(request()).status == 200)
+        #expect(await gateway.handle(request(token: nil)).status == 401)
+        #expect(await gateway.handle(request(extra: ["origin": ""])).status == 403)
+    }
+
     @Test func routingMethodsPathsAndEmptyBodies() async {
         let gateway = makeGateway(recorder: LogRecorder())
         let get = await gateway.handle(request(method: "GET"))

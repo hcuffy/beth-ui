@@ -54,13 +54,12 @@ extension McpWidgetsStore {
         }
         guard await prepareServer(for: widget) else { return }
         if fullTexts[id] == nil { states[id] = .loading }
-        let request = McpRunRequest(serverId: widget.serverId, toolName: widget.toolName, arguments: widget.arguments)
-        guard !isScheduled || isStillApproved(widget) else {
+        guard let authorization = authorization(for: widget, isScheduled: isScheduled) else {
             if states[id] == .loading { states[id] = nil }
             lastAttempts[id] = nil
             return
         }
-        let outcome = await servers.run(request, recordsResult: false)
+        let outcome = await servers.run(authorization, recordsResult: false)
         guard let current = self.widget(id: id), current.sameRequest(as: widget) else { return }
         switch outcome {
         case .busy: lastAttempts[id] = nil
@@ -69,9 +68,10 @@ extension McpWidgetsStore {
         }
     }
 
-    private func isStillApproved(_ widget: McpWidget) -> Bool {
-        guard let current = self.widget(id: widget.id) else { return false }
-        return current.isScheduledRunApproved && current.sameRequest(as: widget)
+    private func authorization(for widget: McpWidget, isScheduled: Bool) -> McpRunAuthorization? {
+        guard isScheduled else { return .readOnlyRun(McpRunRequest(widget: widget)) }
+        guard let current = self.widget(id: widget.id), current.sameRequest(as: widget) else { return nil }
+        return .approvedSchedule(of: current)
     }
 
     private func prepareServer(for widget: McpWidget) async -> Bool {

@@ -80,6 +80,10 @@ public final class TasksStore {
         }
     }
 
+    public func handleWake() {
+        poller.wake()
+    }
+
     public func filtered(matching query: String) -> [WorkItem] {
         Self.filtered(orderedItems, matching: query)
     }

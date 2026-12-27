@@ -74,6 +74,16 @@ struct SlackPollerBackoffTests {
         store.viewerDisappeared()
     }
 
+    @Test func wakingPollsSlackAgainWithoutWaitingForTheInterval() async {
+        let client = ScriptedSlackClient(.success(populatedSnapshot))
+        let store = store(client)
+        store.startBackgroundPolling()
+        #expect(await eventually { sleeper.durations.count == 1 })
+        store.handleWake()
+        #expect(await eventually { client.callCount == 2 })
+        store.stopBackgroundPolling()
+    }
+
     @Test func aViewerOpeningWhileFaultedStartsNothing() async {
         let client = ScriptedSlackClient(.failure(.unauthorized))
         let store = store(client)

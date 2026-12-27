@@ -11,25 +11,20 @@ struct MenuBarPanel: View {
     let inboxContext: InboxContext
     let connectionStatus: ConnectionStatus
     @Environment(\.openWindow) private var openWindow
+    @State private var blocksHeight: CGFloat?
+    @State private var controlsHeight: CGFloat = 0
 
     private var store: SessionsStore { coordinator.sessionsStore }
     private var services: ConnectedServices { connectionStatus.services }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SafeModeBanner()
-            MenuBarServiceFaults(appModel: inboxContext.appModel)
-            ForEach(visibleBlocks, id: \.self) { block in
-                blockView(block)
+            ScrollView {
+                blocks.onGeometryChange(for: CGFloat.self, of: \.size.height) { blocksHeight = $0 }
             }
-            if services.hasSlack || inboxContext.focus.store.isActive {
-                FocusMenuBarToggle(coordinator: inboxContext.focus)
-            }
-            if services.hasSlack || inboxContext.focus.vacation.store.isEnabled {
-                VacationMenuBarToggle(coordinator: inboxContext.focus.vacation)
-            }
-            Divider()
-            footer
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: scrollHeight)
+            controls.onGeometryChange(for: CGFloat.self, of: \.size.height) { controlsHeight = $0 }
         }
         .padding(16)
         .frame(width: 360)
@@ -43,6 +38,34 @@ struct MenuBarPanel: View {
             tmetricStore.viewerDisappeared()
             tasksCoordinator.store.viewerDisappeared()
             slackCoordinator.store.viewerDisappeared()
+        }
+    }
+
+    private var scrollHeight: CGFloat? {
+        blocksHeight.map { ScreenFit.panelScrollHeight(content: $0, footer: controlsHeight, visible: NSScreen.main?.visibleFrame.height) }
+    }
+
+    private var blocks: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SafeModeBanner()
+            MenuBarServiceFaults(appModel: inboxContext.appModel)
+            ForEach(visibleBlocks, id: \.self) { block in
+                blockView(block)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if services.hasSlack || inboxContext.focus.store.isActive {
+                FocusMenuBarToggle(coordinator: inboxContext.focus)
+            }
+            if services.hasSlack || inboxContext.focus.vacation.store.isEnabled {
+                VacationMenuBarToggle(coordinator: inboxContext.focus.vacation)
+            }
+            Divider()
+            footer
         }
     }
 

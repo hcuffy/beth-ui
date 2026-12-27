@@ -87,6 +87,11 @@ public final class SupervisedPoller {
         restart()
     }
 
+    public func wake() {
+        guard !loop.supervisor.health(of: loop.configuration.feature).isFaulted else { return }
+        resumeIfWanted()
+    }
+
     private func resumeIfWanted() {
         guard wantsToRun else { return }
         restart()
