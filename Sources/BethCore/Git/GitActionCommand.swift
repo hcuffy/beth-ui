@@ -53,7 +53,7 @@ extension GitAction {
 
     var needsIncomingCheck: Bool {
         switch self {
-        case .continueOperation, .abortOperation: true
+        case .continueOperation, .abortOperation, .pull, .pullRebase: true
         default: !incomingRevisions.isEmpty
         }
     }

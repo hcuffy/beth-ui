@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-struct RepositoryHook: Sendable, Equatable {
+struct RepositoryHook: Sendable, Hashable {
     let name: String
     let contentHash: String
 }

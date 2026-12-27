@@ -2,6 +2,7 @@ import Foundation
 
 struct OperationState {
     let gitDirectory: String
+    var mergeAutostash: String?
 
     private static let mergeFiles: Set<String> = [
         "allow_rerere_autoupdate", "author-script", "autostash", "cdate_is_adate", "done", "drop_redundant_commits", "end", "git-rebase-todo",
@@ -18,10 +19,10 @@ struct OperationState {
     private static let sequencerFiles: Set<String> = ["abort-safety", "head", "opts", "todo"]
     private static let sequencerOptions: Set<String> = [
         "allow-empty", "allow-empty-message", "allow-ff", "allow-rerere-auto", "default-msg-cleanup", "drop-redundant-commits", "edit",
-        "gpg-sign", "keep-redundant-commits", "mainline", "no-commit", "record-origin", "signoff",
+        "gpg-sign", "keep-redundant-commits", "no-commit", "record-origin", "signoff",
     ]
     private static let idleCommands: Set<Substring> = ["drop", "d", "noop"]
-    private static let autostashFiles = ["MERGE_AUTOSTASH", "rebase-merge/autostash", "rebase-apply/autostash"]
+    private static let autostashFiles = ["rebase-merge/autostash", "rebase-apply/autostash"]
 
     func continuationRevisions() throws(GitRefusal) -> [String] {
         var revisions = try autostashRevisions()
@@ -39,13 +40,15 @@ struct OperationState {
     }
 
     func autostashRevisions() throws(GitRefusal) -> [String] {
-        var revisions: [String] = []
+        var revisions = try mergeAutostash.map { stash throws(GitRefusal) in Self.stashRevisions(try revision(stash, in: "MERGE_AUTOSTASH")) } ?? []
         for name in Self.autostashFiles where FileManager.default.fileExists(atPath: path(name)) {
             let stash = try revision(try text(name).trimmingCharacters(in: .whitespacesAndNewlines), in: name)
-            revisions += [stash, stash + "^2", stash + "^3"]
+            revisions += Self.stashRevisions(stash)
         }
         return revisions
     }
+
+    private static func stashRevisions(_ stash: String) -> [String] { [stash, stash + "^2", stash + "^3"] }
 
     private func path(_ name: String) -> String { gitDirectory + "/" + name }
 

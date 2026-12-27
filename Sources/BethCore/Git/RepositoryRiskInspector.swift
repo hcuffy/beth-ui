@@ -37,6 +37,8 @@ struct RepositoryRiskInspector: Sendable {
         var rootConfigFingerprint: String?
         var visited: Set<String> = []
         var depth = 0
+        var sharedCommonDirectory: String?
+        var sharedHooks: Set<RepositoryHook> = []
     }
 
     private func inspect(_ target: Target, into scan: inout Scan) async throws {
@@ -48,8 +50,15 @@ struct RepositoryRiskInspector: Sendable {
         try await checkOpens(target)
         let request = GitInvocation.request(GitInvocation.configProbeArguments, path: target.path)
         let probe = try GitInvocation.configProbe(from: await execute(request))
-        if let probe { addConfig(try await relevant(probe.entries, in: target), of: target, into: &scan) }
-        try await addHooks(of: target, commonDirectory: try await commonDirectory(path: target.path), into: &scan)
+        let common = try await commonDirectory(path: target.path)
+        let isLinked = scan.sharedCommonDirectory != nil && Self.realPath(common) == scan.sharedCommonDirectory
+        if let probe {
+            let entries = try await relevant(probe.entries, in: target).filter { !isLinked || $0.scope != "local" }
+            addConfig(entries, of: target, into: &scan)
+        }
+        for hook in try await hooks(of: target.path, commonDirectory: common) where !isLinked || !scan.sharedHooks.contains(hook) {
+            add(hook, of: target, into: &scan)
+        }
         for name in try await nestedRepositories(path: target.path) {
             scan.depth += 1
             try await inspect(target.nested(name), into: &scan)
@@ -67,9 +76,15 @@ struct RepositoryRiskInspector: Sendable {
     }
 
     private func relevant(_ entries: [GitConfigEntry], in target: Target) async throws -> [GitConfigEntry] {
-        guard !target.location.isEmpty, entries.contains(where: { $0.key == Self.worktreeKey }) else { return entries }
-        guard try await isOwnWorktree(path: target.path) else { return entries }
-        return entries.filter { $0.key != Self.worktreeKey }
+        guard !target.location.isEmpty else { return entries }
+        let active = entries.filter { !Self.isDisabledMonitor($0) }
+        guard active.contains(where: { $0.key == Self.worktreeKey }) else { return active }
+        guard try await isOwnWorktree(path: target.path) else { return active }
+        return active.filter { $0.key != Self.worktreeKey }
+    }
+
+    private static func isDisabledMonitor(_ entry: GitConfigEntry) -> Bool {
+        entry.key == "core.fsmonitor" && ["false", "no", "off", "0"].contains(entry.value.lowercased())
     }
 
     private func isOwnWorktree(path: String) async throws -> Bool {
@@ -94,18 +109,20 @@ struct RepositoryRiskInspector: Sendable {
         scan.findings += entries.map { .config($0, location: target.location) }
     }
 
-    private func addHooks(of target: Target, commonDirectory: String, into scan: inout Scan) async throws {
-        let request = GitInvocation.request(["config", "-z", "--show-scope", "--type=path", "--get-all", "core.hooksPath"], path: target.path)
+    private func hooks(of path: String, commonDirectory: String) async throws -> [RepositoryHook] {
+        let request = GitInvocation.request(["config", "-z", "--show-scope", "--type=path", "--get-all", "core.hooksPath"], path: path)
         let fields = try await execute(request).standardOutput.split(separator: "\0").map(String.init)
         let configured = stride(from: 0, to: fields.count - fields.count % 2, by: 2)
             .map { GitConfigEntry(scope: fields[$0], key: "core.hooksPath", value: fields[$0 + 1]) }
             .last { $0.scope != "command" }
-        let hooksLocation = RepositoryHooksLocation(repositoryPath: target.path, commonDirectory: commonDirectory, configured: configured)
-        for hook in try hooksLocation.executableHooks() {
-            scan.parts.append("hook\0\(target.location)\0\(hook.name)\0\(hook.contentHash)")
-            let detail = "Runs during git actions. SHA-256 \(hook.contentHash.prefix(12))"
-            scan.findings.append(RepositoryRiskFinding(location: target.location, title: "Executable hook \(hook.name)", detail: detail))
-        }
+        let location = RepositoryHooksLocation(repositoryPath: path, commonDirectory: commonDirectory, configured: configured)
+        return try location.executableHooks()
+    }
+
+    private func add(_ hook: RepositoryHook, of target: Target, into scan: inout Scan) {
+        scan.parts.append("hook\0\(target.location)\0\(hook.name)\0\(hook.contentHash)")
+        let detail = "Runs during git actions. SHA-256 \(hook.contentHash.prefix(12))"
+        scan.findings.append(RepositoryRiskFinding(location: target.location, title: "Executable hook \(hook.name)", detail: detail))
     }
 
     private func commonDirectory(path: String) async throws -> String {
@@ -116,13 +133,34 @@ struct RepositoryRiskInspector: Sendable {
 
     func incomingRisk(path: String, revisions: [String]) async throws -> RepositoryRisk? {
         let indexed = Set(try await nestedRepositories(path: path))
-        var scan = Scan()
+        var names = Set(try await repositoriesOutsideIndex(path: path))
         for revision in revisions {
-            for name in try await gitlinks(path: path, revision: revision) where !indexed.contains(name) {
-                try await inspect(Target(path: path, location: "").nested(name), into: &scan)
-            }
+            names.formUnion(try await gitlinks(path: path, revision: revision).filter { !indexed.contains($0) })
+        }
+        guard !names.isEmpty else { return nil }
+        let common = try await commonDirectory(path: path)
+        var scan = Scan()
+        scan.sharedCommonDirectory = Self.realPath(common)
+        scan.sharedHooks = Set(try await hooks(of: path, commonDirectory: common))
+        for name in names.sorted() {
+            try await inspect(Target(path: path, location: "").nested(name), into: &scan)
         }
         return risk(from: scan)
+    }
+
+    private func repositoriesOutsideIndex(path: String) async throws -> [String] {
+        let untracked = try await successfulOutput(GitInvocation.request(["ls-files", "--others", "-z"], path: path))
+        let tracked = try await successfulOutput(GitInvocation.request(["ls-files", "--sparse", "-z"], path: path))
+        var folders: Set<Substring> = []
+        for file in tracked.split(separator: "\0") {
+            var rest = file.dropLast(file.hasSuffix("/") ? 1 : 0)
+            while let slash = rest.lastIndex(of: "/") {
+                rest = rest[..<slash]
+                guard folders.insert(rest).inserted else { break }
+            }
+        }
+        let nested = untracked.split(separator: "\0").filter { $0.hasSuffix("/") }.map { String($0.dropLast()) }
+        return nested + populated(folders.map(String.init), path: path)
     }
 
     private func gitlinks(path: String, revision: String) async throws -> [String] {

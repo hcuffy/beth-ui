@@ -14,7 +14,8 @@ struct McpCommandRiskTests {
 
     @Test(arguments: [
         ["node", "-e", "x"], ["/usr/bin/python3", "-c", "x"], ["sh", "-lc", "x"], ["env", "perl", "-e", "x"], ["node", "--eval=x"],
-        ["npx", "node", "-e", "x"], ["npm", "exec", "--", "node", "-e", "x"],
+        ["npx", "node", "-e", "x"], ["node", "--loader", "./x.js", "-e", "x"], ["node", "--env-file", "a.sh", "-e", "x"],
+        ["node", "-C", "dev", "-e", "x"], ["bash", "+x", "-c", "x"], ["bash", "+o", "posix", "-c", "x"], ["npm", "exec", "--", "node", "-e", "x"],
         ["node", "--require", "./a.js", "-e", "x"],
         ["python3", "-cimport os"], ["perl", "-eprint 1"], ["php", "-r", "x"], ["deno", "eval", "x"], ["npx", "-c", "x"],
         ["node", "-r", "./x.js"], ["node", "--require=./x.js"], ["node", "--import", "./x.js"],

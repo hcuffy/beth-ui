@@ -7,7 +7,12 @@ public enum McpCommandRisk {
     private static let dangerousPrefixes = ["DYLD_", "NPM_CONFIG_"]
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish"]
     private static let subcommands: [String: Set<String>] = ["deno": ["eval"], "npm": ["exec", "x"]]
-    private static let javaScriptFlags: Set<String> = ["-e", "-p", "-pe", "-r", "--eval", "--print", "--require", "--import"]
+    private static let javaScriptFlags: Set<String> = [
+        "-e", "-p", "-pe", "-r", "--eval", "--print", "--require", "--import", "--loader", "--experimental-loader",
+    ]
+    private static let javaScriptValueFlags = javaScriptFlags.union([
+        "-C", "--conditions", "--env-file", "--env-file-if-exists", "--input-type", "--title",
+    ])
 
     public static func warnings(command: String, arguments: [String], environmentNames: [String]) -> [String] {
         let names = environmentNames.filter(isDangerous).map { "\($0) can make the program load other code." }
@@ -32,9 +37,9 @@ public enum McpCommandRisk {
         var options: [String] = []
         var previous = ""
         for token in tokens {
-            let isValue = isNode(name) && javaScriptFlags.contains(previous)
-            let followsFlag = previous.hasPrefix("-") && !previous.contains("=")
-            let isScript = !token.hasPrefix("-") && (!followsFlag || token.wholeMatch(of: scriptName) != nil)
+            let isValue = isNode(name) && javaScriptValueFlags.contains(previous)
+            let followsFlag = isOption(previous, of: name) && !previous.contains("=")
+            let isScript = !isOption(token, of: name) && (!followsFlag || token.wholeMatch(of: scriptName) != nil)
             if !isValue && (token == "--" || (isScript && !(subcommands[name]?.contains(token) ?? false))) { break }
             if name.hasPrefix("python") && token == "-m" { break }
             if !isValue { options.append(token) }
@@ -44,6 +49,10 @@ public enum McpCommandRisk {
     }
 
     private static var scriptName: Regex<(Substring, Substring)> { /.*\.(js|mjs|cjs|ts|mts|py|rb|pl|php|sh)/ }
+
+    private static func isOption(_ token: String, of name: String) -> Bool {
+        token.hasPrefix("-") || shells.contains(name) && token.hasPrefix("+")
+    }
 
     private static func isNode(_ name: String) -> Bool { ["node", "nodejs", "bun"].contains(name) }
 

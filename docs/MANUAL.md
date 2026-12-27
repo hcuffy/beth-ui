@@ -243,6 +243,8 @@ Git actions, once the repository is approved:
 - Stash your uncommitted changes (this sets them aside for later)
 - Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit, the list of changed files or their content changes while it is open, Beth resets nothing.
 
+Before a pull, a stash apply or pop, starting a branch, Continue or Abort, Beth also checks every other repository inside the project folder, including ignored and untracked ones. If one has settings or hooks that can run a program, Beth does nothing and names it. Approving the project does not cover it: remove it, or run the action in a terminal if you trust it. In a very large folder with many untracked files this check can fail, and then Beth does nothing.
+
 Pull never sets uncommitted changes aside by itself, even if your git settings ask for it (`autoStash`). A pull that would overwrite your changes stops, and Pull with rebase stops whenever you have uncommitted changes. Commit or stash them first.
 
 You can also use these git actions from the right-click menu on a project in the list.
@@ -251,7 +253,7 @@ Beth will not force-push, and it will not push certain branches. By default thos
 
 If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
 
-Before Continue, Beth reads the files git keeps for the unfinished operation. It continues only plain "pick", "drop" and, for cherry-pick and revert, "revert" steps. If there is any other step, such as "exec", "reword", "edit" or "squash", a chosen merge strategy, or a file Beth does not know, it does nothing and asks you to finish in a terminal if you trust the repository.
+Before Continue, Beth reads the files git keeps for the unfinished operation. It continues only plain "pick", "drop" and, for cherry-pick and revert, "revert" steps. If there is any other step, such as "exec", "reword", "edit" or "squash", a chosen merge strategy, a revert or cherry-pick of a merge commit, or a file Beth does not know, it does nothing and asks you to finish in a terminal if you trust the repository.
 
 ## Conflict resolver
 
