@@ -20,8 +20,12 @@ public struct ProjectScanner: Sendable {
         self.concurrencyLimit = max(1, concurrencyLimit)
     }
 
-    public func approve(path: String) async {
-        await reader.approve(path: path)
+    public func risk(path: String) async -> RepositoryRisk? {
+        await reader.risk(path: path)
+    }
+
+    public func approve(path: String, fingerprint: String) async -> Bool {
+        await reader.approve(path: path, fingerprint: fingerprint)
     }
 
     public func revoke(path: String) {

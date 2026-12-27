@@ -124,6 +124,11 @@ public final class McpServersStore {
         for id in failed { await reconnect(id: id) }
     }
 
+    public func revealedCommandLine(id: UUID) -> String {
+        guard let account = enabledServers.first(where: { $0.id == id }) else { return "" }
+        return accounts.revealedCommandLine(for: account)
+    }
+
     public func confirmAndConnect(id: UUID) async {
         guard let account = enabledServers.first(where: { $0.id == id }) else { return }
         supervisor.clear(.mcpServers)

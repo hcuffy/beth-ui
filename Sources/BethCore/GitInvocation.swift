@@ -13,6 +13,8 @@ public enum GitInvocation {
     public static let environment = [
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_TERMINAL_PROMPT": "0",
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_ALLOW_PROTOCOL": "none",
         "LC_ALL": "C",
     ]
     public static let configProbePattern =
@@ -21,6 +23,7 @@ public enum GitInvocation {
         + "|gpg\\.ssh\\.defaultkeycommand$|core\\.alternaterefscommand$|interactive\\.difffilter$|pager\\.|hook\\."
         + "|(difftool|mergetool)\\..*\\.cmd$|trailer\\..*\\.(command|cmd)$|gc\\.recentobjectshook$"
         + "|remote\\..*\\.(uploadpack|receivepack|vcs)$|protocol\\.(.*\\.)?allow$|url\\..*\\.(push)?insteadof$|http\\.(.*\\.)?proxy$"
+        + "|http\\.(.*\\.)?(sslverify|curloptresolve|sslcainfo|sslcapath|sslcert|sslkey|extraheader|cookiefile)$|remote\\..*\\.proxy$"
         + "|submodule\\.(.*\\.update|recurse)$)"
     public static let configProbeArguments = ["config", "-z", "--show-scope", "--get-regexp", configProbePattern]
     public static let statusArguments = ["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"]
@@ -45,7 +48,14 @@ public enum GitInvocation {
     }
 }
 
+public struct GitConfigEntry: Sendable, Equatable {
+    public let scope: String
+    public let key: String
+    public let value: String
+}
+
 public struct GitConfigProbe: Sendable, Equatable {
+    public let entries: [GitConfigEntry]
     public let fingerprint: String
 
     init?(output: String, untrustedScopes: Set<Substring>) throws(GitReadError) {
@@ -54,11 +64,26 @@ public struct GitConfigProbe: Sendable, Equatable {
         guard fields.count.isMultiple(of: 2) else { throw .commandFailed("git config printed output Beth cannot read") }
         let relevant = stride(from: 0, to: fields.count, by: 2)
             .filter { untrustedScopes.contains(fields[$0]) }
-            .map { "\(fields[$0])\0\(fields[$0 + 1])" }
+            .map { Self.entry(scope: fields[$0], pair: fields[$0 + 1]) }
         guard !relevant.isEmpty else { return nil }
-        let joined = relevant.joined(separator: "\0")
-        fingerprint = SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
+        self.init(entries: relevant)
     }
+
+    init(entries: [GitConfigEntry]) {
+        self.entries = entries
+        fingerprint = Digest.hex(entries.map { "\($0.scope)\0\($0.key)\n\($0.value)" }.joined(separator: "\0"))
+    }
+
+    private static func entry(scope: Substring, pair: Substring) -> GitConfigEntry {
+        let parts = pair.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        return GitConfigEntry(scope: String(scope), key: String(parts[0]), value: parts.count > 1 ? String(parts[1]) : "")
+    }
+}
+
+enum Digest {
+    static func hex(_ text: String) -> String { hex(SHA256.hash(data: Data(text.utf8))) }
+
+    static func hex(_ digest: SHA256.Digest) -> String { digest.map { String(format: "%02x", $0) }.joined() }
 }
 
 public enum GitReadError: Error, Equatable {

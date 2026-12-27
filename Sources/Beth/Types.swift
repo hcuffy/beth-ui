@@ -56,8 +56,13 @@ struct PaletteSeed: Equatable {
     var selectedId: String?
 }
 
+struct ApprovalReview {
+    let load: () async -> RepositoryRisk?
+    let approve: (String) async -> Bool
+}
+
 struct ApprovalActions {
-    let approve: () -> Void
+    let review: ApprovalReview
     let revoke: () -> Void
 }
 

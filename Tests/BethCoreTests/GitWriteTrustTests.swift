@@ -34,7 +34,7 @@ struct GitWriteTrustTests {
             guard case .refused = await service.perform(action, in: repository) else { throw GitTestError(message: "\(action) ran") }
         }
         guard case .refused = await service.run(["add", "--", "a.txt"], path: path) else { throw GitTestError(message: "add ran") }
-        #expect(log.subcommands.allSatisfy { $0 == "config" })
+        #expect(log.subcommands.allSatisfy { ["config", "rev-parse", "ls-files"].contains($0) })
         #expect(try workspace.read("a.txt", in: path) == "2\n")
     }
 

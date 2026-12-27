@@ -85,7 +85,11 @@ struct TMetricStoreTests {
         defer { cleanUp(fixture) }
         fixture.store.link(serverId: try addServer(to: fixture.accounts))
         await fixture.store.refreshTimer()
-        #expect(fixture.store.state == .needsConfirmation(commandLine: "node /path/to/server.js\nEnvironment variables: TMETRIC_API_TOKEN"))
+        guard case .needsConfirmation(let line) = fixture.store.state else {
+            Issue.record("expected a confirmation")
+            return
+        }
+        #expect(line.hasPrefix("node /path/to/server.js\nEnvironment variables:\nTMETRIC_API_TOKEN="))
         #expect(fixture.client.calls.isEmpty)
         await fixture.store.confirmCommandAndRefresh()
         #expect(fixture.store.state == .connected(toolCount: 3))

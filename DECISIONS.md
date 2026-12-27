@@ -1194,3 +1194,15 @@ Voice control mode, step 5 of 5.
 - Uninstall stops when hook removal fails or a settings file cannot be read, so the hook script and the app stay while settings may point at them. Unchecking the hooks item skips this.
 - A timeout, cancel or MCP server close signals the child's whole process group. `Process` already starts each child as the leader of its own group.
 - The reset snapshot also hashes the unstaged and staged diffs (`--full-index`, so binary files add only their blob ids), plus the mode, size and modification time of each untracked file.
+
+## B122: Hardening from the third security audit
+
+- Every background and read git request sets `GIT_NO_LAZY_FETCH=1` and `GIT_ALLOW_PROTOCOL=none`, so a partial clone cannot start a transport during a scan. Only the clicked actions (`userRequest`) may use the network. An unapproved repository is read with ref names only, without commit dates, so no commit object is opened.
+- The config probe also lists the `http.*` TLS, resolve, header, cookie and client key settings and `remote.*.proxy`.
+- `RepositoryRiskInspector` is the one source of the approval fingerprint for the scan, writes and Insights. It adds executable, non-sample hooks (name and SHA-256) and every populated nested repository listed as a gitlink, with its own config and hooks. A nested repository's `core.worktree` that points at itself is ignored, because every ordinary submodule has it. A repository with config findings only keeps its old fingerprint, so earlier approvals still hold.
+- This replaces the B121 rule that hooks are not probed: an extracted archive can carry `.git/hooks`, so planting one needs no local write access. A hooks folder outside the repository that the user set globally is the user's own and is not probed.
+- `git diff` for the reset impact passes `--ignore-submodules=all`. `-c diff.ignoreSubmodules=all` is not used, because `submodule.<name>.ignore=none` overrides it.
+- The approval sheet lists the findings and passes their fingerprint to `approve`, which probes again and refuses a different one.
+- The MCP command confirmation shows plain environment values, hides Keychain values until "Show hidden values" is ticked, and warns about loader variables and inline-code flags. The confirmation hash still covers Keychain references, not their values.
+- `SecretDetector` also checks URL user names, `-u`, `--user`, `--proxy-user` and `--oauth2-bearer`, and `NAME=value` or `NAME: value` with a secret-like name. It reads the line by hand with bounded scans instead of a regular expression, so a long line stays linear.
+- A staged update keeps a SHA-256 over every file, mode and link of the bundle. The installer moves it next to the app, then checks the hash, the code signature (Security framework, because the install on quit is synchronous), the bundle identifier and the version before the swap.

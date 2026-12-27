@@ -44,6 +44,7 @@ struct StartTaskRunnerTests {
         let commands = FakeCommandRunner { request in
             let arguments = request.arguments
             if GitInvocation.subcommand(of: request) == "config" { return CommandResult(standardOutput: "", exitCode: 1) }
+            if ["ls-files", "--git-common-dir"].contains(where: arguments.contains) { return CommandResult(standardOutput: "") }
             if arguments.contains("fetch") {
                 log.add("fetch")
                 return CommandResult(standardOutput: "", standardError: fetchExit == 0 ? "" : "network down", exitCode: fetchExit)

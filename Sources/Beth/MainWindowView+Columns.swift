@@ -194,7 +194,7 @@ extension MainWindowView {
 
     private func approvalActions(for repository: GitRepository) -> ApprovalActions {
         ApprovalActions(
-            approve: { Task { await projectsStore.approve(path: repository.path) } },
+            review: ApprovalReview(projectsStore: projectsStore, path: repository.path),
             revoke: { Task { await projectsStore.revokeApproval(path: repository.path) } }
         )
     }

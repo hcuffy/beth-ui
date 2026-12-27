@@ -11,7 +11,7 @@ public struct UpdateStager: Sendable {
         self.expectedIdentifier = expectedIdentifier
     }
 
-    public func stage(diskImage: URL, version: AppVersion, in directory: URL) async throws(UpdateError) -> URL {
+    public func stage(diskImage: URL, version: AppVersion, in directory: URL) async throws(UpdateError) -> StagedUpdate {
         let mountPoint = directory.appendingPathComponent("mount", isDirectory: true)
         let staged = directory.appendingPathComponent(Self.appName, isDirectory: true)
         do {
@@ -25,7 +25,7 @@ public struct UpdateStager: Sendable {
         _ = try? await runner.run(CommandRequest(executable: "/usr/bin/hdiutil", arguments: ["detach", mountPoint.path, "-quiet"]))
         try? FileManager.default.removeItem(at: mountPoint)
         switch result {
-        case .success: return staged
+        case .success: return try StagedUpdate(app: staged, version: version, bundleIdentifier: expectedIdentifier)
         case .failure(let error): throw error
         }
     }
@@ -40,22 +40,11 @@ public struct UpdateStager: Sendable {
         do {
             try await run("/usr/bin/ditto", [original.path, staged.path])
             try await run("/usr/bin/codesign", ["--verify", "--strict", "--deep", staged.path])
-            try check(app: staged, version: version)
+            try BundleCheck.verify(app: staged, version: version, bundleIdentifier: expectedIdentifier)
             return .success(())
         } catch {
             try? FileManager.default.removeItem(at: staged)
             return .failure(error)
-        }
-    }
-
-    private func check(app: URL, version: AppVersion) throws(UpdateError) {
-        let infoUrl = app.appendingPathComponent("Contents/Info.plist")
-        guard let data = try? Data(contentsOf: infoUrl),
-            let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else { throw .wrongApp("Its Info.plist cannot be read.") }
-        guard info["CFBundleIdentifier"] as? String == expectedIdentifier else { throw .wrongApp("It has another bundle identifier.") }
-        guard UpdateSource.version(in: info) == version else {
-            throw .wrongApp("Its version is not \(version).")
         }
     }
 

@@ -97,7 +97,7 @@ struct InsightGitSourceTests {
         let result = await scan(factory, root: root)
         #expect(result.skippedRepositoryCount == 1)
         #expect(result.insights.isEmpty)
-        #expect(factory.log.subcommands == ["config"])
+        #expect(!factory.log.subcommands.contains("log"))
     }
 
     @Test func approvedRepositoryIsRead() async throws {
@@ -108,7 +108,8 @@ struct InsightGitSourceTests {
         let result = await scan(factory, root: root, approvals: AllowAllApprovals())
         #expect(result.skippedRepositoryCount == 0)
         #expect(result.insights.count == 1)
-        #expect(factory.log.subcommands == ["config", "log"])
+        #expect(factory.log.subcommands.first == "config")
+        #expect(factory.log.subcommands.last == "log")
     }
 
     @Test func logRunsOnlyThroughGitInvocationWithSafetyArguments() async throws {

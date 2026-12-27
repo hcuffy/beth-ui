@@ -14,7 +14,7 @@ struct ProjectDetailView: View {
                 header
                 ProjectActionsView(repository: repository, opener: opener, modelId: modelId)
                 if repository.trust == .needsApproval {
-                    ApprovalBadgeView(onApprove: approval.approve)
+                    ApprovalBadgeView(repositoryName: repository.name, review: approval.review)
                 }
                 if repository.errorMessage == nil {
                     GitActionsView(repository: repository, store: gitActions, opener: opener)

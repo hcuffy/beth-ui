@@ -5,7 +5,7 @@ struct ProjectRowView: View {
     let repository: GitRepository
     let ignoredProjects: IgnoredProjectSettings
     var parentLabel: String?
-    let onApprove: () -> Void
+    let review: ApprovalReview
     @Environment(GitActionsStore.self) private var gitActions
     @State private var isHovering = false
     @FocusState private var isIgnoreButtonFocused: Bool
@@ -75,7 +75,7 @@ struct ProjectRowView: View {
                         .lineLimit(1)
                 }
                 if repository.trust == .needsApproval {
-                    ApprovalBadgeView(onApprove: onApprove)
+                    ApprovalBadgeView(repositoryName: repository.name, review: review)
                 }
             }
             Spacer(minLength: 4)

@@ -137,7 +137,7 @@ struct GitActionRepositoryTests {
         #expect(outcome == .refused("Approve this repository first to run git actions."))
     }
 
-    @Test func userHooksRunForTrustedRepositories() async throws {
+    @Test func repositoryHooksRunOnceApproved() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
         let origin = try await workspace.makeBareOrigin()
@@ -147,8 +147,13 @@ struct GitActionRepositoryTests {
         let hook = path + "/.git/hooks/pre-push"
         try Data("#!/bin/sh\necho hook-ran > \"\(path)/hook.txt\"\n".utf8).write(to: URL(fileURLWithPath: hook))
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook)
-        let repository = await workspace.repositoryModel(at: path)
-        _ = await workspace.service.perform(.pushToOrigin(branch: "main"), in: repository)
+        let repository = await workspace.repositoryModel(at: path).withTrust(.approved)
+        guard case .refused = await workspace.service.perform(.pushToOrigin(branch: "main"), in: repository) else {
+            throw GitTestError(message: "push ran")
+        }
+        #expect(!FileManager.default.fileExists(atPath: path + "/hook.txt"))
+        let approved = try await workspace.approvedService(for: path)
+        _ = await approved.perform(.pushToOrigin(branch: "main"), in: repository)
         #expect(FileManager.default.fileExists(atPath: path + "/hook.txt"))
     }
 }

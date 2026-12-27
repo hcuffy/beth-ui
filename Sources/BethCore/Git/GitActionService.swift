@@ -90,11 +90,10 @@ public struct GitActionService: Sendable {
     }
 
     public func writeRefusal(path: String) async -> String? {
-        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
+        let runner = runnerFactory(GitActionTimeout.local)
         do {
-            let result = try await runnerFactory(GitActionTimeout.local).run(request)
-            guard let probe = try GitInvocation.configProbe(from: result) else { return nil }
-            return approvals.isApproved(path: path, fingerprint: probe.fingerprint)
+            guard let risk = try await RepositoryRiskInspector(execute: { try await runner.run($0) }).inspect(path: path) else { return nil }
+            return approvals.isApproved(path: path, fingerprint: risk.fingerprint)
                 ? nil : "This repository's git settings changed and can run a program. Refresh Projects and approve it first."
         } catch {
             return "Beth could not check this repository's git settings, so it did nothing."

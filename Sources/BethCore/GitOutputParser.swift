@@ -3,6 +3,7 @@ import Foundation
 public enum GitOutputParser {
     public static let shortShaLength = 7
     public static let branchFormat = "%(refname:short)%09%(committerdate:unix)%09%(HEAD)"
+    public static let branchNameFormat = "%(refname:short)%09%09%(HEAD)"
 
     public static func parseStatus(_ output: String) -> GitStatusSummary {
         var branchName = ""

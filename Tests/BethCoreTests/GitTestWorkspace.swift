@@ -42,10 +42,9 @@ struct GitTestWorkspace {
     }
 
     func approvedService(for path: String) async throws -> GitActionService {
-        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
-        let probe = try GitInvocation.configProbe(from: await IsolatedGitRunner(timeout: 30).run(request))
+        let reader = GitRepositoryReader(runner: IsolatedGitRunner(timeout: 30), limiter: AsyncSemaphore(limit: 2))
         var approved = service
-        approved.approvals = FixedApprovals(fingerprint: probe?.fingerprint ?? "")
+        approved.approvals = FixedApprovals(fingerprint: await reader.risk(path: path)?.fingerprint ?? "")
         return approved
     }
 

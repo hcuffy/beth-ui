@@ -215,7 +215,15 @@ Some projects you may not care about. Rest the pointer on a project, or tab to i
 
 For each project you can see the current branch, whether files have uncommitted changes, and whether your branch is ahead of or behind the remote. You can also see local branches and worktrees. A worktree is a second working copy of the same project, usually on another branch, in its own folder.
 
-The first time you use a repository, Beth asks you to approve it if its own git settings can run a program, for example a filter or a submodule update command. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page. Beth checks those settings again before every git action, and refuses if they changed and you have not approved them. The push sheet, the reset box and the conflict window check them too.
+The first time you use a repository, Beth asks you to approve it if something in it can run a program or change where git sends data. That covers:
+
+- its own git settings, for example a filter, an SSH command, a proxy or switched-off certificate checks
+- executable hooks in its hooks folder
+- the same things in a submodule or another repository nested inside it
+
+Click Review… to see each setting and hook before you click Approve. If anything changes while the list is open, nothing is approved and Beth shows the new list. Header values and passwords in web addresses are hidden in the list.
+
+Until you approve it, Beth shows only branch names, without dates, and will not scan its status or run git actions. Beth never downloads missing files of a repository by itself. You can revoke approval later from the project page. Beth checks all of this again before every git action, and refuses if it changed and you have not approved it. The push sheet, the reset box and the conflict window check it too.
 
 On a project page you can:
 
@@ -515,7 +523,7 @@ You can also add or import servers later in Settings → Accounts, under Custom:
 - Add a custom MCP server, either a local program or an address on the network
 - Add a custom service if you only need to store a token
 
-When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes, and lists the variable names. A new value for a secret you already stored does not ask again.
+When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes. The question shows the command and the environment variables with their values. Values stored in the Keychain show as dots; tick "Show hidden values" to read them before you click Run. A line that starts with "Warning:" means a variable can make the program load other code, or the arguments hold code to run directly. A new value for a secret you already stored does not ask again.
 
 You can test a server after you add it. A test checks that Beth can connect and list the server's tools.
 
@@ -669,7 +677,7 @@ Open Settings → General → Updates to change this, or choose Check for Update
 
 Releases that are not signed by Apple (all betas for now) are a new app for macOS each time. After such an update macOS may ask again for Keychain, calendar or microphone access. Allow it again.
 
-Beth installs an update only when the download matches the signature that came with the release. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
+Beth installs an update only when the download matches the signature that came with the release. Just before it replaces itself, Beth checks again that the new app did not change. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
 
 Beth cannot replace itself when it runs from a folder it cannot write to, or straight from the disk image. Move it to Applications first. A build without an update key, and a development run, show the release page instead of installing.
 

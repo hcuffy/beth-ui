@@ -43,8 +43,8 @@ struct InsightGitSource: InsightSource {
 
     private func readLog(path: String, since: Date) async -> Outcome {
         do {
-            let probe = try GitInvocation.configProbe(from: await execute(GitInvocation.request(GitInvocation.configProbeArguments, path: path)))
-            if let probe, !approvals.isApproved(path: path, fingerprint: probe.fingerprint) { return .needsApproval }
+            let risk = try await RepositoryRiskInspector { try await execute($0) }.inspect(path: path)
+            if let risk, !approvals.isApproved(path: path, fingerprint: risk.fingerprint) { return .needsApproval }
             let formatter = ISO8601DateFormatter()
             let arguments = [
                 "log", "--since=\(formatter.string(from: since))", "--no-merges", "--name-only", "--max-count=\(Self.maximumCommits)",
