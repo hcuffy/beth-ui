@@ -23,7 +23,9 @@ final class VoiceCoordinator {
     @ObservationIgnored private var textTarget: VoiceTextTarget?
 
     init() {
-        session = VoiceSession(permissions: SystemVoicePermissions(), capture: SpeechCaptureRouter(), language: .english)
+        let engines = SpeechCaptureEngines(
+            primary: SpeechAnalyzerCapture(), fallback: OnDeviceRecognizerCapture(), primarySupports: SpeechAnalyzerCapture.supports)
+        session = VoiceSession(permissions: SystemVoicePermissions(), capture: SpeechCaptureRouter(engines: engines), language: .english)
     }
 
     var isEnabled: Bool { settings?.voiceEnabled ?? false }
@@ -93,7 +95,10 @@ final class VoiceCoordinator {
         switch signal {
         case .began: press()
         case .ended: release()
-        case .tapped: cancelAfterTap()
+        case .tapped: cancelHold()
+        case .cancelled:
+            guard isKeyHeld else { return }
+            cancelHold()
         }
     }
 
@@ -106,10 +111,11 @@ final class VoiceCoordinator {
         confirmations.store.isHandsFree = false
         presenter.cancelAutoDismiss()
         textTarget = VoiceTextTarget.current()
+        let generation = session.generation
         Task {
             if await permissions.current().access == .needsPrompt { NSApplication.shared.activate() }
             await VoiceControlCoordinator.shared.mode.yieldMicrophone()
-            session.press()
+            session.press(ifCurrent: generation)
             if !isKeyHeld { session.release() }
             await session.waitUntilSettled()
             isPressing = false
@@ -122,7 +128,7 @@ final class VoiceCoordinator {
         session.release()
     }
 
-    private func cancelAfterTap() {
+    private func cancelHold() {
         isKeyHeld = false
         textTarget = nil
         Task { await session.cancel() }
@@ -131,7 +137,7 @@ final class VoiceCoordinator {
     private var actions: VoiceCapsuleActions {
         VoiceCapsuleActions(
             confirm: { [weak self] input in self?.confirmations.confirm(input) },
-            cancelConfirmation: { [weak self] in self?.confirmations.cancel() },
+            cancelConfirmation: { [weak self] in self?.confirmations.handle(.cancel) },
             close: { [weak self] in self?.closeCapsule() },
             copy: { [weak self] in self?.copyTranscript() },
             finish: { [weak self] in self?.release() },
@@ -148,7 +154,7 @@ final class VoiceCoordinator {
     private func closeCapsule() {
         isKeyHeld = false
         textTarget = nil
-        confirmations.cancel()
+        confirmations.handle(.cancel)
         if session.phase.isBusy {
             Task { await session.cancel() }
         } else {

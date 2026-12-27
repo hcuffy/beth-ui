@@ -40,6 +40,7 @@ public enum PushToTalkSignal: Equatable, Sendable {
     case began
     case ended
     case tapped
+    case cancelled
 }
 
 public struct PushToTalkTracker: Sendable {
@@ -48,6 +49,7 @@ public struct PushToTalkTracker: Sendable {
     public var key: PushToTalkKey
     public var minimumHold: TimeInterval
     private var pressedAt: Date?
+    private var isCancelled = false
 
     public init(key: PushToTalkKey, minimumHold: TimeInterval = PushToTalkTracker.defaultMinimumHold) {
         self.key = key
@@ -55,6 +57,8 @@ public struct PushToTalkTracker: Sendable {
     }
 
     public var isHeld: Bool { pressedAt != nil }
+
+    public var isWatchingForChord: Bool { isHeld && !isCancelled }
 
     public mutating func handle(keyCode: UInt16, rawFlags: UInt, at date: Date) -> PushToTalkSignal? {
         guard keyCode == key.keyCode else { return nil }
@@ -65,11 +69,20 @@ public struct PushToTalkTracker: Sendable {
             return .began
         }
         guard let start = pressedAt else { return nil }
-        pressedAt = nil
+        let wasCancelled = isCancelled
+        reset()
+        guard !wasCancelled else { return nil }
         return date.timeIntervalSince(start) >= minimumHold ? .ended : .tapped
+    }
+
+    public mutating func handleKeyDown() -> PushToTalkSignal? {
+        guard isHeld, !isCancelled else { return nil }
+        isCancelled = true
+        return .cancelled
     }
 
     public mutating func reset() {
         pressedAt = nil
+        isCancelled = false
     }
 }

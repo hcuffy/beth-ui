@@ -52,6 +52,61 @@ struct PushToTalkTests {
         #expect(event(&tracker, down: true, after: 0, key: .rightShift) == .began)
     }
 
+    @Test func aKeyChordCancelsTheHoldAndTheReleaseDoesNothing() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        #expect(event(&tracker, down: true, after: 0) == .began)
+        #expect(tracker.handleKeyDown() == .cancelled)
+        #expect(event(&tracker, down: false, after: 1.2) == nil)
+        #expect(!tracker.isHeld)
+    }
+
+    @Test func aCancelledHoldStaysCancelledUntilReleased() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        _ = event(&tracker, down: true, after: 0)
+        _ = tracker.handleKeyDown()
+        #expect(tracker.handleKeyDown() == nil)
+        #expect(event(&tracker, down: true, after: 0.5) == nil)
+        #expect(event(&tracker, down: false, after: 1) == nil)
+    }
+
+    @Test func theNextFreshHoldWorksAfterACancelledOne() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        _ = event(&tracker, down: true, after: 0)
+        _ = tracker.handleKeyDown()
+        _ = event(&tracker, down: false, after: 1)
+        #expect(event(&tracker, down: true, after: 2) == .began)
+        #expect(event(&tracker, down: false, after: 3) == .ended)
+    }
+
+    @Test func typingWithoutAHoldIsIgnored() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        #expect(tracker.handleKeyDown() == nil)
+        #expect(event(&tracker, down: true, after: 0) == .began)
+        #expect(event(&tracker, down: false, after: 1) == .ended)
+    }
+
+    @Test func resetForgetsACancelledHold() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        _ = event(&tracker, down: true, after: 0)
+        _ = tracker.handleKeyDown()
+        tracker.reset()
+        #expect(event(&tracker, down: true, after: 2) == .began)
+        #expect(event(&tracker, down: false, after: 3) == .ended)
+    }
+
+    @Test func chordsAreWatchedOnlyWhileAnUncancelledHoldIsActive() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        #expect(!tracker.isWatchingForChord)
+        _ = event(&tracker, down: true, after: 0)
+        #expect(tracker.isWatchingForChord)
+        _ = tracker.handleKeyDown()
+        #expect(!tracker.isWatchingForChord)
+        _ = event(&tracker, down: false, after: 1)
+        _ = event(&tracker, down: true, after: 2)
+        _ = event(&tracker, down: false, after: 3)
+        #expect(!tracker.isWatchingForChord)
+    }
+
     @Test func resetClearsAHeldKey() {
         var tracker = PushToTalkTracker(key: .rightOption)
         _ = event(&tracker, down: true, after: 0)

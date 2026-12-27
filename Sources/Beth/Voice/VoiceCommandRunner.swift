@@ -39,14 +39,16 @@ enum VoiceCommandRunner {
             if let refusal = ambiguity ?? AgentReplyPolicy.refusal(for: message) {
                 VoiceCoordinator.shared.announce(refusal)
             } else {
-                context.appModel.pendingAgentReply = PendingAgentReply(
+                let reply = PendingAgentReply(
                     sessionId: targetId, paneId: snapshot.paneId ?? "", agentTitle: PaletteEntryBuilder.clean(snapshot.title),
                     detail: PaletteEntryBuilder.clean("\(snapshot.projectName) · \(snapshot.configLabel)"), message: message)
+                context.appModel.pendingAgentReply = reply
                 let appModel = context.appModel
                 let handlers = VoiceConfirmationHandlers(
                     perform: { appModel.agentReplySendRequest += 1 }, cancel: { appModel.pendingAgentReply = nil })
                 VoiceCoordinator.shared.confirmations.ask(
-                    .agentReply(sessionId: targetId), effect: "Send this text to the agent.", handlers: handlers)
+                    .agentReply(sessionId: targetId, target: "\(reply.agentTitle) (\(reply.detail))", message: reply.message),
+                    effect: "Send this text to the agent.", handlers: handlers)
             }
         case .unknownAgent(let spoken):
             VoiceCoordinator.shared.session.announce(spoken.isEmpty ? "Beth did not hear which agent." : "No agent matches \"\(spoken)\".")

@@ -409,7 +409,7 @@ Click "Mute notifications" at the bottom of the menu bar popup and pick "For 1 h
 
 You can talk to Beth. Turn it on in Settings → Voice. It is off by default.
 
-Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
+Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. If you press any other key while you hold it, for example to type a special character with ⌥, Beth drops that hold and runs nothing. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
 
 If the microphone stops while you hold the key, the capsule says so instead of showing "Listening". This happens when no sound arrives for 3 seconds or speech recognition ends early. Changing the audio device, for example connecting AirPods, restarts the microphone on its own.
 
@@ -437,7 +437,7 @@ Voice never approves a repository, changes tokens, uninstalls Beth, deletes Insi
 
 You can also reply to an agent, control the timer and speak German:
 
-- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text and waits for you to click Send or, within 15 seconds, say "confirm". Return does not send. Say "cancel" to close it. It works for agents that run in a herdr pane. It refuses, and sends nothing, when more than one agent, open session or Claude process shares the folder. Beth refuses text that looks like a token or key.
+- "Reply to <agent>: run the tests" or "tell <agent> to skip that test". Beth shows the agent and the text in a sheet and on a confirm card. Click Send or Confirm, or say "confirm" within 15 seconds. Return does not send. Say "cancel", press Esc or click Cancel to close both. It works for agents that run in a herdr pane. It refuses, and sends nothing, when more than one agent, open session or Claude process shares the folder. Beth refuses text that looks like a token or key.
 - "Start timer <note>" or "stop timer", when a TMetric timer is linked. Beth shows the confirm card and checks the timer again before it acts. "Start timer" without a note opens a sheet that asks for one.
 - In German, say for example "gehe zum Posteingang", "öffne die Einstellungen", "Fokus einschalten", "Urlaubsmodus ausschalten", "bestätigen", "abbrechen", "nächster", "erledigt", "bis morgen zurückstellen", "filtern nach <Wort>", "Filter löschen", "neue Aufgabe <Titel>", "starte Timer <Notiz>", "stoppe den Timer" or "antworte an <Agent>: weiter".
 
@@ -485,7 +485,7 @@ If the microphone stops, for example when it is unplugged, the window says why a
 
 Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 
-Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front.
+Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front. While you hold the key, and only then, Beth also notices that another key went down, so it can drop the hold. It does not read or store which key or what you type.
 
 ## MCP servers
 

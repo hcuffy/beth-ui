@@ -4,7 +4,7 @@ public struct VoiceConfirmation: Equatable, Sendable {
     public enum Subject: Equatable, Sendable {
         case action(VoiceAction)
         case paletteItem(id: String, title: String)
-        case agentReply(sessionId: String)
+        case agentReply(sessionId: String, target: String, message: String)
     }
 
     public enum Input: Equatable, Sendable {
@@ -21,6 +21,14 @@ public struct VoiceConfirmation: Equatable, Sendable {
     public let utterance: Int
     public let createdAt: Date
     public internal(set) var keyedAt: Date?
+
+    public var title: String {
+        if case .agentReply(_, let target, _) = subject { "Send this to \(target)?" } else { effect }
+    }
+
+    public var detail: String? {
+        if case .agentReply(_, _, let message) = subject { message } else { nil }
+    }
 
     public var expiresAt: Date { createdAt.addingTimeInterval(Self.lifetime) }
 
