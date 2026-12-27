@@ -27,7 +27,7 @@ struct SecretDetectorFormTests {
 
     @Test(arguments: [
         "DB_PASSWORD=hunter22", "export DB_PASSWORD='hunter22'", "password: hunter22", "DB_PASSWORD=correcthorse",
-        "\"apiKey\": \"abc12345\"", "curl -u admin:hunter22 https://example.com",
+        "\"apiKey\": \"abc12345\"", "curl -u admin:" + "hunter22 https://example.com",
     ])
     func assignmentsWithSecretNamesAreSecret(text: String) {
         #expect(SecretDetector.containsSecretLikeValue(text))
