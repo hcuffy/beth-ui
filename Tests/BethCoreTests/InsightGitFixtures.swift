@@ -61,7 +61,7 @@ struct InsightGitRunnerFactory {
             switch GitInvocation.subcommand(of: request) {
             case "config":
                 return needsApproval
-                    ? CommandResult(standardOutput: "local\tcore.fsmonitor\t/bin/example\n") : CommandResult(standardOutput: "", exitCode: 1)
+                    ? CommandResult(standardOutput: "local\0core.fsmonitor\n/bin/example\0") : CommandResult(standardOutput: "", exitCode: 1)
             default:
                 return CommandResult(standardOutput: output)
             }

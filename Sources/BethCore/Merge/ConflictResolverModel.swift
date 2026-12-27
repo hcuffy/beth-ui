@@ -56,6 +56,7 @@ public final class ConflictResolverModel {
     public private(set) var operation: RepositoryOperation?
     public private(set) var labels = ConflictLabels.plain
     public private(set) var isLoading = true
+    public private(set) var refusal: String?
     public private(set) var isWorking = false
     public private(set) var statusMessage: GitActionOutcome?
     public private(set) var focusedChunk: Int?
@@ -85,6 +86,14 @@ public final class ConflictResolverModel {
         isLoading = true
         let queries = environment.service.queries
         let repository = environment.repositoryProvider()
+        refusal = await environment.service.actions.writeRefusal(path: repositoryPath)
+        guard refusal == nil else {
+            operation = nil
+            entries = []
+            selectedPath = nil
+            isLoading = false
+            return
+        }
         operation = RepositoryOperationDetector.detect(repositoryPath: repositoryPath)
         if let operation {
             let reader = ConflictContextReader(queries: queries)

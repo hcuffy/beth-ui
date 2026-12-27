@@ -1,6 +1,7 @@
 import Foundation
 
 public struct GitActionService: Sendable {
+    public var approvals: any RepositoryApprovals = NoRepositoryApprovals()
     private let runnerFactory: @Sendable (TimeInterval) -> any CommandRunner
     private let inheritedEnvironment: [String: String]
     private let pushPolicy: @Sendable () async -> GitPushPolicy
@@ -15,73 +16,122 @@ public struct GitActionService: Sendable {
         self.pushPolicy = pushPolicy
     }
 
-    public func perform(_ action: GitAction, in repository: GitRepository) async -> GitActionOutcome {
+    public func perform(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async -> GitActionOutcome {
         if let refusal = Self.refusal(for: repository) {
             return .refused(refusal)
         }
-        var pushRemote = GitRepositoryQueries.fallbackRemoteName
-        if action.pushedBranch != nil {
-            do {
-                pushRemote = try await resolvedRemote(in: repository)
-            } catch {
-                return .refused(error.message)
-            }
+        if action.isPush {
+            return await performPush(action, in: repository, confirmed: confirmation?.pushTarget)
+        }
+        if let snapshot = confirmation?.resetSnapshot, let refusal = await resetRefusal(since: snapshot, path: repository.path) {
+            return .refused(refusal)
         }
         let arguments: [String]
         do {
-            arguments = action == .push ? try await upstreamArguments(in: repository) : try action.arguments(pushRemote: pushRemote)
+            arguments = try action.arguments()
         } catch {
             return .refused(Self.message(for: error))
-        }
-        if action.isPush, let blocked = await blockedPushBranch(for: action, in: repository) {
-            return .refused(GitPushPolicy.message(for: blocked))
         }
         return await run(arguments, path: repository.path, timeout: action.timeout)
     }
 
-    public func blockedPushBranch(for action: GitAction, in repository: GitRepository) async -> String? {
-        var candidates: [String] = []
-        var remote = GitRepositoryQueries.fallbackRemoteName
-        if let branch = action.pushedBranch {
-            candidates.append(branch)
-            remote = (try? await resolvedRemote(in: repository)) ?? remote
-        } else {
-            candidates.append(repository.currentBranch)
-            if let target = await upstreamTarget(in: repository) {
-                candidates.append(target.destination)
-                remote = target.remote
-            }
+    private func performPush(_ action: GitAction, in repository: GitRepository, confirmed: GitPushTarget?) async -> GitActionOutcome {
+        let target: GitPushTarget
+        do {
+            target = try await pushTarget(for: action, in: repository)
+        } catch {
+            return .refused(error.message)
         }
-        let remoteHead = await query(["symbolic-ref", "--short", "refs/remotes/\(remote)/HEAD"], path: repository.path)
-        let remoteDefault = remoteHead.flatMap { GitPushPolicy.branchName(fromRemoteReference: $0, remote: remote) }
-        return await pushPolicy().blockedBranch(candidates: candidates, remoteDefault: remoteDefault)
+        if let confirmed, confirmed != target {
+            return .refused(GitPushTargetError.targetChanged.message)
+        }
+        if let blocked = await blockedPushBranch(for: target, path: repository.path) {
+            return .refused(GitPushPolicy.message(for: blocked))
+        }
+        let arguments: [String]
+        do {
+            arguments = action == .push ? target.arguments : try action.arguments(pushRemote: target.remote)
+        } catch {
+            return .refused(Self.message(for: error))
+        }
+        return await run(arguments, path: repository.path, timeout: action.timeout)
     }
 
-    private func resolvedRemote(in repository: GitRepository) async throws(GitRemoteError) -> String {
-        try await GitRepositoryQueries(runner: runnerFactory(GitActionTimeout.local)).resolveRemote(path: repository.path)
+    public func pushTarget(for action: GitAction, in repository: GitRepository) async throws(GitPushTargetError) -> GitPushTarget {
+        var target = try await branchTarget(for: action, in: repository)
+        let arguments = ["remote", "get-url", "--push", "--all", target.remote]
+        guard let urls = await query(arguments, path: repository.path) else { throw .unknownPushUrl(remote: target.remote) }
+        target.pushUrls = urls.split(whereSeparator: \.isNewline).map(String.init)
+        return target
     }
 
-    public func upstreamTarget(in repository: GitRepository) async -> GitPushTarget? {
-        let branch = repository.currentBranch
-        guard GitRefValidator.isValidBranchName(branch) else { return nil }
-        async let remote = query(["config", "--get", "branch.\(branch).remote"], path: repository.path)
-        async let merge = query(["config", "--get", "branch.\(branch).merge"], path: repository.path)
+    private func branchTarget(for action: GitAction, in repository: GitRepository) async throws(GitPushTargetError) -> GitPushTarget {
+        if let requested = action.pushedBranch, !GitRefValidator.isValidBranchName(requested) {
+            throw .invalidBranch(requested)
+        }
+        guard let branch = await currentBranch(path: repository.path) else { throw .noCurrentBranch }
+        guard GitRefValidator.isValidBranchName(branch) else { throw .invalidBranch(branch) }
+        guard let requested = action.pushedBranch else {
+            guard let target = await upstreamTarget(branch: branch, path: repository.path) else { throw .missingUpstream }
+            return target
+        }
+        guard requested == branch else { throw .targetChanged }
+        do {
+            return GitPushTarget(remote: try await resolvedRemote(path: repository.path), source: branch, destination: branch)
+        } catch {
+            throw .remote(error)
+        }
+    }
+
+    public func blockedPushBranch(for target: GitPushTarget, path: String) async -> String? {
+        let remoteHead = await query(["symbolic-ref", "--short", "refs/remotes/\(target.remote)/HEAD"], path: path)
+        let remoteDefault = remoteHead.flatMap { GitPushPolicy.branchName(fromRemoteReference: $0, remote: target.remote) }
+        return await pushPolicy().blockedBranch(candidates: [target.source, target.destination], remoteDefault: remoteDefault)
+    }
+
+    public func writeRefusal(path: String) async -> String? {
+        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
+        do {
+            let result = try await runnerFactory(GitActionTimeout.local).run(request)
+            guard let probe = try GitInvocation.configProbe(from: result) else { return nil }
+            return approvals.isApproved(path: path, fingerprint: probe.fingerprint)
+                ? nil : "This repository's git settings changed and can run a program. Refresh Projects and approve it first."
+        } catch {
+            return "Beth could not check this repository's git settings, so it did nothing."
+        }
+    }
+
+    public func currentBranch(path: String) async -> String? {
+        guard let reference = await query(["symbolic-ref", "--quiet", "HEAD"], path: path), reference.hasPrefix(GitPushTarget.branchPrefix)
+        else { return nil }
+        return String(reference.dropFirst(GitPushTarget.branchPrefix.count))
+    }
+
+    private func resolvedRemote(path: String) async throws(GitRemoteError) -> String {
+        try await GitRepositoryQueries(runner: runnerFactory(GitActionTimeout.local)).resolveRemote(path: path)
+    }
+
+    private func upstreamTarget(branch: String, path: String) async -> GitPushTarget? {
+        async let remote = query(["config", "--get", "branch.\(branch).remote"], path: path)
+        async let merge = query(["config", "--get", "branch.\(branch).merge"], path: path)
         return GitPushTarget.upstream(source: branch, remote: await remote, mergeReference: await merge)
     }
 
-    private func upstreamArguments(in repository: GitRepository) async throws(GitActionError) -> [String] {
-        guard let target = await upstreamTarget(in: repository) else { throw .missingUpstream }
-        return target.arguments
+    func query(_ arguments: [String], path: String) async -> String? {
+        let output = await rawOutput(arguments, path: path)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return output?.isEmpty == false ? output : nil
     }
 
-    private func query(_ arguments: [String], path: String) async -> String? {
+    func rawOutput(_ arguments: [String], path: String) async -> String? {
         let request = GitInvocation.request(arguments, path: path)
         guard let result = try? await runnerFactory(GitActionTimeout.local).run(request), result.exitCode == 0 else { return nil }
-        let output = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
-        return output.isEmpty ? nil : output
+        return result.standardOutput
     }
 
     public func run(_ arguments: [String], path: String, timeout: TimeInterval = GitActionTimeout.local) async -> GitActionOutcome {
+        if let refusal = await writeRefusal(path: path) {
+            return .refused(refusal)
+        }
         let request = GitInvocation.userRequest(arguments, path: path, inherited: inheritedEnvironment)
         do {
             let result = try await runnerFactory(timeout).run(request)
@@ -124,7 +174,7 @@ public struct GitActionService: Sendable {
         case .invalidTarget(let target): "\"\(target)\" is not a valid commit."
         case .invalidRemote(let name): "\"\(name)\" is not a valid remote name."
         case .invalidStashIndex: "That stash entry is not valid."
-        case .missingUpstream: "This branch has no upstream branch on a remote. Use Push to origin instead."
+        case .missingUpstream: GitPushTargetError.missingUpstream.message
         }
     }
 }

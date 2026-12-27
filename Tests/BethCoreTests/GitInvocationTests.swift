@@ -21,7 +21,8 @@ struct GitInvocationTests {
         let request = GitInvocation.request(["status", "--porcelain=v2"], path: "/work/alpha")
         #expect(
             request.arguments == [
-                "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat", "--no-optional-locks", "status",
+                "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat", "-c", "log.showSignature=false",
+                "--no-optional-locks", "status",
                 "--porcelain=v2",
             ])
         #expect(request.executable == "/usr/bin/git")
@@ -33,18 +34,18 @@ struct GitInvocationTests {
     }
 
     @Test func probeReadsAllScopesAndStatusIgnoresSubmodules() {
-        #expect(GitInvocation.configProbeArguments == ["config", "--show-scope", "--get-regexp", GitInvocation.configProbePattern])
+        #expect(GitInvocation.configProbeArguments == ["config", "-z", "--show-scope", "--get-regexp", GitInvocation.configProbePattern])
         #expect(!GitInvocation.configProbeArguments.contains("--local"))
         #expect(GitInvocation.statusArguments == ["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"])
     }
 
     @Test func probeDecisionDependsOnScope() throws {
-        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tfilter.x.clean /x\n")) != nil)
-        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "worktree\tfilter.x.clean /x\n")) != nil)
-        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "worktree\tinclude.path /x\n")) != nil)
+        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0filter.x.clean\n/x\0")) != nil)
+        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "worktree\0filter.x.clean\n/x\0")) != nil)
+        #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "worktree\0include.path\n/x\0")) != nil)
         #expect(
             try GitInvocation.configProbe(
-                from: CommandResult(standardOutput: "global\tfilter.lfs.clean git-lfs clean\nsystem\tfilter.lfs.smudge x\n")) == nil)
+                from: CommandResult(standardOutput: "global\0filter.lfs.clean\ngit-lfs clean\0system\0filter.lfs.smudge\nx\0")) == nil)
         #expect(try GitInvocation.configProbe(from: CommandResult(standardOutput: "", exitCode: 1)) == nil)
         #expect(throws: GitReadError.self) {
             try GitInvocation.configProbe(from: CommandResult(standardOutput: "", standardError: "boom", exitCode: 128))
@@ -52,17 +53,17 @@ struct GitInvocationTests {
     }
 
     @Test func fingerprintChangesWithValuesAndIgnoresGlobalLines() throws {
-        let base = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tfilter.x.clean /a\n")))
+        let base = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0filter.x.clean\n/a\0")))
         let withGlobal = try #require(
-            try GitInvocation.configProbe(from: CommandResult(standardOutput: "global\tfilter.lfs.clean y\nlocal\tfilter.x.clean /a\n")))
-        let changed = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tfilter.x.clean /b\n")))
+            try GitInvocation.configProbe(from: CommandResult(standardOutput: "global\0filter.lfs.clean\ny\0local\0filter.x.clean\n/a\0")))
+        let changed = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0filter.x.clean\n/b\0")))
         #expect(base == withGlobal)
         #expect(base != changed)
     }
 
     @Test func localFilterSkipsStatusAndShowsBranchesOnly() async {
         let log = RequestLog()
-        let repository = await reader(log: log, configOutput: "local\tfilter.x.clean /x\n").read(path: "/work/hostile")
+        let repository = await reader(log: log, configOutput: "local\0filter.x.clean\n/x\0").read(path: "/work/hostile")
         #expect(repository.trust == .needsApproval)
         #expect(repository.currentBranch == "main")
         #expect(repository.branches.count == 3)
@@ -71,7 +72,7 @@ struct GitInvocationTests {
     }
 
     @Test func worktreeScopedFilterAndIncludeNeedApproval() async {
-        for output in ["worktree\tfilter.x.clean /x\n", "worktree\tinclude.path /x\n", "local\tincludeif.gitdir:/x/.path /y\n"] {
+        for output in ["worktree\0filter.x.clean\n/x\0", "worktree\0include.path\n/x\0", "local\0includeif.gitdir:/x/.path\n/y\0"] {
             let log = RequestLog()
             let repository = await reader(log: log, configOutput: output).read(path: "/work/included")
             #expect(repository.trust == .needsApproval)
@@ -81,7 +82,7 @@ struct GitInvocationTests {
 
     @Test func globalFiltersDoNotNeedApproval() async {
         let log = RequestLog()
-        let repository = await reader(log: log, configOutput: "global\tfilter.lfs.clean git-lfs clean\n").read(path: "/work/lfs")
+        let repository = await reader(log: log, configOutput: "global\0filter.lfs.clean\ngit-lfs clean\0").read(path: "/work/lfs")
         #expect(repository.trust == .trusted)
         #expect(log.subcommands.contains("status"))
     }
@@ -100,7 +101,7 @@ struct GitInvocationTests {
         let suiteName = "beth-approvals-\(UUID().uuidString)"
         defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
         let approvals = UserDefaultsRepositoryApprovals(suiteName: suiteName)
-        let hostileOutput = Mutex("local\tfilter.x.clean /x\n")
+        let hostileOutput = Mutex("local\0filter.x.clean\n/x\0")
         let log = RequestLog()
         let runner = FakeCommandRunner { request in
             log.record(request)
@@ -115,9 +116,9 @@ struct GitInvocationTests {
         #expect(await reader.read(path: "/work/hostile").trust == .needsApproval)
         await reader.approve(path: "/work/hostile")
         #expect(await reader.read(path: "/work/hostile").trust == .approved)
-        hostileOutput.withLock { $0 = "local\tfilter.x.clean /changed\n" }
+        hostileOutput.withLock { $0 = "local\0filter.x.clean\n/changed\0" }
         #expect(await reader.read(path: "/work/hostile").trust == .needsApproval)
-        hostileOutput.withLock { $0 = "local\tfilter.x.clean /x\n" }
+        hostileOutput.withLock { $0 = "local\0filter.x.clean\n/x\0" }
         #expect(await reader.read(path: "/work/hostile").trust == .approved)
         reader.revoke(path: "/work/hostile")
         #expect(await reader.read(path: "/work/hostile").trust == .needsApproval)

@@ -5,7 +5,9 @@ public struct PushPreview: Sendable, Equatable {
     public let action: GitAction
     public let aheadCount: Int
     public let commits: [CommitSummary]
-    public let destination: String
+    public let target: GitPushTarget
+
+    public var destination: String { "\(target.remote)/\(target.destination)" }
 }
 
 public struct GitResetRequest: Sendable, Equatable {

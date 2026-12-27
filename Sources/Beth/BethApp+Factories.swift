@@ -57,8 +57,10 @@ extension BethApp {
     }
 
     static func makeGitActions(projectsStore: ProjectsStore, settings: AppSettings) -> GitActionsStore {
-        GitActionsStore(
-            service: GitActionService(pushPolicy: { await MainActor.run { GitPushPolicy(protectedBranches: settings.protectedBranches) } }),
+        var service = GitActionService(pushPolicy: { await MainActor.run { GitPushPolicy(protectedBranches: settings.protectedBranches) } })
+        service.approvals = UserDefaultsRepositoryApprovals()
+        return GitActionsStore(
+            service: service,
             queries: GitRepositoryQueries(runner: ProcessCommandRunner(timeout: 30)),
             onChanged: { path in await projectsStore.refreshRepository(at: path) }
         )

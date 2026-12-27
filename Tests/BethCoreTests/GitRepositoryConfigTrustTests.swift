@@ -65,8 +65,8 @@ struct GitRepositoryConfigTrustTests {
     }
 
     @Test func fingerprintChangesWhenAnApprovedValueChanges() async throws {
-        let first = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper store\n")))
-        let second = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\tcredential.helper !x\n")))
+        let first = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0credential.helper\nstore\0")))
+        let second = try #require(try GitInvocation.configProbe(from: CommandResult(standardOutput: "local\0credential.helper\n!x\0")))
         #expect(first != second)
     }
 
@@ -84,9 +84,10 @@ struct GitRepositoryConfigTrustTests {
         try FileManager.default.removeItem(atPath: marker)
         try workspace.write("changed\n", to: "a.txt", in: path)
         let repository = await workspace.repositoryModel(at: path).withTrust(.approved)
-        let pulled = await workspace.service.perform(.pull, in: repository)
+        let service = try await workspace.approvedService(for: path)
+        let pulled = await service.perform(.pull, in: repository)
         guard case .succeeded = pulled else { throw GitTestError(message: "\(pulled)") }
-        let stashed = await workspace.service.perform(.stash(StashRequest()), in: repository)
+        let stashed = await service.perform(.stash(StashRequest()), in: repository)
         guard case .succeeded = stashed else { throw GitTestError(message: "\(stashed)") }
         #expect(!FileManager.default.fileExists(atPath: marker))
     }

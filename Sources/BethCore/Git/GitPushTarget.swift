@@ -6,11 +6,13 @@ public struct GitPushTarget: Sendable, Equatable {
     public var remote: String
     public var source: String
     public var destination: String
+    public var pushUrls: [String]
 
-    public init(remote: String, source: String, destination: String) {
+    public init(remote: String, source: String, destination: String, pushUrls: [String] = []) {
         self.remote = remote
         self.source = source
         self.destination = destination
+        self.pushUrls = pushUrls
     }
 
     public var arguments: [String] {

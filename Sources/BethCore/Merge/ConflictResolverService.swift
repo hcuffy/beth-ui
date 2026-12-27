@@ -26,6 +26,9 @@ public struct ConflictResolverService: Sendable {
         guard let url = Self.safeUrl(for: file, repositoryPath: repository.path) else {
             return .refused("\"\(file)\" is outside the repository.")
         }
+        if let refusal = await actions.writeRefusal(path: repository.path) {
+            return .refused(refusal)
+        }
         let backup: URL?
         do {
             backup = try backups.backup(fileAt: url, relativePath: file, repositoryPath: repository.path)

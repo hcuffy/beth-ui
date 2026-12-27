@@ -10,12 +10,22 @@ struct ResetConfirmSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.isHard ? "Reset hard" : "Reset soft")
                 .font(.title3.weight(.semibold))
+            LabeledContent("Repository", value: repository.name)
+            if let snapshot = model.snapshot {
+                LabeledContent("Branch", value: snapshot.branch ?? "Detached HEAD")
+            }
+            if let problem = model.problem {
+                Label(problem, systemImage: "lock.fill")
+                    .foregroundStyle(.orange)
+            }
             Picker("Reset to", selection: $model.target) {
                 ForEach(model.commits) { commit in
                     Text(commit.display).tag(commit.hash)
                 }
             }
-            if model.isHard {
+            if model.problem != nil {
+                EmptyView()
+            } else if model.isHard {
                 hardWarning
             } else {
                 Text("The \(model.impact.leavingCommits.count) commit(s) after the target become staged changes. Nothing is lost.")
@@ -28,13 +38,12 @@ struct ResetConfirmSheet: View {
                 Button("Cancel", role: .cancel) { store.sheet = nil }
                     .keyboardShortcut(.cancelAction)
                 Button("Reset") {
-                    let action = model.action
                     store.sheet = nil
-                    Task { await store.run(action, in: repository) }
+                    Task { await store.confirmReset(model, in: repository) }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(model.isHard ? .red : .accentColor)
-                .disabled(model.isLoading)
+                .disabled(!model.canReset)
             }
         }
         .padding(20)
