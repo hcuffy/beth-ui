@@ -134,3 +134,50 @@ struct NestedRepositoryRiskTests {
         #expect(!FileManager.default.fileExists(atPath: marker))
     }
 }
+
+@Suite(.usesPipes)
+struct UnusualRepositoryLayoutTests {
+    @Test(arguments: ["/dev/null", "plain-file"])
+    func aHooksPathThatIsNoFolderHasNoHooks(value: String) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try workspace.write("x\n", to: "plain-file", in: path)
+        try await workspace.git(["config", "core.hooksPath", value], in: path)
+        let risk = try #require(await workspace.riskReader().risk(path: path))
+        #expect(risk.findings.map(\.title) == ["core.hookspath"])
+        let service = try await workspace.approvedService(for: path)
+        #expect(await service.writeRefusal(path: path) == nil)
+    }
+
+    @Test func aFileInPlaceOfTheHooksFolderStaysTrusted() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try FileManager.default.removeItem(atPath: path + "/.git/hooks")
+        try workspace.write("x\n", to: ".git/hooks", in: path)
+        let read = await workspace.riskReader().read(path: path)
+        #expect(read.trust == .trusted)
+        #expect(read.errorMessage == nil)
+    }
+
+    @Test func aHookThatCannotBeFollowedFailsClosed() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        let hook = path + "/.git/hooks/post-checkout"
+        try FileManager.default.createSymbolicLink(atPath: hook, withDestinationPath: hook)
+        #expect(await workspace.riskReader().read(path: path).errorMessage?.contains("hook") == true)
+    }
+
+    @Test func aNestedRepositoryWithAMissingGitFolderIsNamed() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let library = try await workspace.committedRepository("library")
+        let path = try await workspace.committedRepository()
+        try await workspace.git(["-c", "protocol.file.allow=always", "submodule", "add", library, "vendor"], in: path)
+        try FileManager.default.removeItem(atPath: path + "/.git/modules/vendor")
+        let read = await workspace.riskReader().read(path: path)
+        #expect(read.errorMessage?.contains("nested repository vendor") == true)
+    }
+}

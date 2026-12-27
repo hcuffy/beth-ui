@@ -6,9 +6,8 @@ enum SecretAssignment {
     private static let placeholderStarts: Set<Character> = ["$", "<", "{", "%", "*", "=", ":", "(", "["]
 
     private static let passwordNames = ["password", "passwd", "passphrase", "pwd", "secret"]
-    private static let placeholderWords: Set<String> = [
-        "required", "optional", "redacted", "password", "yourpassword", "undefined", "placeholder", "hereyourpassword",
-    ]
+    private static let describingWords = ["password", "passwd", "passphrase", "secret", "token"]
+    private static let minimumPassphraseCount = 16
 
     static func isPresent(in line: Substring) -> Bool {
         let characters = Array(line)
@@ -48,7 +47,8 @@ enum SecretAssignment {
 
     private static func isPassphrase(_ value: String, assignedTo name: String) -> Bool {
         let lowered = name.lowercased()
-        guard passwordNames.contains(where: lowered.hasSuffix), !placeholderWords.contains(value) else { return false }
+        guard passwordNames.contains(where: lowered.hasSuffix), value.count >= minimumPassphraseCount else { return false }
+        guard !describingWords.contains(where: value.contains) else { return false }
         return value.allSatisfy { $0.isLetter && $0.isLowercase }
     }
 }

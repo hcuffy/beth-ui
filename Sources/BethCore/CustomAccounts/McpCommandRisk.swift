@@ -6,6 +6,7 @@ public enum McpCommandRisk {
     ]
     private static let dangerousPrefixes = ["DYLD_", "NPM_CONFIG_"]
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish"]
+    private static let subcommands: [String: Set<String>] = ["deno": ["eval"], "npm": ["exec", "x"]]
     private static let javaScriptFlags: Set<String> = ["-e", "-p", "-pe", "-r", "--eval", "--print", "--require", "--import"]
 
     public static func warnings(command: String, arguments: [String], environmentNames: [String]) -> [String] {
@@ -20,12 +21,31 @@ public enum McpCommandRisk {
     }
 
     private static func inlineCodeFlags(_ tokens: [String]) -> [String] {
-        for (index, token) in tokens.enumerated() {
-            let name = URL(fileURLWithPath: token).lastPathComponent.lowercased()
-            if let isFlag = inlineCodeRule(for: name) { return tokens.dropFirst(index + 1).filter(isFlag) }
+        tokens.indices.flatMap { index in
+            let name = URL(fileURLWithPath: tokens[index]).lastPathComponent.lowercased()
+            guard let isFlag = inlineCodeRule(for: name) else { return [String]() }
+            return options(of: name, in: tokens.dropFirst(index + 1)).filter(isFlag)
         }
-        return []
     }
+
+    private static func options(of name: String, in tokens: ArraySlice<String>) -> [String] {
+        var options: [String] = []
+        var previous = ""
+        for token in tokens {
+            let isValue = isNode(name) && javaScriptFlags.contains(previous)
+            let followsFlag = previous.hasPrefix("-") && !previous.contains("=")
+            let isScript = !token.hasPrefix("-") && (!followsFlag || token.wholeMatch(of: scriptName) != nil)
+            if !isValue && (token == "--" || (isScript && !(subcommands[name]?.contains(token) ?? false))) { break }
+            if name.hasPrefix("python") && token == "-m" { break }
+            if !isValue { options.append(token) }
+            previous = token
+        }
+        return options
+    }
+
+    private static var scriptName: Regex<(Substring, Substring)> { /.*\.(js|mjs|cjs|ts|mts|py|rb|pl|php|sh)/ }
+
+    private static func isNode(_ name: String) -> Bool { ["node", "nodejs", "bun"].contains(name) }
 
     private static func inlineCodeRule(for name: String) -> ((String) -> Bool)? {
         if shells.contains(name) { return { $0.wholeMatch(of: /-[A-Za-z]{0,3}c/) != nil } }

@@ -14,6 +14,8 @@ struct McpCommandRiskTests {
 
     @Test(arguments: [
         ["node", "-e", "x"], ["/usr/bin/python3", "-c", "x"], ["sh", "-lc", "x"], ["env", "perl", "-e", "x"], ["node", "--eval=x"],
+        ["npx", "node", "-e", "x"], ["npm", "exec", "--", "node", "-e", "x"],
+        ["node", "--require", "./a.js", "-e", "x"],
         ["python3", "-cimport os"], ["perl", "-eprint 1"], ["php", "-r", "x"], ["deno", "eval", "x"], ["npx", "-c", "x"],
         ["node", "-r", "./x.js"], ["node", "--require=./x.js"], ["node", "--import", "./x.js"],
     ])
@@ -23,7 +25,9 @@ struct McpCommandRiskTests {
 
     @Test(arguments: [
         ["docker", "run", "-e", "NAME"], ["node", "server.js", "--config", "a"], ["npx", "-y", "package"], ["perl", "-MData::Dumper", "a.pl"],
-        ["python3", "-m", "server"],
+        ["python3", "-m", "server"], ["node", "server.js", "-p", "3000"], ["node", "--inspect", "server.js", "-p", "3000"],
+        ["node", "server", "-p", "3000"], ["python3", "-m", "server", "-c", "x"], ["python3", "server.py", "-c", "x"],
+        ["npm", "exec", "package", "-c", "x"],
     ])
     func ordinaryCommandsDoNotWarn(tokens: [String]) {
         let warnings = McpCommandRisk.warnings(command: tokens[0], arguments: Array(tokens.dropFirst()), environmentNames: ["HOME"])

@@ -35,7 +35,8 @@ struct SecretDetectorFormTests {
     }
 
     @Test(arguments: [
-        "DB_HOST=database1", "password: \"\"", "password: <redacted>", "password: required", "password = passwordField", "let token: TokenType",
+        "DB_HOST=database1", "password = currentpassword", "pwd=workspace", "secret: kubernetes", "password = confirmationpassword", "password: \"\"",
+        "password: <redacted>", "password: required", "password = passwordField", "let token: TokenType",
         "sessionKey = makeKey(for: 1)", "PASSWORD=${DB_PASSWORD}", "password: <your-password>",
         "if password == expected1", "case Token::variant12", "author: Someone", "docker run -u 1000:1000 image",
     ])

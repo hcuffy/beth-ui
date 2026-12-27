@@ -16,8 +16,8 @@ extension GitAction {
 
     public func arguments(pushRemote: String) throws(GitActionError) -> [String] {
         switch self {
-        case .pull: return ["pull", "--ff-only"]
-        case .pullRebase: return ["pull", "--rebase"]
+        case .pull: return ["pull", "--no-autostash", "--ff-only"]
+        case .pullRebase: return ["pull", "--no-autostash", "--rebase"]
         case .push: throw .missingUpstream
         case .pushToOrigin(let branch):
             guard GitRefValidator.isValidBranchName(branch) else { throw .invalidBranch(branch) }
@@ -48,6 +48,13 @@ extension GitAction {
             let branch = try Self.newBranch(request.branch)
             let base = try Self.remoteReference(request.defaultBranch, remote: request.remote)
             return ["worktree", "add", "--no-track", "-b", branch, "--end-of-options", request.path, base]
+        }
+    }
+
+    var needsIncomingCheck: Bool {
+        switch self {
+        case .continueOperation, .abortOperation: true
+        default: !incomingRevisions.isEmpty
         }
     }
 

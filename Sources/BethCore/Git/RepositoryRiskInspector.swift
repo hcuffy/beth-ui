@@ -45,6 +45,7 @@ struct RepositoryRiskInspector: Sendable {
         guard scan.depth <= Self.maximumDepth else {
             throw GitReadError.commandFailed("Nested repositories are too deep for Beth to check: \(target.location)")
         }
+        try await checkOpens(target)
         let request = GitInvocation.request(GitInvocation.configProbeArguments, path: target.path)
         let probe = try GitInvocation.configProbe(from: await execute(request))
         if let probe { addConfig(try await relevant(probe.entries, in: target), of: target, into: &scan) }
@@ -53,6 +54,15 @@ struct RepositoryRiskInspector: Sendable {
             scan.depth += 1
             try await inspect(target.nested(name), into: &scan)
             scan.depth -= 1
+        }
+    }
+
+    private func checkOpens(_ target: Target) async throws {
+        guard !target.location.isEmpty else { return }
+        let result = try await execute(GitInvocation.request(["rev-parse", "--git-dir"], path: target.path))
+        guard result.exitCode == 0 else {
+            throw GitReadError.commandFailed(
+                "git cannot open the nested repository \(target.location). Its .git may point to a folder that is missing.")
         }
     }
 
@@ -82,13 +92,6 @@ struct RepositoryRiskInspector: Sendable {
         if target.location.isEmpty { scan.rootConfigFingerprint = fingerprint }
         scan.parts.append("config\0\(target.location)\0\(fingerprint)")
         scan.findings += entries.map { .config($0, location: target.location) }
-    }
-
-    private static func isOwnWorktree(_ entry: GitConfigEntry, path: String, gitDirectory: String) -> Bool {
-        guard entry.key == "core.worktree" else { return false }
-        let base = URL(fileURLWithPath: gitDirectory, isDirectory: true)
-        let target = URL(fileURLWithPath: entry.value, relativeTo: base).resolvingSymlinksInPath().path
-        return target == URL(fileURLWithPath: path).resolvingSymlinksInPath().path
     }
 
     private func addHooks(of target: Target, commonDirectory: String, into scan: inout Scan) async throws {
