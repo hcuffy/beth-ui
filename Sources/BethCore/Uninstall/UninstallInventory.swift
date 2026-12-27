@@ -25,6 +25,15 @@ public struct UninstallInventory: Sendable {
         }
     }
 
+    public func unreadableConfigs() -> [ConfigDirectory] {
+        let installer = hooksInstaller
+        return SessionDiscovery(homeDirectory: environment.homeDirectory).configDirectories().filter { config in
+            if case .unreadable = installer.state(of: config) { return true }
+            let path = config.settingsPath
+            return FileManager.default.fileExists(atPath: path) && FileManager.default.contents(atPath: path) == nil
+        }
+    }
+
     public func commandLinkIsBeths() -> Bool {
         let path = environment.commandLinkPath
         guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return false }
@@ -34,12 +43,9 @@ public struct UninstallInventory: Sendable {
     public func items() -> [UninstallItem] {
         var items: [UninstallItem] = []
         let configs = configsWithBethHooks()
-        if !configs.isEmpty {
-            items.append(
-                UninstallItem(
-                    kind: .claudeHooks, title: "Beth's hooks in Claude Code settings",
-                    detail: "Only Beth's hook entries are removed. Other settings and hooks stay. A .beth-backup- copy is saved next to each file.",
-                    paths: configs.map(\.settingsPath)))
+        let unreadable = unreadableConfigs()
+        if !configs.isEmpty || !unreadable.isEmpty {
+            items.append(hooksItem(configs: configs, unreadable: unreadable))
         }
         if system.isLoginItemEnabled() {
             items.append(UninstallItem(kind: .loginItem, title: "Launch at login", detail: "Beth no longer starts when you log in."))
@@ -62,6 +68,16 @@ public struct UninstallInventory: Sendable {
                 detail: "Resets Beth's calendar, microphone and speech recognition permissions in System Settings."))
         items += fileItems()
         return items
+    }
+
+    private func hooksItem(configs: [ConfigDirectory], unreadable: [ConfigDirectory]) -> UninstallItem {
+        var detail = "Only Beth's hook entries are removed. Other settings and hooks stay. A .beth-backup- copy is saved next to each file."
+        if !unreadable.isEmpty {
+            detail += " Beth cannot read: \(unreadable.map(\.settingsPath).joined(separator: ", ")). Fix it, or uncheck this item."
+        }
+        return UninstallItem(
+            kind: .claudeHooks, title: "Beth's hooks in Claude Code settings", detail: detail,
+            paths: (configs + unreadable).map(\.settingsPath))
     }
 
     private func fileItems() -> [UninstallItem] {

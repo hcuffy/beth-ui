@@ -6,6 +6,9 @@ public enum ConflictDocumentKind: Sendable, Equatable {
     case oversized
     case deletedByUs
     case deletedByThem
+    case symbolicLink
+    case submodule
+    case unreadable
 }
 
 public struct ConflictDocument: Sendable, Equatable {
@@ -28,6 +31,13 @@ public struct ConflictDocument: Sendable, Equatable {
 
     public var isMergeable: Bool { kind == .text }
 
+    public var isWholeFileOnly: Bool {
+        switch kind {
+        case .binary, .oversized, .symbolicLink, .submodule: true
+        case .text, .deletedByUs, .deletedByThem, .unreadable: false
+        }
+    }
+
     public static func isBinary(_ text: String) -> Bool {
         text.utf8.prefix(binaryProbeBytes).contains(0)
     }
@@ -47,24 +57,44 @@ public struct ConflictDocumentLoader: Sendable {
         case .bothModified, .bothAdded:
             break
         }
-        for stage in [1, 2, 3] {
+        if file.hasStage(mode: UnmergedStage.submoduleMode) {
+            return ConflictDocument(path: file.path, kind: .submodule)
+        }
+        if file.hasStage(mode: UnmergedStage.symbolicLinkMode) {
+            return ConflictDocument(path: file.path, kind: .symbolicLink)
+        }
+        return await loadText(file, repositoryPath: repositoryPath)
+    }
+
+    private func loadText(_ file: UnmergedFile, repositoryPath: String) async -> ConflictDocument {
+        for stage in file.stages.keys {
             if let size = await queries.stageSize(path: repositoryPath, stage: stage, file: file.path), size > ConflictDocument.maximumTextBytes {
                 return ConflictDocument(path: file.path, kind: .oversized)
             }
         }
-        let base = file.kind == .bothAdded ? "" : await queries.stageContents(path: repositoryPath, stage: 1, file: file.path) ?? ""
-        let ours = await queries.stageContents(path: repositoryPath, stage: 2, file: file.path) ?? ""
-        let theirs = await queries.stageContents(path: repositoryPath, stage: 3, file: file.path) ?? ""
-        if [base, ours, theirs].contains(where: ConflictDocument.isBinary) {
-            return ConflictDocument(path: file.path, kind: .binary)
+        var texts: [Int: String] = [:]
+        for stage in file.stages.keys.sorted() {
+            guard let data = await queries.stageContents(path: repositoryPath, stage: stage, file: file.path) else {
+                return ConflictDocument(path: file.path, kind: .unreadable)
+            }
+            guard let text = String(validating: data, as: UTF8.self), !ConflictDocument.isBinary(text) else {
+                return ConflictDocument(path: file.path, kind: .binary)
+            }
+            texts[stage] = text
         }
-        return ConflictDocument(path: file.path, kind: .text, base: base, ours: ours, theirs: theirs)
+        return ConflictDocument(path: file.path, kind: .text, base: texts[1] ?? "", ours: texts[2] ?? "", theirs: texts[3] ?? "")
     }
 
     private func loadDeleteModify(_ file: UnmergedFile, repositoryPath: String) async -> ConflictDocument {
         let survivingStage = file.kind == .deletedByUs ? 3 : 2
         let kind: ConflictDocumentKind = file.kind == .deletedByUs ? .deletedByUs : .deletedByThem
-        let contents = await queries.stageContents(path: repositoryPath, stage: survivingStage, file: file.path) ?? ""
+        guard file.stages[survivingStage]?.mode != UnmergedStage.submoduleMode else {
+            return ConflictDocument(path: file.path, kind: kind)
+        }
+        guard let data = await queries.stageContents(path: repositoryPath, stage: survivingStage, file: file.path) else {
+            return ConflictDocument(path: file.path, kind: .unreadable)
+        }
+        let contents = String(validating: data, as: UTF8.self) ?? ""
         return ConflictDocument(
             path: file.path, kind: kind, ours: survivingStage == 2 ? contents : "", theirs: survivingStage == 3 ? contents : "")
     }

@@ -79,6 +79,7 @@ extension GitAction {
 
 extension GitInvocation {
     public static let defaultSshCommand = "ssh -o BatchMode=yes"
+    public static let writeSafetyArguments = ["-c", "core.pager=cat", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false"]
 
     public static func userEnvironment(inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         let existing = inherited["GIT_SSH_COMMAND"]
@@ -97,7 +98,7 @@ extension GitInvocation {
         -> CommandRequest
     {
         var request = CommandRequest(
-            executable: executable, arguments: ["-c", "core.pager=cat", "-c", "core.fsmonitor=false"] + arguments, workingDirectory: path)
+            executable: executable, arguments: writeSafetyArguments + arguments, workingDirectory: path)
         request.environmentOverrides = userEnvironment(inherited: inherited)
         return request
     }

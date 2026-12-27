@@ -29,6 +29,9 @@ public struct ConflictResolverService: Sendable {
         if let refusal = await actions.writeRefusal(path: repository.path) {
             return .refused(refusal)
         }
+        guard !Self.isSymbolicLink(url) else {
+            return .refused("\"\(file)\" is a symbolic link, so Beth will not write through it.")
+        }
         let backup: URL?
         do {
             backup = try backups.backup(fileAt: url, relativePath: file, repositoryPath: repository.path)
@@ -49,11 +52,17 @@ public struct ConflictResolverService: Sendable {
         if let refusal = GitActionService.refusal(for: repository) {
             return .refused(refusal)
         }
-        guard Self.safeUrl(for: file, repositoryPath: repository.path) != nil else {
+        guard Self.location(of: file, repositoryPath: repository.path) != nil else {
             return .refused("\"\(file)\" is outside the repository.")
         }
         if choice == .delete {
             return await actions.run(Self.literal + ["rm", "--", file], path: repository.path)
+        }
+        guard let conflict = await queries.unmergedFiles(path: repository.path).first(where: { $0.path == file }) else {
+            return .refused("Beth could not find the conflict for \"\(file)\", so it did nothing.")
+        }
+        if let stage = conflict.stages[choice == .useOurs ? 2 : 3], stage.mode == UnmergedStage.submoduleMode {
+            return await actions.run(["update-index", "--add", "--cacheinfo", "\(stage.mode),\(stage.object),\(file)"], path: repository.path)
         }
         let side = choice == .useOurs ? "--ours" : "--theirs"
         let checkout = await actions.run(Self.literal + ["checkout", side, "--", file], path: repository.path)
@@ -66,19 +75,30 @@ public struct ConflictResolverService: Sendable {
     }
 
     public static func safeUrl(for file: String, repositoryPath: String) -> URL? {
+        guard let location = location(of: file, repositoryPath: repositoryPath) else { return nil }
+        guard isSymbolicLink(location) || FileManager.default.fileExists(atPath: location.path) else { return location }
+        let root = root(repositoryPath)
+        let resolved = location.resolvingSymlinksInPath().standardizedFileURL
+        return isInside(resolved, root: root) && resolved.path != root.path ? location : nil
+    }
+
+    private static func location(of file: String, repositoryPath: String) -> URL? {
         let components = file.split(separator: "/", omittingEmptySubsequences: false)
         guard !file.isEmpty, !file.hasPrefix("/"), !components.contains(where: { [".", "..", ""].contains($0) || $0.lowercased() == ".git" })
         else { return nil }
-        let manager = FileManager.default
-        let root = URL(fileURLWithPath: repositoryPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
+        let root = root(repositoryPath)
         let candidate = root.appendingPathComponent(file).standardizedFileURL
         let parent = candidate.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
         guard isInside(parent, root: root) else { return nil }
-        let resolvedParent = parent.appendingPathComponent(candidate.lastPathComponent)
-        let isSymbolicLink = (try? manager.destinationOfSymbolicLink(atPath: resolvedParent.path)) != nil
-        guard isSymbolicLink || manager.fileExists(atPath: resolvedParent.path) else { return resolvedParent }
-        let resolved = resolvedParent.resolvingSymlinksInPath().standardizedFileURL
-        return isInside(resolved, root: root) && resolved.path != root.path ? resolved : nil
+        return parent.appendingPathComponent(candidate.lastPathComponent)
+    }
+
+    private static func root(_ repositoryPath: String) -> URL {
+        URL(fileURLWithPath: repositoryPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
+    }
+
+    private static func isSymbolicLink(_ url: URL) -> Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil
     }
 
     private static func isInside(_ url: URL, root: URL) -> Bool {

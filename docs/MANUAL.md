@@ -231,7 +231,7 @@ Git actions, once the repository is approved:
 - Pull with rebase
 - Push, or push and set the upstream if none is set
 - Stash your uncommitted changes (this sets them aside for later)
-- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit or the list of changed files changes while it is open, Beth resets nothing.
+- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit, the list of changed files or their content changes while it is open, Beth resets nothing.
 
 You can also use these git actions from the right-click menu on a project in the list.
 

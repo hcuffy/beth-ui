@@ -48,7 +48,7 @@ actor McpStdioTransport: McpTransport {
             }
             collector.consumeError(data)
         }
-        process.terminationHandler = { children.remove($0.processIdentifier) }
+        process.terminationHandler = { children.removeIfExited($0.processIdentifier) }
         do {
             try process.run()
         } catch {
@@ -56,7 +56,7 @@ actor McpStdioTransport: McpTransport {
             throw .launchFailed(error.localizedDescription)
         }
         children.insert(process.processIdentifier)
-        if !process.isRunning { children.remove(process.processIdentifier) }
+        if !process.isRunning { children.removeIfExited(process.processIdentifier) }
         try? standardOutput.fileHandleForWriting.close()
         try? standardError.fileHandleForWriting.close()
         try? standardInput.fileHandleForReading.close()
@@ -115,17 +115,18 @@ actor McpStdioTransport: McpTransport {
     }
 
     private func terminateThenKill() async {
-        guard process.isRunning else { return }
-        process.terminate()
+        let identifier = process.processIdentifier
+        guard ProcessGroup.isAlive(identifier) else { return }
+        ProcessGroup.signal(identifier, SIGTERM)
         if await !waitForExit(Self.terminateWait) {
-            kill(process.processIdentifier, SIGKILL)
+            ProcessGroup.signal(identifier, SIGKILL)
             _ = await waitForExit(Self.terminateWait)
         }
     }
 
     private func waitForExit(_ limit: Duration) async -> Bool {
         let deadline = ContinuousClock.now + limit
-        while process.isRunning {
+        while process.isRunning || ProcessGroup.isAlive(process.processIdentifier) {
             if ContinuousClock.now >= deadline { return false }
             try? await Task.sleep(for: .milliseconds(20))
         }

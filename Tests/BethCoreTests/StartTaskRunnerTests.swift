@@ -56,7 +56,7 @@ struct StartTaskRunnerTests {
                     : CommandResult(standardOutput: "", exitCode: 1)
             }
             if arguments.contains("rev-parse") { return CommandResult(standardOutput: "", exitCode: 1) }
-            log.add(arguments.dropFirst(4).joined(separator: " "))
+            log.add(arguments.dropFirst(GitInvocation.writeSafetyArguments.count).joined(separator: " "))
             return CommandResult(standardOutput: "", standardError: switchExit == 0 ? "" : "fatal: failed", exitCode: switchExit)
         }
         let dependencies = StartTaskRunnerDependencies(

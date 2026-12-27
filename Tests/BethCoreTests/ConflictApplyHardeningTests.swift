@@ -24,7 +24,7 @@ struct ConflictApplyHardeningTests {
         try FileManager.default.createSymbolicLink(atPath: repository + "/out.txt", withDestinationPath: "../outside.txt")
         try FileManager.default.createSymbolicLink(atPath: repository + "/in.txt", withDestinationPath: "real.txt")
         #expect(ConflictResolverService.safeUrl(for: "out.txt", repositoryPath: repository) == nil)
-        #expect(ConflictResolverService.safeUrl(for: "in.txt", repositoryPath: repository)?.lastPathComponent == "real.txt")
+        #expect(ConflictResolverService.safeUrl(for: "in.txt", repositoryPath: repository)?.lastPathComponent == "in.txt")
         #expect(ConflictResolverService.safeUrl(for: ".git/config", repositoryPath: repository) == nil)
         #expect(ConflictResolverService.safeUrl(for: "new/dir/file.txt", repositoryPath: repository) != nil)
     }

@@ -59,6 +59,39 @@ struct GitResetSnapshotTests {
         #expect(try workspace.read("b.txt", in: fixture.path) == "late\n")
     }
 
+    @Test(arguments: [false, true])
+    func aFurtherEditToAChangedFileRefuses(isUntracked: Bool) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let file = isUntracked ? "new.txt" : "a.txt"
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "a.txt", text: "1\n", in: path)
+        try workspace.write("dirty\n", to: file, in: path)
+        let service = workspace.service
+        let before = try await service.resetSnapshot(path: path)
+        #expect(try await service.resetSnapshot(path: path) == before)
+        try workspace.write("dirty and more\n", to: file, in: path)
+        let after = try await service.resetSnapshot(path: path)
+        #expect(after.dirtyFiles == before.dirtyFiles)
+        #expect(before.refusal(comparedWith: after) != nil)
+    }
+
+    @Test func aStagedContentChangeRefuses() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.commit("One", file: "a.txt", text: "1\n", in: path)
+        try workspace.write("staged\n", to: "a.txt", in: path)
+        try await workspace.git(["add", "a.txt"], in: path)
+        try workspace.write("worktree\n", to: "a.txt", in: path)
+        let before = try await workspace.service.resetSnapshot(path: path)
+        try workspace.write("other\n", to: "a.txt", in: path)
+        try await workspace.git(["add", "a.txt"], in: path)
+        try workspace.write("worktree\n", to: "a.txt", in: path)
+        let after = try await workspace.service.resetSnapshot(path: path)
+        #expect(before.refusal(comparedWith: after) != nil)
+    }
+
     @Test func eachDifferenceHasARefusal() {
         let base = GitResetSnapshot(head: "aaaa", branch: "main", dirtyFiles: [" M a"])
         #expect(base.refusal(comparedWith: base) == nil)

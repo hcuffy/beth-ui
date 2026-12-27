@@ -61,17 +61,21 @@ public struct GitRepositoryQueries: Sendable {
         await output(["cat-file", "-s", ":\(stage):\(file)"], path: path).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    public func stageContents(path: String, stage: Int, file: String) async -> String? {
-        await output(["show", ":\(stage):\(file)"], path: path)
+    public func stageContents(path: String, stage: Int, file: String) async -> Data? {
+        await successfulResult(["show", ":\(stage):\(file)"], path: path)?.standardOutputData
     }
 
     func output(_ arguments: [String], path: String) async -> String? {
+        await successfulResult(arguments, path: path)?.standardOutput
+    }
+
+    private func successfulResult(_ arguments: [String], path: String) async -> CommandResult? {
         let request = GitInvocation.request(arguments, path: path)
         let runner = runner
         let result = try? await limiter.withPermit {
             try await runner.run(request)
         }
         guard let result, result.exitCode == 0 else { return nil }
-        return result.standardOutput
+        return result
     }
 }

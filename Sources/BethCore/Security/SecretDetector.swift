@@ -16,6 +16,7 @@ public enum SecretDetector {
         "--token", "--api-key", "--apikey", "--api_key", "--key", "--secret", "--password", "--pass", "--passwd", "--auth", "--auth-token",
         "--access-token", "--bearer", "--client-secret", "--private-key", "--cookie", "--session", "--pat",
     ]
+    private static let headerFlags: Set<String> = ["--header", "-H"]
     private static let secretFileSuffixes = [
         ".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".tfvars", ".tfstate", ".kdbx", ".asc", ".gpg", ".ppk", ".der", ".crt",
     ]
@@ -80,9 +81,25 @@ public enum SecretDetector {
             } else if secretFlags.contains(lowered), index + 1 < arguments.count {
                 indices.insert(index + 1)
             }
-            if isSecretLikeValue(argument) { indices.insert(index) }
+            if headerFlags.contains(argument), index + 1 < arguments.count, isSecretHeader(arguments[index + 1]) {
+                indices.insert(index + 1)
+            }
+            if isSecretHeaderAssignment(argument) || isSecretLikeValue(argument) || containsSecretLikeValue(argument) {
+                indices.insert(index)
+            }
         }
         return indices
+    }
+
+    private static func isSecretHeaderAssignment(_ argument: String) -> Bool {
+        let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
+        return parts.count == 2 && headerFlags.contains(parts[0]) && isSecretHeader(parts[1])
+    }
+
+    private static func isSecretHeader(_ header: String) -> Bool {
+        let parts = header.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count == 2, !parts[1].isEmpty else { return false }
+        return isSecretLikeName(parts[0]) || isSecretLikeValue(parts[1])
     }
 
     private static func hasEmbeddedCredentials(_ value: String) -> Bool {

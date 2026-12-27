@@ -18,6 +18,10 @@ public struct Uninstaller: Sendable {
                 report.removed.append(item.kind)
             } else {
                 report.failures += failures.map { UninstallFailure(title: item.title, message: $0) }
+                if item.kind == .claudeHooks {
+                    report.isStopped = true
+                    return report
+                }
             }
         }
         moveApplicationToTrash(report: &report)
@@ -52,7 +56,7 @@ public struct Uninstaller: Sendable {
     private func removeClaudeHooks() -> [String] {
         let inventory = UninstallInventory(environment: environment, system: system)
         let installer = inventory.hooksInstaller
-        var failures: [String] = []
+        var failures = inventory.unreadableConfigs().map { "\($0.settingsPath): Beth cannot read this file. Fix it or uncheck this item." }
         for config in inventory.configsWithBethHooks() {
             do {
                 try installer.apply(try installer.preview(.remove, for: config))
