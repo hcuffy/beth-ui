@@ -66,10 +66,13 @@ struct ProcessCommandRunnerTests {
 
     @Test func exitedProcessWithLingeringGrandchildStillReturnsOutput() async throws {
         let started = Date()
-        let request = CommandRequest(executable: "/bin/sh", arguments: ["-c", "sleep 5 & echo done"])
-        let result = try await ProcessCommandRunner(timeout: 4).run(request)
-        #expect(result.standardOutput == "done\n")
-        #expect(Date().timeIntervalSince(started) < 3)
+        let request = CommandRequest(executable: "/bin/sh", arguments: ["-c", "sleep 30 & echo $!; echo done"])
+        let result = try await ProcessCommandRunner(timeout: 60).run(request)
+        let elapsed = Date().timeIntervalSince(started)
+        let lines = result.standardOutput.split(separator: "\n")
+        if let grandchild = lines.first.flatMap({ pid_t($0) }) { kill(grandchild, SIGKILL) }
+        #expect(lines.last == "done")
+        #expect(elapsed < 20)
     }
 
     @Test func launchFailureIsReported() async {

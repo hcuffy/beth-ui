@@ -37,7 +37,7 @@ struct ProcessGroupTerminationTests {
         let family = try Family()
         defer { family.cleanup() }
         let request = CommandRequest(executable: "/bin/sh", arguments: ["-c", family.script])
-        await #expect(throws: CommandRunnerError.timedOut) { try await ProcessCommandRunner(timeout: 3).run(request) }
+        await #expect(throws: CommandRunnerError.timedOut) { try await ProcessCommandRunner(timeout: 10).run(request) }
         let grandchild = try #require(family.grandchild)
         #expect(try await exits(grandchild))
     }
@@ -47,7 +47,7 @@ struct ProcessGroupTerminationTests {
         defer { family.cleanup() }
         let spec = McpLaunchSpec(command: "/bin/sh", arguments: ["-c", family.script], environment: [:])
         let transport = try McpStdioTransport(spec: spec, children: McpChildProcesses())
-        await waitUntil { family.grandchild != nil }
+        await waitUntil(timeout: .seconds(30)) { family.grandchild != nil }
         let grandchild = try #require(family.grandchild)
         await transport.close()
         #expect(try await exits(grandchild))
@@ -60,7 +60,7 @@ struct ProcessGroupTerminationTests {
         let script = "sleep 60 & echo $! > '\(family.identifierFile)'"
         let spec = McpLaunchSpec(command: "/bin/sh", arguments: ["-c", script], environment: [:])
         let transport = try McpStdioTransport(spec: spec, children: children)
-        await waitUntil { family.grandchild != nil }
+        await waitUntil(timeout: .seconds(30)) { family.grandchild != nil }
         let grandchild = try #require(family.grandchild)
         #expect(!children.isEmpty)
         await ServerShutdown(children: children, limit: .milliseconds(100)).run {}

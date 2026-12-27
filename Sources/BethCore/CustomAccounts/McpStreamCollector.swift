@@ -21,6 +21,7 @@ final class McpStreamCollector: Sendable {
 
     static let notificationCapacity = 64
     private static let errorDrainGraceSeconds = 1.0
+    private static let failedWriteGraceSeconds = 5.0
 
     private let continuation: AsyncStream<Line>.Continuation
     private let state = Mutex(State())
@@ -117,7 +118,7 @@ final class McpStreamCollector: Sendable {
 
     func waitForErrorEnd() async {
         let timer = Task { [continuation = errorEnd.continuation] in
-            try? await Task.sleep(for: .seconds(Self.errorDrainGraceSeconds))
+            try? await Task.sleep(for: .seconds(Self.failedWriteGraceSeconds))
             continuation.finish()
         }
         for await _ in errorEnd.stream {}
