@@ -65,6 +65,10 @@ public final class SlackStore {
         supervisor.health(of: .slack).isFaulted || supervisor.isProbing(.slack)
     }
 
+    public func handleWake() {
+        poller.wake()
+    }
+
     public func load() {
         guard !isLoaded else { return }
         isLoaded = true

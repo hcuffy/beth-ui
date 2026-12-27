@@ -27,7 +27,6 @@ final class AppModel {
     var isPaletteVisible = false
     var paletteAfterDismiss: (@MainActor () -> Void)?
     var paletteSeed: PaletteSeed?
-    var pendingVoiceCommand: String?
     var pendingVoiceControlUtterance: VoiceUtterance?
     var pendingAgentReply: PendingAgentReply?
     var agentReplySendRequest = 0

@@ -23,6 +23,14 @@ struct PaletteContext {
     let insightStore: InsightStore
     let openSettings: () -> Void
 
+    var reveal: @MainActor () -> Void = {}
+
+    func revealing(with reveal: @escaping @MainActor () -> Void) -> PaletteContext {
+        var copy = self
+        copy.reveal = reveal
+        return copy
+    }
+
     var services: ConnectedServices { connectionStatus.services }
 
     var askDirectory: String { opener.askDirectory }

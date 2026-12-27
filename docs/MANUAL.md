@@ -40,6 +40,8 @@ That builds the app, copies it to `~/Applications/Beth.app`, and opens it. To ma
 
 ### Quit and remove
 
+On a small screen, the menu bar panel scrolls its sections and keeps its buttons in view.
+
 To quit, use Quit in the menu bar panel, or the Beth app menu, or press ⌘Q. Quitting takes a few seconds at most. An MCP server that does not stop in time is force-stopped.
 
 To remove Beth, use Settings → General → Uninstall…, or quit it and delete `Beth.app`. Your tokens stay in Keychain Access, in the single `beth.vault` item, until you delete it. See [Settings, accounts and secrets](#settings-accounts-and-secrets).
@@ -399,19 +401,21 @@ If Beth cannot read its file of local tasks or of Inbox choices (done and snooze
 
 ## Quiet hours
 
-In Settings → Notifications, turn on "Quiet hours (no notifications)" and pick a start and end time. The default is 22:00 to 7:00. During quiet hours Beth sends no Slack, task, agent or remote connector notifications. Everything still shows up in the Inbox.
+In Settings → Notifications, turn on "Quiet hours (no notifications)" and pick a start and end time. The default is 22:00 to 7:00. During quiet hours Beth sends no Slack, task or agent notifications. Everything still shows up in the Inbox.
 
-A remote connector request that needs your approval cannot be shown during quiet hours, so Beth refuses it right away and does nothing.
+A remote connector request that needs your approval still notifies during quiet hours and while muted, because it waits for your answer. A macOS Focus can still hide it.
 
 ### Mute now
 
-Click "Mute notifications" at the bottom of the menu bar popup and pick "For 1 hour", "For 4 hours" or "Until I turn it off". Beth then sends no notifications and speaks no alerts, like quiet hours. Items still show up in the Inbox. The button changes to "Unmute" and shows when the mute ends. Click it to turn notifications back on. The mute stays when you restart Beth.
+Click "Mute notifications" at the bottom of the menu bar popup and pick "For 1 hour", "For 4 hours" or "Until I turn it off". Beth then sends no notifications and speaks no alerts, like quiet hours. Remote connector approval requests still notify. Items still show up in the Inbox. The button changes to "Unmute" and shows when the mute ends. Click it to turn notifications back on. The mute stays when you restart Beth.
 
 ## Voice
 
 You can talk to Beth. Turn it on in Settings → Voice. It is off by default.
 
 Hold the push-to-talk key (right ⌥ by default, or right ⌘, ⌃ or ⇧), speak, and let go. If you press any other key while you hold it, for example to type a special character with ⌥, Beth drops that hold and runs nothing. A small capsule shows what Beth hears. Speech is turned into text on your Mac. Nothing is sent anywhere. The first time, Beth may need to install the speech model; macOS downloads it from Apple once.
+
+Beth comes to the front only when a command shows something, such as a screen or a sheet. Commands like "turn on focus", "stop timer" or "add task" leave you in your current app.
 
 If the microphone stops while you hold the key, the capsule says so instead of showing "Listening". This happens when no sound arrives for 3 seconds or speech recognition ends early. Changing the audio device, for example connecting AirPods, restarts the microphone on its own.
 
@@ -602,7 +606,7 @@ Beth can let a remote MCP client (an AI assistant or bot that supports custom re
 - Beth only listens on your own Mac. To reach it from the internet, run your own tunnel and paste its public `https` address into Settings. Beth then shows the URL to give the client.
 - In your client, add a custom remote MCP server (Streamable HTTP), paste the URL and send the header `Authorization: Bearer <token>`. The token is shown in Settings. Rotate… makes a new one; the client then needs the new token too.
 - Pick which tools the client may use. "Get agent status" and "List today" only read. Choose "Counts only" or "With titles" for how much they share. Anything the client reads may be kept in its chat history.
-- "Add task" lets the client add a task to a list in Beth. It is off by default. Every time the client uses it, Beth shows a notification with the task, and you click Approve or Reject. No answer within 2 minutes counts as no. If Beth cannot show the notification (notifications not allowed, or quiet hours), the request is refused right away. Added tasks appear in the Inbox under Tasks. Press E to remove one when it is done.
+- "Add task" lets the client add a task to a list in Beth. It is off by default. Every time the client uses it, Beth shows a notification with the task, and you click Approve or Reject. No answer within 2 minutes counts as no. If Beth cannot show the notification (for example, notifications are not allowed), the request is refused right away. Added tasks appear in the Inbox under Tasks. Press E to remove one when it is done.
 - Tasks added through the connector show "Remote connector" as their origin, plus the client's name when the client sends one, for example "Remote connector (Example Client)". The name is only shown, never trusted.
 - The call log lists which tools were called and how it went, never what was sent.
 

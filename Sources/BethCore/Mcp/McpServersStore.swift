@@ -131,10 +131,12 @@ public final class McpServersStore {
         await connect(id: id)
     }
 
-    public func run(_ request: McpRunRequest, recordsResult: Bool = true) async -> McpRunOutcome {
+    public func run(_ authorization: McpRunAuthorization, recordsResult: Bool = true) async -> McpRunOutcome {
+        let request = authorization.request
         let id = request.serverId
         guard !runningServerIds.contains(id) else { return .busy }
         guard let client = clients[id], case .connected = state(for: id) else { return .failed("The server is not connected.") }
+        if authorization.requiresReadOnlyTool, !isReadOnly(request) { return .failed("This tool needs your confirmation before it runs.") }
         runningServerIds.insert(id)
         defer { runningServerIds.remove(id) }
         let outcome: McpRunOutcome

@@ -20,6 +20,7 @@ final class VoiceCoordinator {
     @ObservationIgnored private let panel = VoiceCapsulePanel()
     @ObservationIgnored private weak var appModel: AppModel?
     @ObservationIgnored var openMainWindow: (() -> Void)?
+    @ObservationIgnored var runCommand: ((_ text: String, _ reveal: @escaping @MainActor () -> Void) -> Void)?
     @ObservationIgnored private var textTarget: VoiceTextTarget?
 
     init() {
@@ -190,11 +191,14 @@ final class VoiceCoordinator {
     }
 
     private func handOver(_ text: String) -> Bool {
-        guard let appModel else { return false }
-        appModel.pendingVoiceCommand = text
+        guard let runCommand else { return false }
         session.dismiss()
-        ActivationPolicy.bringToFront()
-        openMainWindow?()
+        Task {
+            runCommand(text) { [weak self] in
+                ActivationPolicy.bringToFront()
+                self?.openMainWindow?()
+            }
+        }
         return true
     }
 

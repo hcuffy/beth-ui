@@ -79,6 +79,7 @@ public final class TMetricStore {
             onTimerReading?(.unavailable(Self.stateText(state)))
             return false
         }
+        let previous = state
         if case .connected = state {} else { state = .connecting }
         do {
             let summary = try await service.connect()
@@ -88,7 +89,10 @@ public final class TMetricStore {
             onTimerReading?(timer.map(TMetricTimerReading.running) ?? .stopped)
             return true
         } catch {
-            if Task.isCancelled || error is CancellationError { throw error }
+            if Task.isCancelled || error is CancellationError {
+                if state == .connecting { state = previous }
+                throw error
+            }
             timer = nil
             hasLoadedTimer = false
             state = .failed(message: Self.message(for: error))

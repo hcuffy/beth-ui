@@ -87,6 +87,10 @@ public final class SupervisedPoller {
         restart()
     }
 
+    public func wake() {
+        resumeIfWanted()
+    }
+
     private func resumeIfWanted() {
         guard wantsToRun else { return }
         restart()

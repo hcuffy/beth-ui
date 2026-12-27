@@ -9,17 +9,22 @@ enum VoiceCommandRunner {
         let executor = VoiceActionExecutor(context: context)
         let language = VoiceCoordinator.shared.session.language
         if let control = VoiceGrammar.control(text, language: language) {
+            if VoiceWindowPolicy.needsWindow(for: control) { context.reveal() }
             executor.run(control) { completion(PaletteEntryBuilder.clean(text)) }
             return
         }
         if let isMatched = handleReply(text, context: context) {
+            if isMatched { context.reveal() }
             completion(isMatched ? "Reply to an agent" : nil)
             return
         }
         let items = PaletteEntryBuilder(context: context).entries().map(\.item)
         switch VoiceGrammar.parse(text, items: items, language: language) {
-        case .action(let action): executor.run(action) { completion(PaletteEntryBuilder.clean(text)) }
+        case .action(let action):
+            if VoiceWindowPolicy.needsWindow(for: action) { context.reveal() }
+            executor.run(action) { completion(PaletteEntryBuilder.clean(text)) }
         case .paletteItem(let item):
+            if VoiceWindowPolicy.needsWindow(forItemId: item.id) { context.reveal() }
             executor.run(item)
             completion(PaletteEntryBuilder.clean(item.title))
         case .noMatch:

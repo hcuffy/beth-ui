@@ -48,7 +48,8 @@ final class NotificationService {
 
     @discardableResult
     func deliver(_ request: UNNotificationRequest) async -> Bool {
-        guard let center, !quietHours().isQuiet(at: Date()), !isSilenced(request.content) else { return false }
+        let state = NotificationDeliveryState(isQuiet: quietHours().isQuiet(at: Date()), isSilenced: isSilenced(request.content))
+        guard let center, NotificationDeliveryPolicy.delivers(category: request.content.categoryIdentifier, state: state) else { return false }
         await ensureAuthorizationRequested()
         do {
             try await center.add(request)

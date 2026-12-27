@@ -113,7 +113,7 @@ struct McpToolDetailView: View {
             if risk.needsConfirmation || !secrets.isEmpty {
                 pending = request
             } else {
-                execute(request)
+                execute(request, authorizedBy: McpRunAuthorization.readOnlyRun)
             }
         } catch {
             formError = error.message
@@ -122,12 +122,13 @@ struct McpToolDetailView: View {
 
     private func confirm(_ run: McpPendingRun) {
         pending = nil
-        execute(run)
+        execute(run, authorizedBy: McpRunAuthorization.confirmedByUser)
     }
 
-    private func execute(_ run: McpPendingRun) {
+    private func execute(_ run: McpPendingRun, authorizedBy authorize: (McpRunRequest) -> McpRunAuthorization) {
         let request = McpRunRequest(serverId: serverId, toolName: run.toolName, arguments: run.arguments)
         lastArguments = run.arguments
-        Task { _ = await store.run(request) }
+        let authorization = authorize(request)
+        Task { _ = await store.run(authorization) }
     }
 }

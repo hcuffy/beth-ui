@@ -117,6 +117,37 @@ struct TMetricStoreSupervisionTests {
         }
     }
 
+    @Test func aCancelledPollDoesNotStayOnConnecting() async throws {
+        try await withStore(failure: CancellationError()) { store, _ in
+            await store.refreshTimer()
+            #expect(store.state == .idle)
+        }
+    }
+
+    @Test func wakingRestartsOnlyARunningPoll() async throws {
+        try await withStore(failure: nil) { store, client in
+            store.handleWake()
+            await settle()
+            #expect(client.connectCount == 0)
+            store.startBackgroundPolling()
+            #expect(await eventually { sleeper.durations.count == 1 })
+            store.handleWake()
+            #expect(await eventually { client.connectCount == 2 })
+            store.stopBackgroundPolling()
+        }
+    }
+
+    @Test func wakingLeavesAFaultedPollStopped() async throws {
+        try await withStore(failure: McpTestError.launchFailed("no such file")) { store, client in
+            store.startBackgroundPolling()
+            #expect(await eventually { supervisor.health(of: .tmetric).isFaulted })
+            store.handleWake()
+            await settle()
+            #expect(client.connectCount == 1)
+            store.stopBackgroundPolling()
+        }
+    }
+
     @Test func aSwitchThatCannotStartTheNewTimerShowsNoRunningTimer() async throws {
         try await withStore(failure: nil) { store, client in
             client.rejectStarts()

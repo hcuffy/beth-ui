@@ -6,6 +6,7 @@ import Observation
 public final class ProjectsStore {
     public static let refreshThrottle: TimeInterval = 30
     public static let defaultFolderDebounce: Duration = .milliseconds(600)
+    static let changeWorkerLimit = 4
 
     public private(set) var repositories: [GitRepository] = []
     public private(set) var isScanning = false
@@ -30,6 +31,8 @@ public final class ProjectsStore {
     @ObservationIgnored private var scanSequence = 0
     @ObservationIgnored private var scanTask: Task<ProjectScanResult, Never>?
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var changedPaths: Set<String> = []
+    @ObservationIgnored private(set) var changeWorkerCount = 0
 
     public init(
         scanner: ProjectScanner, folderPath: String, preferences: ProjectPreferences? = nil, now: @escaping @Sendable () -> Date = { Date() }
@@ -157,6 +160,7 @@ public final class ProjectsStore {
     public func stopWatching() {
         watcher?.stop()
         watcher = nil
+        changedPaths = []
     }
 
     private var isFolderAllowed: Bool {
@@ -204,9 +208,14 @@ public final class ProjectsStore {
         await refresh()
     }
 
-    private func handleChanges(_ paths: Set<String>) {
-        for path in paths {
-            Task { await refreshRepository(at: path) }
+    func handleChanges(_ paths: Set<String>) {
+        changedPaths.formUnion(paths)
+        while changeWorkerCount < min(Self.changeWorkerLimit, changedPaths.count) {
+            changeWorkerCount += 1
+            Task {
+                while let path = changedPaths.popFirst() { await refreshRepository(at: path) }
+                changeWorkerCount -= 1
+            }
         }
     }
 }

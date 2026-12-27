@@ -151,6 +151,17 @@ struct BethApp: App {
         TerminalOpener(appModel: appModel, projectsStore: projectsStore, terminalStore: terminalStore)
     }
 
+    private var paletteContext: PaletteContext {
+        PaletteContext(
+            appModel: appModel, opener: opener, settings: settings, projectsStore: projectsStore, coordinator: coordinator,
+            tasksCoordinator: tasksCoordinator, mcpStore: mcpStore, mcpWidgets: mcpWidgets, pluginsStore: pluginsStore,
+            connectionStatus: connectionStatus, focus: focusCoordinator, inbox: inboxContext, insightStore: insightStore,
+            openSettings: { [appModel] in
+                ActivationPolicy.bringToFront()
+                appModel.selection = .settings
+            })
+    }
+
     private var conflictDependencies: ConflictWindowDependencies {
         ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
     }
@@ -166,6 +177,12 @@ struct BethApp: App {
         slackCoordinator.openMainWindow = open
         focusCoordinator.openMainWindow = open
         VoiceCoordinator.shared.openMainWindow = open
+        VoiceCoordinator.shared.runCommand = { text, reveal in VoiceCommandRunner.run(text, context: paletteContext.revealing(with: reveal)) }
+        WakeRefresh.observe { [tmetricStore, tasksCoordinator, slackCoordinator] in
+            tmetricStore.handleWake()
+            tasksCoordinator.store.handleWake()
+            slackCoordinator.store.handleWake()
+        }
         VoiceControlCoordinator.shared.openMainWindow = open
         calendarCoordinator.showMeeting = { [appModel] meetingId in
             appModel.selection = .calendar
