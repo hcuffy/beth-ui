@@ -10,8 +10,23 @@ private final class GatedEngine: SpeechCapturing {
     let stops = Mutex(0)
     let installs = Mutex(0)
 
-    init(startFailure: VoiceError? = nil) {
+    private let stopGate = Mutex<CheckedContinuation<Void, Never>?>(nil)
+    private let holdsStart: Bool
+    private let holdsStop: Bool
+
+    init(startFailure: VoiceError? = nil, holdsStart: Bool = true, holdsStop: Bool = false) {
         self.startFailure = startFailure
+        self.holdsStart = holdsStart
+        self.holdsStop = holdsStop
+    }
+
+    var isStopSuspended: Bool { stopGate.withLock { $0 != nil } }
+
+    func finishStop() {
+        stopGate.withLock {
+            $0?.resume()
+            $0 = nil
+        }
     }
 
     var isStartSuspended: Bool { gate.withLock { $0 != nil } }
@@ -25,7 +40,7 @@ private final class GatedEngine: SpeechCapturing {
 
     func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         starts.withLock { $0 += 1 }
-        await withCheckedContinuation { continuation in gate.withLock { $0 = continuation } }
+        if holdsStart { await withCheckedContinuation { continuation in gate.withLock { $0 = continuation } } }
         if let startFailure { throw startFailure }
         return AsyncStream { continuation in
             continuation.yield(.level(1))
@@ -34,7 +49,11 @@ private final class GatedEngine: SpeechCapturing {
     }
 
     func stop() async {
-        stops.withLock { $0 += 1 }
+        let count = stops.withLock {
+            $0 += 1
+            return $0
+        }
+        if holdsStop, count == 1 { await withCheckedContinuation { continuation in stopGate.withLock { $0 = continuation } } }
     }
 
     func installModel(for language: SpeechLanguage) async throws(VoiceError) {
@@ -70,7 +89,7 @@ struct SpeechCaptureRouterTests {
 
     @Test func aStoppedStartNeverReachesTheFallback() async {
         let primary = GatedEngine(startFailure: .onDeviceUnavailable(.english))
-        let fallback = GatedEngine()
+        let fallback = GatedEngine(holdsStart: false)
         let router = router(primary, fallback)
         let start = Task { try? await router.start(language: .english) }
         #expect(await waitUntil { primary.isStartSuspended })
@@ -92,6 +111,18 @@ struct SpeechCaptureRouterTests {
         fallback.finishStart()
         #expect(await events(start.value).isEmpty)
         #expect(fallback.stops.withLock { $0 } == 1)
+    }
+
+    @Test func stopWhileThePreviousEngineIsStillStoppingStartsNothing() async {
+        let primary = GatedEngine(holdsStart: false, holdsStop: true)
+        let router = router(primary, GatedEngine(holdsStart: false))
+        _ = try? await router.start(language: .english)
+        let restart = Task { try? await router.start(language: .english) }
+        #expect(await waitUntil { primary.isStopSuspended })
+        await router.stop()
+        primary.finishStop()
+        #expect(await events(restart.value).isEmpty)
+        #expect(primary.starts.withLock { $0 } == 1)
     }
 
     @Test func anUninterruptedStartKeepsTheEngineUntilStopped() async {

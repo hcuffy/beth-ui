@@ -58,6 +58,8 @@ public struct PushToTalkTracker: Sendable {
 
     public var isHeld: Bool { pressedAt != nil }
 
+    public var isWatchingForChord: Bool { isHeld && !isCancelled }
+
     public mutating func handle(keyCode: UInt16, rawFlags: UInt, at date: Date) -> PushToTalkSignal? {
         guard keyCode == key.keyCode else { return nil }
         let isDown = rawFlags & key.deviceMask != 0

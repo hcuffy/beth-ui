@@ -2,17 +2,11 @@ import BethCore
 import Foundation
 import Observation
 
-struct VoiceConfirmationHandlers {
-    var perform: @MainActor () -> Void
-    var cancel: @MainActor () -> Void = {}
-}
-
 @MainActor
 @Observable
 final class VoiceConfirmationController {
     let store = VoiceConfirmationStore()
     @ObservationIgnored private(set) var utterance = 0
-    @ObservationIgnored private var handlers: VoiceConfirmationHandlers?
     let lastAction = LastActionUndo()
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
@@ -27,8 +21,8 @@ final class VoiceConfirmationController {
     }
 
     func ask(_ subject: VoiceConfirmation.Subject, effect: String, handlers: VoiceConfirmationHandlers) {
-        self.handlers = handlers
         store.request(subject, effect: effect, utterance: utterance)
+        store.attach(handlers)
         VoiceAnnouncer.announce("\(effect) Say confirm or cancel.")
         expiry?.cancel()
         expiry = Task { [weak self] in
@@ -39,17 +33,16 @@ final class VoiceConfirmationController {
     }
 
     func confirm(_ input: VoiceConfirmation.Input) {
-        guard store.take(input) != nil else { return }
+        guard let action = store.confirm(input) else { return }
         VoiceControlCoordinator.shared.speaker.stop()
-        let action = handlers?.perform
-        clear()
-        action?()
+        stopExpiry()
+        action()
     }
 
     func cancel() {
         if isPending { VoiceControlCoordinator.shared.speaker.stop() }
         store.cancel()
-        clear()
+        stopExpiry()
     }
 
     func cancelReply() {
@@ -79,15 +72,15 @@ final class VoiceConfirmationController {
         switch control {
         case .confirm: confirm(.voice(utterance: utterance))
         case .cancel, .stopListening:
-            let dismiss = handlers?.cancel
-            cancel()
-            dismiss?()
+            if isPending { VoiceControlCoordinator.shared.speaker.stop() }
+            let dismissal = store.dismiss()
+            stopExpiry()
+            dismissal?()
         default: break
         }
     }
 
-    private func clear() {
-        handlers = nil
+    private func stopExpiry() {
         expiry?.cancel()
         expiry = nil
     }

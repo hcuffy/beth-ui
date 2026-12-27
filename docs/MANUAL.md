@@ -485,7 +485,7 @@ If the microphone stops, for example when it is unplugged, the window says why a
 
 Spoken alerts: in Settings → Voice, "Read agent alerts aloud" makes Beth say "ABC-123 agent is waiting" or "needs permission" when an agent needs you. It is off by default and stays silent during quiet hours.
 
-Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front.
+Beth asks for microphone and speech recognition access the first time you use voice. Settings → Voice shows both. The key works in every app only if you allow Beth under System Settings → Privacy & Security → Input Monitoring. Without that, it works only while Beth is in front. While you hold the key, and only then, Beth also notices that another key went down, so it can drop the hold. It does not read or store which key or what you type.
 
 ## MCP servers
 

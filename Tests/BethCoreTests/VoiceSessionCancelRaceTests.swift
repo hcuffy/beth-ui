@@ -13,8 +13,11 @@ private final class GatedCapture: SpeechCapturing {
     let starts = Mutex(0)
     let stops = Mutex(0)
 
-    init(startFailure: VoiceError? = nil, holdsStop: Bool = false) {
+    private let holdsStart: Bool
+
+    init(startFailure: VoiceError? = nil, holdsStart: Bool = true, holdsStop: Bool = false) {
         self.startFailure = startFailure
+        self.holdsStart = holdsStart
         self.holdsStop = holdsStop
     }
 
@@ -37,7 +40,7 @@ private final class GatedCapture: SpeechCapturing {
 
     func start(language: SpeechLanguage) async throws(VoiceError) -> AsyncStream<VoiceCaptureEvent> {
         starts.withLock { $0 += 1 }
-        await withCheckedContinuation { continuation in gate.withLock { $0 = continuation } }
+        if holdsStart { await withCheckedContinuation { continuation in gate.withLock { $0 = continuation } } }
         if let startFailure { throw startFailure }
         let (stream, continuation) = AsyncStream.makeStream(of: VoiceCaptureEvent.self)
         continuation.yield(.transcript("open inbox", isFinal: true))
@@ -108,7 +111,7 @@ struct VoiceSessionCancelRaceTests {
     }
 
     @Test func cancellingBeforeStartNeverStartsCapture() async {
-        let capture = GatedCapture()
+        let capture = GatedCapture(holdsStart: false)
         let voice = session(capture)
         voice.press()
         await voice.cancel()
@@ -118,7 +121,7 @@ struct VoiceSessionCancelRaceTests {
     }
 
     @Test func aPressCancelledBeforeItArrivesDoesNothing() async {
-        let capture = GatedCapture()
+        let capture = GatedCapture(holdsStart: false)
         let voice = session(capture)
         let generation = voice.generation
         await voice.cancel()

@@ -7,6 +7,7 @@ final class PushToTalkMonitor {
     private var tracker: PushToTalkTracker
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var chordMonitors: [Any] = []
     var onSignal: ((PushToTalkSignal) -> Void)?
 
     init(key: PushToTalkKey) {
@@ -20,17 +21,15 @@ final class PushToTalkMonitor {
 
     func start() {
         guard globalMonitor == nil else { return }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-            let isKeyDown = event.type == .keyDown
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             let code = event.keyCode
             let flags = event.modifierFlags.rawValue
-            MainActor.assumeIsolated { self?.handle(isKeyDown: isKeyDown, keyCode: code, flags: flags) }
+            MainActor.assumeIsolated { self?.handle(keyCode: code, flags: flags) }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-            let isKeyDown = event.type == .keyDown
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             let code = event.keyCode
             let flags = event.modifierFlags.rawValue
-            MainActor.assumeIsolated { self?.handle(isKeyDown: isKeyDown, keyCode: code, flags: flags) }
+            MainActor.assumeIsolated { self?.handle(keyCode: code, flags: flags) }
             return event
         }
     }
@@ -41,15 +40,42 @@ final class PushToTalkMonitor {
         globalMonitor = nil
         localMonitor = nil
         tracker.reset()
+        syncChordMonitors()
     }
 
     func setKey(_ key: PushToTalkKey) {
         tracker = PushToTalkTracker(key: key)
+        syncChordMonitors()
     }
 
-    private func handle(isKeyDown: Bool, keyCode: UInt16, flags: UInt) {
-        let signal = isKeyDown ? tracker.handleKeyDown() : tracker.handle(keyCode: keyCode, rawFlags: flags, at: Date())
+    private func handle(keyCode: UInt16, flags: UInt) {
+        let signal = tracker.handle(keyCode: keyCode, rawFlags: flags, at: Date())
+        syncChordMonitors()
         guard let signal else { return }
         onSignal?(signal)
+    }
+
+    private func handleKeyDown() {
+        let signal = tracker.handleKeyDown()
+        syncChordMonitors()
+        guard let signal else { return }
+        onSignal?(signal)
+    }
+
+    private func syncChordMonitors() {
+        guard tracker.isWatchingForChord else {
+            chordMonitors.forEach(NSEvent.removeMonitor)
+            chordMonitors = []
+            return
+        }
+        guard chordMonitors.isEmpty else { return }
+        let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleKeyDown() }
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleKeyDown() }
+            return event
+        }
+        chordMonitors = [global, local].compactMap { $0 }
     }
 }

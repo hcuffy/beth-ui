@@ -67,6 +67,7 @@ public final class VoiceSession {
         guard started == generation else { return }
         var wasPrompted = false
         var current = await permissions.current()
+        guard started == generation else { return }
         if current.access == .needsPrompt {
             wasPrompted = true
             phase = .requestingPermission

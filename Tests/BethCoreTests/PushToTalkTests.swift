@@ -94,6 +94,19 @@ struct PushToTalkTests {
         #expect(event(&tracker, down: false, after: 3) == .ended)
     }
 
+    @Test func chordsAreWatchedOnlyWhileAnUncancelledHoldIsActive() {
+        var tracker = PushToTalkTracker(key: .rightOption)
+        #expect(!tracker.isWatchingForChord)
+        _ = event(&tracker, down: true, after: 0)
+        #expect(tracker.isWatchingForChord)
+        _ = tracker.handleKeyDown()
+        #expect(!tracker.isWatchingForChord)
+        _ = event(&tracker, down: false, after: 1)
+        _ = event(&tracker, down: true, after: 2)
+        _ = event(&tracker, down: false, after: 3)
+        #expect(!tracker.isWatchingForChord)
+    }
+
     @Test func resetClearsAHeldKey() {
         var tracker = PushToTalkTracker(key: .rightOption)
         _ = event(&tracker, down: true, after: 0)

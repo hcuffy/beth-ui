@@ -113,6 +113,47 @@ struct VoiceConfirmationStoreTests {
         #expect(store.card == nil)
     }
 
+    @Test func anExpiredCardDoesNotRunItsOldCancelHandler() {
+        let store = pendingStore(reply)
+        var dismissals = 0
+        store.attach(VoiceConfirmationHandlers(perform: {}, cancel: { dismissals += 1 }))
+        clock.advance(15.1)
+        store.discardIfExpired()
+        store.dismiss()?()
+        #expect(dismissals == 0)
+    }
+
+    @Test func dismissingBeforeTheExpiryTimerFiresStillSkipsAnExpiredHandler() {
+        let store = pendingStore(reply)
+        var dismissals = 0
+        store.attach(VoiceConfirmationHandlers(perform: {}, cancel: { dismissals += 1 }))
+        clock.advance(15.1)
+        store.dismiss()?()
+        #expect(dismissals == 0)
+    }
+
+    @Test func dismissingALiveCardRunsItsCancelHandlerOnce() {
+        let store = pendingStore(reply)
+        var dismissals = 0
+        store.attach(VoiceConfirmationHandlers(perform: {}, cancel: { dismissals += 1 }))
+        store.dismiss()?()
+        store.dismiss()?()
+        #expect(dismissals == 1)
+        #expect(store.card == nil)
+    }
+
+    @Test func confirmingRunsTheActionOfTheCurrentCardOnly() {
+        let store = pendingStore(reply)
+        var performed = 0
+        store.attach(VoiceConfirmationHandlers(perform: { performed += 1 }))
+        store.confirm(.click)?()
+        store.confirm(.click)?()
+        #expect(performed == 1)
+        store.request(focusOn, effect: "Effect", utterance: 5)
+        store.confirm(.click)?()
+        #expect(performed == 1)
+    }
+
     @Test func cancelDiscards() {
         let store = pendingStore(focusOn)
         store.cancel()
