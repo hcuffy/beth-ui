@@ -72,6 +72,7 @@ actor McpStdioTransport: McpTransport {
         pendingWrite = write
         let isWritten = await write.value
         pendingWrite = nil
+        if !isWritten, !isClosed { await collector.waitForErrorEnd() }
         guard isWritten, !isClosed else { throw collector.failure ?? McpTestError.closed }
         guard let id else { return nil }
         while let line = await collector.nextLine() {

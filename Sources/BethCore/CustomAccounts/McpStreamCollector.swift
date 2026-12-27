@@ -24,6 +24,7 @@ final class McpStreamCollector: Sendable {
 
     private let continuation: AsyncStream<Line>.Continuation
     private let state = Mutex(State())
+    private let errorEnd = AsyncStream.makeStream(of: Never.self)
     private nonisolated(unsafe) var iterator: AsyncStream<Line>.AsyncIterator
 
     init() {
@@ -110,7 +111,17 @@ final class McpStreamCollector: Sendable {
             state.isErrorEnded = true
             return state.isOutputEnded
         }
+        errorEnd.continuation.finish()
         if isOutputDone { finishOutput() }
+    }
+
+    func waitForErrorEnd() async {
+        let timer = Task { [continuation = errorEnd.continuation] in
+            try? await Task.sleep(for: .seconds(Self.errorDrainGraceSeconds))
+            continuation.finish()
+        }
+        for await _ in errorEnd.stream {}
+        timer.cancel()
     }
 
     func finishOutput() {
