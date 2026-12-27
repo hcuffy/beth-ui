@@ -5,7 +5,8 @@ import Testing
 
 struct McpCommandRiskTests {
     @Test(arguments: [
-        "NODE_OPTIONS", "DYLD_INSERT_LIBRARIES", "PYTHONSTARTUP", "BASH_ENV", "npm_config_script_shell", "NPM_CONFIG_PREFIX",
+        "NODE_OPTIONS", "PYTHONPATH", "RUBYOPT", "PERL5OPT", "NODE_PATH", "PATH", "ZDOTDIR", "GIT_SSH_COMMAND", "DYLD_INSERT_LIBRARIES",
+        "PYTHONSTARTUP", "BASH_ENV", "npm_config_script_shell", "NPM_CONFIG_PREFIX",
     ])
     func dangerousEnvironmentNamesWarn(name: String) {
         #expect(McpCommandRisk.warnings(command: "server", arguments: [], environmentNames: [name]).count == 1)
@@ -13,12 +14,17 @@ struct McpCommandRiskTests {
 
     @Test(arguments: [
         ["node", "-e", "x"], ["/usr/bin/python3", "-c", "x"], ["sh", "-lc", "x"], ["env", "perl", "-e", "x"], ["node", "--eval=x"],
+        ["python3", "-cimport os"], ["perl", "-eprint 1"], ["php", "-r", "x"], ["deno", "eval", "x"], ["npx", "-c", "x"],
+        ["node", "-r", "./x.js"], ["node", "--require=./x.js"], ["node", "--import", "./x.js"],
     ])
     func inlineCodeFlagsWarn(tokens: [String]) {
         #expect(!McpCommandRisk.warnings(command: tokens[0], arguments: Array(tokens.dropFirst()), environmentNames: []).isEmpty)
     }
 
-    @Test(arguments: [["docker", "run", "-e", "NAME"], ["node", "server.js", "--config", "a"], ["npx", "-y", "package"]])
+    @Test(arguments: [
+        ["docker", "run", "-e", "NAME"], ["node", "server.js", "--config", "a"], ["npx", "-y", "package"], ["perl", "-MData::Dumper", "a.pl"],
+        ["python3", "-m", "server"],
+    ])
     func ordinaryCommandsDoNotWarn(tokens: [String]) {
         let warnings = McpCommandRisk.warnings(command: tokens[0], arguments: Array(tokens.dropFirst()), environmentNames: ["HOME"])
         #expect(warnings.isEmpty)

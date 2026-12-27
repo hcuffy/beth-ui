@@ -32,7 +32,27 @@ public struct GitActionService: Sendable {
         } catch {
             return .refused(Self.message(for: error))
         }
+        if let refusal = await incomingRefusal(for: action, path: repository.path) {
+            return .refused(refusal)
+        }
         return await run(arguments, path: repository.path, timeout: action.timeout)
+    }
+
+    private func incomingRefusal(for action: GitAction, path: String) async -> String? {
+        let revisions = action.incomingRevisions
+        guard !revisions.isEmpty else { return nil }
+        if let refusal = await writeRefusal(path: path) {
+            return refusal
+        }
+        let runner = runnerFactory(GitActionTimeout.local)
+        do {
+            let inspector = RepositoryRiskInspector { try await runner.run($0) }
+            guard let risk = try await inspector.incomingRisk(path: path, revisions: revisions) else { return nil }
+            let found = risk.findings.map(\.title).joined(separator: ", ")
+            return "This would bring in a nested repository that can run programs, so Beth did nothing: \(found)"
+        } catch {
+            return "Beth could not check what this would bring in, so it did nothing."
+        }
     }
 
     private func performPush(_ action: GitAction, in repository: GitRepository, confirmed: GitPushTarget?) async -> GitActionOutcome {

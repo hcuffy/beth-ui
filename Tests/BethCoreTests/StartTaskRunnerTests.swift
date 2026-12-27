@@ -44,7 +44,7 @@ struct StartTaskRunnerTests {
         let commands = FakeCommandRunner { request in
             let arguments = request.arguments
             if GitInvocation.subcommand(of: request) == "config" { return CommandResult(standardOutput: "", exitCode: 1) }
-            if ["ls-files", "--git-common-dir"].contains(where: arguments.contains) { return CommandResult(standardOutput: "") }
+            if ["ls-files", "ls-tree", "--git-common-dir"].contains(where: arguments.contains) { return CommandResult(standardOutput: "") }
             if arguments.contains("fetch") {
                 log.add("fetch")
                 return CommandResult(standardOutput: "", standardError: fetchExit == 0 ? "" : "network down", exitCode: fetchExit)
@@ -79,7 +79,7 @@ struct StartTaskRunnerTests {
         let result = await runner(log: log).run(plan())
         #expect(
             log.entries == [
-                "fetch", "switch --no-track -c feature/abc-5-add-export --end-of-options origin/main",
+                "fetch", "switch --quiet --no-track -c feature/abc-5-add-export --end-of-options origin/main",
                 "timer:ABC-5 Add export (https://example.com/5)", "mark",
             ])
         #expect(result.results.map(\.step) == [.createBranch, .startTimer, .markStarted, .openClaude])
@@ -128,7 +128,7 @@ struct StartTaskRunnerTests {
         let log = CallLog()
         let result = await runner(log: log, remotes: "upstream\n").run(plan())
         #expect(log.entries.first == "fetch")
-        #expect(log.entries.contains("switch --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
+        #expect(log.entries.contains("switch --quiet --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
         #expect(result.outcome(of: .createBranch) == .succeeded)
     }
 
@@ -136,7 +136,7 @@ struct StartTaskRunnerTests {
         let log = CallLog()
         let overrides = ["/work/app": GitRemoteOverride(remote: "upstream")]
         let result = await runner(log: log, remotes: "upstream\norigin\n", overrides: overrides).run(plan())
-        #expect(log.entries.contains("switch --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
+        #expect(log.entries.contains("switch --quiet --no-track -c feature/abc-5-add-export --end-of-options upstream/main"))
         #expect(result.outcome(of: .createBranch) == .succeeded)
     }
 

@@ -217,13 +217,15 @@ For each project you can see the current branch, whether files have uncommitted 
 
 The first time you use a repository, Beth asks you to approve it if something in it can run a program or change where git sends data. That covers:
 
-- its own git settings, for example a filter, an SSH command, a proxy or switched-off certificate checks
+- its own git settings, for example a filter, an SSH command, any `http` setting such as a proxy or switched-off certificate checks, or a Git LFS transfer program
 - executable hooks in its hooks folder
 - the same things in a submodule or another repository nested inside it
 
 Click Review… to see each setting and hook before you click Approve. If anything changes while the list is open, nothing is approved and Beth shows the new list. Header values and passwords in web addresses are hidden in the list.
 
 Until you approve it, Beth shows only branch names, without dates, and will not scan its status or run git actions. Beth never downloads missing files of a repository by itself. You can revoke approval later from the project page. Beth checks all of this again before every git action, and refuses if it changed and you have not approved it. The push sheet, the reset box and the conflict window check it too.
+
+If Beth cannot read a hooks folder or a hook, or repositories are nested more than 8 levels deep, the project shows an error and Beth runs no git actions there. Beth also refuses to apply a stash or start a branch that would bring in a nested repository with settings that can run a program.
 
 On a project page you can:
 
@@ -523,7 +525,7 @@ You can also add or import servers later in Settings → Accounts, under Custom:
 - Add a custom MCP server, either a local program or an address on the network
 - Add a custom service if you only need to store a token
 
-When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes. The question shows the command and the environment variables with their values. Values stored in the Keychain show as dots; tick "Show hidden values" to read them before you click Run. A line that starts with "Warning:" means a variable can make the program load other code, or the arguments hold code to run directly. A new value for a secret you already stored does not ask again.
+When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes. The question shows the command and the environment variables with their values. Values stored in the Keychain show as dots; tick "Show hidden values" to read them before you click Run. A line that starts with "Warning:" means a variable can make the program load other code, or the arguments hold code to run directly or load extra code. A new value for a secret you already stored does not ask again.
 
 You can test a server after you add it. A test checks that Beth can connect and list the server's tools.
 

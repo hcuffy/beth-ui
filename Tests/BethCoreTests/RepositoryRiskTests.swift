@@ -3,18 +3,20 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.usesPipes)
-struct RepositoryRiskTests {
-    private func repository(_ workspace: GitTestWorkspace, _ name: String = "work") async throws -> String {
-        let path = try await workspace.makeRepository(name)
-        try await workspace.commit("Initial", file: "a.txt", text: "a\n", in: path)
+extension GitTestWorkspace {
+    func committedRepository(_ name: String = "work") async throws -> String {
+        let path = try await makeRepository(name)
+        try await commit("Initial", file: "a.txt", text: "a\n", in: path)
         return path
     }
 
-    private func reader(_ approvals: any RepositoryApprovals = NoRepositoryApprovals()) -> GitRepositoryReader {
+    func riskReader(_ approvals: any RepositoryApprovals = NoRepositoryApprovals()) -> GitRepositoryReader {
         GitRepositoryReader(runner: IsolatedGitRunner(timeout: 60), approvals: approvals, limiter: AsyncSemaphore(limit: 2))
     }
+}
 
+@Suite(.usesPipes)
+struct RepositoryRiskTests {
     private func writeHook(_ text: String, at path: String, permissions: Int = 0o755) throws {
         let url = URL(fileURLWithPath: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -23,7 +25,7 @@ struct RepositoryRiskTests {
     }
 
     private func partialClone(_ workspace: GitTestWorkspace, marker: String) async throws -> String {
-        let path = try await repository(workspace)
+        let path = try await workspace.committedRepository()
         let missing = String(repeating: "1", count: 40)
         try Data("\(missing)\n".utf8).write(to: URL(fileURLWithPath: path + "/.git/refs/heads/missing"))
         for (key, value) in [
@@ -73,28 +75,28 @@ struct RepositoryRiskTests {
     func hostileTransportSettingsNeedApproval(key: String, value: String) async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try await repository(workspace)
-        #expect(await reader().risk(path: path) == nil)
+        let path = try await workspace.committedRepository()
+        #expect(await workspace.riskReader().risk(path: path) == nil)
         try await workspace.git(["config", key, value], in: path)
-        #expect(await reader().read(path: path).trust == .needsApproval)
+        #expect(await workspace.riskReader().read(path: path).trust == .needsApproval)
         #expect(await workspace.service.writeRefusal(path: path) != nil)
     }
 
     @Test func executableHooksNeedApprovalAndTheirContentIsFingerprinted() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try await repository(workspace)
+        let path = try await workspace.committedRepository()
         let hook = path + "/.git/hooks/post-checkout"
         try writeHook("#!/bin/sh\n", at: hook, permissions: 0o644)
-        #expect(await reader().risk(path: path) == nil)
+        #expect(await workspace.riskReader().risk(path: path) == nil)
         try writeHook("#!/bin/sh\n", at: hook)
-        let first = try #require(await reader().risk(path: path))
+        let first = try #require(await workspace.riskReader().risk(path: path))
         #expect(first.findings.map(\.title) == ["Executable hook post-checkout"])
-        #expect(await reader().read(path: path).trust == .needsApproval)
+        #expect(await workspace.riskReader().read(path: path).trust == .needsApproval)
         let service = try await workspace.approvedService(for: path)
         #expect(await service.writeRefusal(path: path) == nil)
         try writeHook("#!/bin/sh\necho changed\n", at: hook)
-        #expect(await reader().risk(path: path)?.fingerprint != first.fingerprint)
+        #expect(await workspace.riskReader().risk(path: path)?.fingerprint != first.fingerprint)
         #expect(await service.writeRefusal(path: path) != nil)
     }
 
@@ -109,60 +111,57 @@ struct RepositoryRiskTests {
         #expect(outside.directory == nil)
     }
 
-    private func repositoryWithSubmodule(_ workspace: GitTestWorkspace) async throws -> String {
-        let library = try await repository(workspace, "library")
-        let path = try await repository(workspace)
-        try await workspace.git(["-c", "protocol.file.allow=always", "submodule", "add", library, "sub"], in: path)
-        try await workspace.git(["commit", "-m", "Add submodule"], in: path)
-        return path
-    }
-
-    @Test func anOrdinarySubmoduleStaysTrusted() async throws {
-        let workspace = try GitTestWorkspace()
-        defer { workspace.cleanup() }
-        let path = try await repositoryWithSubmodule(workspace)
-        #expect(await reader().risk(path: path) == nil)
-    }
-
-    @Test func aPlantedNestedFilterNeverRunsWithoutApproval() async throws {
-        let workspace = try GitTestWorkspace()
-        defer { workspace.cleanup() }
-        let path = try await repositoryWithSubmodule(workspace)
-        let repository = await reader().read(path: path)
-        #expect(repository.trust == .trusted)
-        let marker = workspace.directory("marker")
-        let nested = path + "/sub"
-        try await workspace.git(["config", "filter.x.clean", "touch '\(marker)'; cat"], in: nested)
-        try workspace.write("*.txt filter=x\n", to: ".gitattributes", in: nested)
-        try workspace.write("b\n", to: "a.txt", in: nested)
-        try await workspace.git(["config", "submodule.sub.ignore", "none"], in: path, allowFailure: true)
-        _ = await workspace.queries.resetImpact(path: path, target: "HEAD")
-        #expect(!FileManager.default.fileExists(atPath: marker))
-        for action in [GitAction.stash(StashRequest()), .resetHard(target: "HEAD")] {
-            guard case .refused = await workspace.service.perform(action, in: repository) else { throw GitTestError(message: "ran") }
-        }
-        #expect(!FileManager.default.fileExists(atPath: marker))
-        let risk = try #require(await reader().risk(path: path))
-        #expect(risk.findings.contains { $0.title == "sub: filter.x.clean" })
-        try await workspace.git(["diff", "HEAD"], in: path)
-        #expect(FileManager.default.fileExists(atPath: marker))
-    }
-
     @Test func approvalIsRefusedWhenTheSettingsChangedSinceTheyWereShown() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
-        let path = try await repository(workspace)
+        let path = try await workspace.committedRepository()
         try await workspace.git(["config", "core.sshCommand", "ssh"], in: path)
         let suiteName = "beth-approvals-\(UUID().uuidString)"
         defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
         let approvals = UserDefaultsRepositoryApprovals(suiteName: suiteName)
-        let shown = try #require(await reader(approvals).risk(path: path))
+        let shown = try #require(await workspace.riskReader(approvals).risk(path: path))
         try await workspace.git(["config", "core.sshCommand", "other"], in: path)
-        #expect(await reader(approvals).approve(path: path, fingerprint: shown.fingerprint) == false)
-        #expect(await reader(approvals).read(path: path).trust == .needsApproval)
-        let current = try #require(await reader(approvals).risk(path: path))
-        #expect(await reader(approvals).approve(path: path, fingerprint: current.fingerprint))
-        #expect(await reader(approvals).read(path: path).trust == .approved)
+        #expect(await workspace.riskReader(approvals).approve(path: path, fingerprint: shown.fingerprint) == false)
+        #expect(await workspace.riskReader(approvals).read(path: path).trust == .needsApproval)
+        let current = try #require(await workspace.riskReader(approvals).risk(path: path))
+        #expect(await workspace.riskReader(approvals).approve(path: path, fingerprint: current.fingerprint))
+        #expect(await workspace.riskReader(approvals).read(path: path).trust == .approved)
+    }
+
+    @Test func anUnreadableHooksFolderFailsClosed() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        let hooks = path + "/.git/hooks"
+        try writeHook("#!/bin/sh\n", at: hooks + "/post-checkout")
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: hooks)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hooks) }
+        let read = await workspace.riskReader().read(path: path)
+        #expect(read.errorMessage?.contains("hooks folder") == true)
+        #expect(await workspace.service.writeRefusal(path: path) != nil)
+    }
+
+    @Test func aMissingHooksFolderStaysTrusted() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try FileManager.default.removeItem(atPath: path + "/.git/hooks")
+        let read = await workspace.riskReader().read(path: path)
+        #expect(read.trust == .trusted)
+        #expect(read.errorMessage == nil)
+    }
+
+    @Test func switchAndStashRunQuietly() throws {
+        let actions: [GitAction] = [.stashApply(index: 0), .stashPop(index: 0), .switchToNewBranch(branch: "n", defaultBranch: "main")]
+        for action in actions {
+            #expect(try action.arguments().contains("--quiet"))
+        }
+    }
+
+    @Test func maskedFindingsKeepDistinctIdentifiers() {
+        let entry = GitConfigEntry(scope: "local", key: "http.extraheader", value: "X-Test: 1")
+        let risk = RepositoryRisk(fingerprint: "f", findings: [.config(entry, location: ""), .config(entry, location: "")])
+        #expect(Set(risk.findings.map(\.id)).count == 2)
     }
 
     @Test func findingsHideHeaderValuesAndUrlPasswords() {

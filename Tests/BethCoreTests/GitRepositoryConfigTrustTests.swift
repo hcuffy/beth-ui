@@ -35,6 +35,9 @@ struct GitRepositoryConfigTrustTests {
         ("gpg.ssh.defaultKeyCommand", "/tmp/x"), ("filter.a.smudge", "/tmp/x"), ("core.alternateRefsCommand", "/tmp/x"),
         ("interactive.diffFilter", "/tmp/x"), ("pager.status", "/tmp/x"), ("hook.a.command", "/tmp/x"), ("difftool.a.cmd", "/tmp/x"),
         ("mergetool.a.cmd", "/tmp/x"), ("trailer.a.command", "/tmp/x"), ("gc.recentObjectsHook", "/tmp/x"),
+        ("http.proxySSLCAInfo", "/tmp/x"), ("http.proxySSLCert", "/tmp/x"), ("http.sslVersion", "tlsv1"), ("http.sslCipherList", "x"),
+        ("http.saveCookies", "true"), ("http.followRedirects", "true"), ("http.delegation", "always"), ("http.emptyAuth", "true"),
+        ("http.https://example.com/.followRedirects", "true"), ("lfs.customtransfer.a.path", "/tmp/x"), ("lfs.extension.a.clean", "/tmp/x"),
     ])
     func localKeyMakesTheRepositoryNeedApproval(key: String, value: String) async throws {
         let workspace = try GitTestWorkspace()

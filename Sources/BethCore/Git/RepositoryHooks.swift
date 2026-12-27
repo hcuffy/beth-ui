@@ -21,19 +21,34 @@ struct RepositoryHooksLocation {
         return Self.userScopes.contains(configured.scope) && isOutside ? nil : value
     }
 
-    func executableHooks() -> [RepositoryHook] {
-        guard let directory, let names = try? FileManager.default.contentsOfDirectory(atPath: directory) else { return [] }
-        return names.filter { !$0.hasSuffix(".sample") }.sorted().compactMap { Self.hook(named: $0, in: directory) }
+    func executableHooks() throws(GitReadError) -> [RepositoryHook] {
+        guard let directory else { return [] }
+        var hooks: [RepositoryHook] = []
+        for name in try Self.names(in: directory) where !name.hasSuffix(".sample") {
+            if let hook = try Self.hook(named: name, in: directory) { hooks.append(hook) }
+        }
+        return hooks
     }
 
-    private static func hook(named name: String, in directory: String) -> RepositoryHook? {
+    private static func names(in directory: String) throws(GitReadError) -> [String] {
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: directory).sorted()
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            throw .commandFailed("The hooks folder cannot be read, so Beth cannot check it: \(directory)")
+        }
+    }
+
+    private static func hook(named name: String, in directory: String) throws(GitReadError) -> RepositoryHook? {
         let url = URL(fileURLWithPath: directory).appendingPathComponent(name).resolvingSymlinksInPath()
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
             attributes[.type] as? FileAttributeType == .typeRegular,
             let permissions = attributes[.posixPermissions] as? Int, permissions & 0o111 != 0
         else { return nil }
-        let contents = try? Data(contentsOf: url, options: .mappedIfSafe)
-        let hash = contents.map { Digest.hex(SHA256.hash(data: $0)) } ?? "unreadable"
-        return RepositoryHook(name: name, contentHash: hash)
+        guard let contents = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+            throw .commandFailed("A hook cannot be read, so Beth cannot check it: \(url.path)")
+        }
+        return RepositoryHook(name: name, contentHash: Digest.hex(SHA256.hash(data: contents)))
     }
 }

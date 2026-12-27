@@ -5,6 +5,11 @@ enum SecretAssignment {
     private static let valueEnds: Set<Character> = [" ", "\t", "\"", "'", "`", ",", ";", ")", "]", "}", "&"]
     private static let placeholderStarts: Set<Character> = ["$", "<", "{", "%", "*", "=", ":", "(", "["]
 
+    private static let passwordNames = ["password", "passwd", "passphrase", "pwd", "secret"]
+    private static let placeholderWords: Set<String> = [
+        "required", "optional", "redacted", "password", "yourpassword", "undefined", "placeholder", "hereyourpassword",
+    ]
+
     static func isPresent(in line: Substring) -> Bool {
         let characters = Array(line)
         return characters.indices.contains { index in
@@ -37,7 +42,13 @@ enum SecretAssignment {
     private static func isLiteral(_ value: String, assignedTo name: String) -> Bool {
         guard value.count >= minimumValueCount, let first = value.first, !placeholderStarts.contains(first) else { return false }
         guard !value.contains("("), !value.hasPrefix("//") else { return false }
-        if value.contains(where: \.isNumber) { return true }
+        if value.contains(where: \.isNumber) || isPassphrase(value, assignedTo: name) { return true }
         return name.contains("_") && name == name.uppercased()
+    }
+
+    private static func isPassphrase(_ value: String, assignedTo name: String) -> Bool {
+        let lowered = name.lowercased()
+        guard passwordNames.contains(where: lowered.hasSuffix), !placeholderWords.contains(value) else { return false }
+        return value.allSatisfy { $0.isLetter && $0.isLowercase }
     }
 }

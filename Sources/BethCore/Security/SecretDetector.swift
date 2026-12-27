@@ -101,7 +101,7 @@ public enum SecretDetector {
     private static func userCredentialIndices(_ arguments: [String]) -> Set<Int> {
         var indices: Set<Int> = []
         for (index, argument) in arguments.enumerated() {
-            if userFlags.contains(argument), index + 1 < arguments.count, isUserCredential(arguments[index + 1]) {
+            if isUserFlag(argument), index + 1 < arguments.count, isUserCredential(arguments[index + 1]) {
                 indices.insert(index + 1)
             }
             let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
@@ -111,9 +111,13 @@ public enum SecretDetector {
         return indices
     }
 
+    private static func isUserFlag(_ argument: String) -> Bool {
+        userFlags.contains(argument) || argument.wholeMatch(of: /-[A-Za-z]{1,6}[uU]/) != nil || argument == "-U"
+    }
+
     private static func isUserCredential(_ value: String) -> Bool {
         let parts = value.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty, !value.hasPrefix("+"), !value.hasPrefix("-") else { return false }
+        guard parts.count == 2, !parts[1].isEmpty, !parts[1].hasPrefix(":"), !value.hasPrefix("+"), !value.hasPrefix("-") else { return false }
         guard !parts[1].hasPrefix("$"), !parts[1].hasPrefix("/") else { return false }
         return !parts.allSatisfy { $0.allSatisfy(\.isNumber) }
     }

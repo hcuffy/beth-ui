@@ -14,7 +14,8 @@ struct SecretDetectorFormTests {
 
     @Test(arguments: [
         ["-u", "admin:hunter22"], ["--user", "admin:hunter22"], ["--user=admin:hunter22"], ["--proxy-user", "admin:hunter22"],
-        ["-uadmin:hunter22"], ["--oauth2-bearer", "abc123"], ["--oauth2-bearer=abc123"],
+        ["-uadmin:hunter22"], ["-u", ":abc123"], ["-su", "admin:hunter22"], ["-U", "admin:hunter22"], ["--oauth2-bearer", "abc123"],
+        ["--oauth2-bearer=abc123"],
     ])
     func credentialFlagsAreSecret(arguments: [String]) {
         #expect(SecretDetector.secretArgumentIndices(arguments).contains(arguments.count - 1))
@@ -26,7 +27,7 @@ struct SecretDetectorFormTests {
     }
 
     @Test(arguments: [
-        "DB_PASSWORD=hunter22", "export DB_PASSWORD='hunter22'", "password: hunter22", "DB_PASSWORD=correcthorse",
+        "DB_PASSWORD=hunter22", "password: correcthorsebattery", "export DB_PASSWORD='hunter22'", "password: hunter22", "DB_PASSWORD=correcthorse",
         "\"apiKey\": \"abc12345\"", "curl -u admin:" + "hunter22 https://example.com",
     ])
     func assignmentsWithSecretNamesAreSecret(text: String) {
@@ -34,7 +35,8 @@ struct SecretDetectorFormTests {
     }
 
     @Test(arguments: [
-        "DB_HOST=database1", "let token: TokenType", "sessionKey = makeKey(for: 1)", "PASSWORD=${DB_PASSWORD}", "password: <your-password>",
+        "DB_HOST=database1", "password: \"\"", "password: <redacted>", "password: required", "password = passwordField", "let token: TokenType",
+        "sessionKey = makeKey(for: 1)", "PASSWORD=${DB_PASSWORD}", "password: <your-password>",
         "if password == expected1", "case Token::variant12", "author: Someone", "docker run -u 1000:1000 image",
     ])
     func ordinaryTextIsNotSecret(text: String) {
