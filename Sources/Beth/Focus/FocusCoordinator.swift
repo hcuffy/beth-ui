@@ -40,12 +40,6 @@ final class FocusCoordinator {
         store.start()
     }
 
-    func tokenChanged() {
-        vacation.tokenChanged()
-        guard store.isActive else { return }
-        store.retry()
-    }
-
     func openInSlack(_ entry: FocusPendingEntry) {
         guard let link = store.link(for: entry), let url = SlackLinkPolicy.openable(link) else { return }
         NSWorkspace.shared.open(url)

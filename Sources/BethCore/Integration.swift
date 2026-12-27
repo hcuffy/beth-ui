@@ -9,6 +9,11 @@ public enum Integration: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    public init?(keychainAccount: String) {
+        guard let match = Self.allCases.first(where: { $0.keychainAccount == keychainAccount }) else { return nil }
+        self = match
+    }
+
     public var displayName: String {
         switch self {
         case .github: "GitHub"

@@ -75,6 +75,43 @@ struct HelperSocketTests {
         #expect(FileManager.default.fileExists(atPath: filePath))
     }
 
+    @Test func stopCancelsTheHandlerAndDropsItsLateReply() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let socketPath = directory + "/stop.sock"
+        let (entered, enteredContinuation) = AsyncStream.makeStream(of: Void.self)
+        let (finished, finishedContinuation) = AsyncStream.makeStream(of: Bool.self)
+        let server = HelperSocketServer(socketPath: socketPath) { _ in
+            enteredContinuation.yield()
+            try? await Task.sleep(for: .seconds(30))
+            finishedContinuation.yield(Task.isCancelled)
+            return Data("late\n".utf8)
+        }
+        try server.start()
+        defer { server.stop() }
+        let request = try HelperCodec.encode(HelperRequest(command: "agents"))
+        let pending = Task { try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath) } }
+        _ = await entered.first { _ in true }
+        server.stop()
+        #expect(await finished.first { _ in true } == true)
+        let reply = try? await pending.value
+        #expect(reply?.isEmpty ?? true)
+    }
+
+    @Test func aRestartedServerAnswersAfterAStop() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let socketPath = directory + "/again.sock"
+        let server = HelperSocketServer(socketPath: socketPath) { _ in Data("again\n".utf8) }
+        try server.start()
+        server.stop()
+        try server.start()
+        defer { server.stop() }
+        let request = try HelperCodec.encode(HelperRequest(command: "agents"))
+        let reply = try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath) }
+        #expect(String(decoding: reply, as: UTF8.self) == "again\n")
+    }
+
     @Test func tooLongPathsAreRejected() {
         let path = "/tmp/" + String(repeating: "a", count: 120) + "/beth.sock"
         #expect(throws: HelperSocketError.pathTooLong) { try HelperSocketServer(socketPath: path) { _ in Data() }.start() }

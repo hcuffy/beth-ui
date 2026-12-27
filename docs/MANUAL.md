@@ -282,7 +282,7 @@ Beth reads the calendars that already appear in the macOS Calendar app. Turn thi
 
 You can choose how many minutes before a meeting you are reminded (1, 2, 5, 10 or 15). You can also mark reminders as time-sensitive, and you can include or exclude individual calendars.
 
-If a meeting has a video link, the reminder has a Join button, and so does the menu bar and the calendar list. You can snooze a reminder for one minute.
+Click a reminder to open that meeting in Beth's Calendar section. If a meeting has a video link, the reminder has a Join button, and so does the menu bar and the calendar list. You can snooze a reminder for one minute.
 
 To see an Outlook or Google calendar here, add that account in System Settings → Internet Accounts first, so it shows up in the Calendar app.
 
@@ -637,7 +637,7 @@ If you saved a model before, Beth keeps it. A saved Opus (launched sessions) or 
 
 Tokens and other secrets live in the macOS Keychain, the password store on your Mac. Beth keeps all of them together in one item, so macOS asks for permission once. In Keychain Access, look for the service `io.github.hcuffy.beth` and the account `beth.vault`. That single item holds every token, custom server secret and MCP login. Older per-service items, such as `integration.github`, are moved into it the first time Beth reads them and then deleted.
 
-Do not delete the `beth.vault` item unless you want to lose every saved token at once. To remove one token, use the Remove button in Settings → Accounts. Beth then rewrites the item without that token.
+Do not delete the `beth.vault` item unless you want to lose every saved token at once. After you save a token, Beth fetches from that service right away. The account row then shows Connected, or Not working with the error. To remove one token, use the Remove button in Settings → Accounts. Beth then rewrites the item without that token.
 
 Beth does not put tokens in ordinary settings files, in logs, or in the project folder. The list of custom servers (without the secret values), Inbox done, snooze and seen marks, pinned widgets, remote connector tasks, the remote connector call log, your insights (`insights.json`) and the people waiting for your reply under Focus auto-reply (names and times only, `focus-pending.json`) and who Vacation Mode answered (chat and thread ids and times only, `vacation.json`), which server commands you confirmed (as hashes, `confirmed-commands.json`) are saved under `~/Library/Application Support/Beth/`.
 

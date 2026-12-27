@@ -1162,3 +1162,11 @@ Voice control mode, step 5 of 5.
 - The config probe reads `git config -z`, so every line of a multi-line value is in the fingerprint, in git's order. Approvals saved with the old format no longer match and are asked for once more.
 - The push sheet and conflict window probe before reading, and every read sets `log.showSignature=false`, so `git log` cannot start a repository's `gpg.program`.
 - The reset sheet records `HEAD`, branch and `git status` entries when it opens. The reset refuses if any of them differ. Changes inside a file that is already listed are not detected.
+
+## B119: Token checks, reminder clicks, kept filters, slash secrets, helper stop
+
+- Saving or removing a token refreshes only the sections that use it: GitHub, GitLab and Linear refresh Tasks; Slack refreshes Slack and resumes Focus and Vacation Mode. A faulted section is resumed. A section paused by Safe Mode stays paused, and the account row says so. A refresh already in flight is waited for, then run again.
+- A click on a meeting reminder opens the meeting in Beth's Calendar section, like other notification clicks, not in Calendar.app, which has no documented link to one event.
+- Leaving a section now keeps its filter text. This replaces the clearing in B111. The cost: "Show in section" can land on a row the kept filter hides.
+- A value with `/` counts as a secret only if it is at least 32 base64 characters, mixes digits and both cases, and no segment reads like a word. Paths and URLs fail one of these. The cost: a secret that starts with `/` or holds a word-like segment is missed.
+- `HelperSocketServer.stop()` cancels running handlers, shuts their connections and drops late replies. Each start has its own generation, so an old accept loop ends.

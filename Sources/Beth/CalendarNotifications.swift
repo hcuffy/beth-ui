@@ -2,11 +2,6 @@ import BethCore
 import Foundation
 import UserNotifications
 
-enum CalendarNotificationAction: Sendable {
-    case join
-    case snooze
-}
-
 struct CalendarNotificationResponse: Sendable {
     let occurrenceKey: String
     let joinUrl: String?
@@ -17,14 +12,12 @@ enum CalendarNotifications {
     static let threadIdentifier = "calendar"
     static let joinCategoryIdentifier = "calendar.meeting.join"
     static let plainCategoryIdentifier = "calendar.meeting"
-    static let joinActionIdentifier = "calendar.join"
-    static let snoozeActionIdentifier = "calendar.snooze"
     static let occurrenceKeyKey = "occurrenceKey"
     static let joinUrlKey = "joinUrl"
 
     static var categories: [UNNotificationCategory] {
-        let join = UNNotificationAction(identifier: joinActionIdentifier, title: "Join", options: [])
-        let snooze = UNNotificationAction(identifier: snoozeActionIdentifier, title: "Snooze 1 min", options: [])
+        let join = UNNotificationAction(identifier: CalendarNotificationAction.joinIdentifier, title: "Join", options: [])
+        let snooze = UNNotificationAction(identifier: CalendarNotificationAction.snoozeIdentifier, title: "Snooze 1 min", options: [])
         return [
             UNNotificationCategory(identifier: joinCategoryIdentifier, actions: [join, snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: plainCategoryIdentifier, actions: [snooze], intentIdentifiers: []),
@@ -33,14 +26,6 @@ enum CalendarNotifications {
 
     static func isCalendarCategory(_ identifier: String) -> Bool {
         identifier == joinCategoryIdentifier || identifier == plainCategoryIdentifier
-    }
-
-    static func action(for identifier: String) -> CalendarNotificationAction? {
-        switch identifier {
-        case joinActionIdentifier: .join
-        case snoozeActionIdentifier: .snooze
-        default: nil
-        }
     }
 }
 

@@ -98,7 +98,7 @@ struct ConnectionStatusTests {
     @Test func notifyingStoreReportsSavesAndDeletes() throws {
         let base = InMemorySecretStore()
         let counter = ChangeCounter()
-        let store = NotifyingSecretStore(base: base) { counter.increment() }
+        let store = NotifyingSecretStore(base: base) { _ in counter.increment() }
         try store.saveToken("test-token", for: .slack)
         #expect(base.hasToken(for: .slack))
         try store.deleteToken(for: .slack)

@@ -14,9 +14,4 @@ final class VacationCoordinator {
     func start() {
         store.start()
     }
-
-    func tokenChanged() {
-        guard store.isEnabled else { return }
-        store.retry()
-    }
 }

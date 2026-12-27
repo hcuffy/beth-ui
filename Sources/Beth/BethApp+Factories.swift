@@ -76,4 +76,19 @@ extension BethApp {
             },
             calendarAccessGranted: { calendarStore.accessState == .granted })
     }
+
+    var settingsSecretStore: NotifyingSecretStore {
+        NotifyingSecretStore(base: secretStore) { [connectionStatus, tokenRefresher] account in
+            Task { @MainActor in
+                connectionStatus.refreshTokens()
+                guard let integration = Integration(keychainAccount: account) else { return }
+                await tokenRefresher.tokenChanged(for: integration)
+            }
+        }
+    }
+
+    static func makeTokenRefresher(tasks: TasksCoordinator, slack: SlackCoordinator, focus: FocusCoordinator) -> TokenRefresher {
+        TokenRefresher(
+            targets: TokenRefreshTargets(tasks: tasks.store, slack: slack.store, focus: focus.store, vacation: focus.vacation.store))
+    }
 }

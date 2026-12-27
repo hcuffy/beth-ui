@@ -42,6 +42,7 @@ public final class TasksStore {
     var seenIds: [String: Date] = [:]
     @ObservationIgnored var isLoaded = false
     @ObservationIgnored let dependencies: TasksStoreDependencies
+    @ObservationIgnored var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var itemsBySource: [TaskSource: [WorkItem]] = [:]
     @ObservationIgnored private var reconcilers: [TaskSource: TaskReconciler] = [:]
     public static let incompleteRetention = TaskReconciler.retention
@@ -142,7 +143,10 @@ public final class TasksStore {
     func refreshOnce() async throws {
         guard !isRefreshing else { throw OperationSkipped() }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            resumeRefreshWaiters()
+        }
         load()
         let previousStates = sourceStates
         var clients: [TaskSource: any TaskClient] = [:]

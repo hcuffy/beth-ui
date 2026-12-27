@@ -148,7 +148,7 @@ final class NotificationPresentationDelegate: NSObject, UNUserNotificationCenter
     private func calendarResponse(from response: UNNotificationResponse) -> CalendarNotificationResponse? {
         let content = response.notification.request.content
         guard CalendarNotifications.isCalendarCategory(content.categoryIdentifier),
-            let action = CalendarNotifications.action(for: response.actionIdentifier),
+            let action = CalendarNotificationAction(identifier: response.actionIdentifier),
             let key = content.userInfo[CalendarNotifications.occurrenceKeyKey] as? String
         else { return nil }
         return CalendarNotificationResponse(

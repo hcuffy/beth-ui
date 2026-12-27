@@ -17,6 +17,7 @@ struct BethApp: App {
     @State var tasksCoordinator: TasksCoordinator
     @State var slackCoordinator: SlackCoordinator
     @State var focusCoordinator: FocusCoordinator
+    @State var tokenRefresher: TokenRefresher
     @State var discoveryStore: McpDiscoveryStore
     @State var mcpStore: McpServersStore
     @State var mcpWidgets: McpWidgetsStore
@@ -91,6 +92,9 @@ struct BethApp: App {
         _slackCoordinator = State(initialValue: SlackCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings))
         _focusCoordinator = State(
             initialValue: FocusCoordinator(factory: slackFactory, appModel: model, settings: loadedSettings, tmetricStore: loadedTMetricStore))
+        _tokenRefresher = State(
+            initialValue: Self.makeTokenRefresher(
+                tasks: _tasksCoordinator.wrappedValue, slack: _slackCoordinator.wrappedValue, focus: _focusCoordinator.wrappedValue))
         _coordinator = State(
             initialValue: Self.makeCoordinator(appModel: model, settings: loadedSettings, terminalStore: loadedTerminalStore))
     }
@@ -100,16 +104,8 @@ struct BethApp: App {
             settings: settings, projectsStore: projectsStore, secretStore: settingsSecretStore,
             customAccountsStore: customAccountsStore, tmetricStore: tmetricStore, discoveryStore: discoveryStore,
             coordinator: coordinator, calendarCoordinator: calendarCoordinator, connectorHost: connectorHost, hotkeyHost: hotkeyHost,
-            insightStore: insightStore, focusCoordinator: focusCoordinator, updateStore: updateStore)
-    }
-
-    private var settingsSecretStore: NotifyingSecretStore {
-        NotifyingSecretStore(base: secretStore) { [connectionStatus, focusCoordinator] in
-            Task { @MainActor in
-                connectionStatus.refreshTokens()
-                focusCoordinator.tokenChanged()
-            }
-        }
+            insightStore: insightStore, focusCoordinator: focusCoordinator, updateStore: updateStore,
+            tokenRefresher: tokenRefresher)
     }
 
     private static func makeCoordinator(appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) -> AgentCoordinator {
@@ -171,6 +167,12 @@ struct BethApp: App {
         focusCoordinator.openMainWindow = open
         VoiceCoordinator.shared.openMainWindow = open
         VoiceControlCoordinator.shared.openMainWindow = open
+        calendarCoordinator.showMeeting = { [appModel] meetingId in
+            appModel.selection = .calendar
+            appModel.selectedMeetingId = meetingId
+            open()
+            ActivationPolicy.bringToFront()
+        }
     }
 
     var body: some Scene {

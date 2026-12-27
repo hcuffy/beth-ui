@@ -75,9 +75,9 @@ public final class ConnectionStatus {
 
 public final class NotifyingSecretStore: SecretStore {
     private let base: any SecretStore
-    private let onChange: @Sendable () -> Void
+    private let onChange: @Sendable (String) -> Void
 
-    public init(base: any SecretStore, onChange: @escaping @Sendable () -> Void) {
+    public init(base: any SecretStore, onChange: @escaping @Sendable (String) -> Void) {
         self.base = base
         self.onChange = onChange
     }
@@ -88,11 +88,11 @@ public final class NotifyingSecretStore: SecretStore {
 
     public func saveSecret(_ secret: String, account: String) throws(SecretStoreError) {
         try base.saveSecret(secret, account: account)
-        onChange()
+        onChange(account)
     }
 
     public func deleteSecret(account: String) throws(SecretStoreError) {
-        defer { onChange() }
+        defer { onChange(account) }
         try base.deleteSecret(account: account)
     }
 
