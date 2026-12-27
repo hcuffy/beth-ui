@@ -154,9 +154,27 @@ public enum UnmergedKind: Sendable, Equatable {
     case deletedByThem
 }
 
-public struct UnmergedFile: Sendable, Equatable, Identifiable {
+public struct UnmergedStage: Sendable, Hashable {
+    public static let symbolicLinkMode = "120000"
+    public static let submoduleMode = "160000"
+
+    public let mode: String
+    public let object: String
+
+    public init(mode: String, object: String) {
+        self.mode = mode
+        self.object = object
+    }
+}
+
+public struct UnmergedFile: Sendable, Hashable, Identifiable {
     public let path: String
     public let kind: UnmergedKind
+    public var stages: [Int: UnmergedStage] = [:]
 
     public var id: String { path }
+
+    public func hasStage(mode: String) -> Bool {
+        stages.values.contains { $0.mode == mode }
+    }
 }

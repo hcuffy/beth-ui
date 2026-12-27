@@ -198,7 +198,7 @@ final class ProcessExecution: Sendable {
 
     private static func result(from state: State, exitCode: Int32) -> CommandResult {
         CommandResult(
-            standardOutput: String(decoding: state.output, as: UTF8.self),
+            standardOutputData: state.output,
             standardError: String(decoding: state.errorOutput, as: UTF8.self),
             exitCode: exitCode
         )
@@ -211,12 +211,12 @@ final class ProcessExecution: Sendable {
 
     private func terminateProcess() {
         let process = state.withLock { $0.process }
-        guard let process, process.isRunning else { return }
-        process.terminate()
+        guard let process else { return }
+        let identifier = process.processIdentifier
+        guard ProcessGroup.isAlive(identifier) else { return }
+        ProcessGroup.signal(identifier, SIGTERM)
         DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) {
-            if process.isRunning {
-                kill(process.processIdentifier, SIGKILL)
-            }
+            ProcessGroup.signal(identifier, SIGKILL)
         }
     }
 

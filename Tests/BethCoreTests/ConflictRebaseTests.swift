@@ -23,7 +23,8 @@ struct ConflictRebaseTests {
         let path = try await conflictedRebase(workspace)
         #expect(RepositoryOperationDetector.detect(repositoryPath: path) == .rebase)
         let unmerged = await workspace.queries.unmergedFiles(path: path)
-        #expect(unmerged == [UnmergedFile(path: "file.txt", kind: .bothModified)])
+        #expect(unmerged.map(\.path) == ["file.txt"] && unmerged.map(\.kind) == [.bothModified])
+        #expect(unmerged.first?.stages.keys.sorted() == [1, 2, 3])
         let document = await ConflictDocumentLoader(queries: workspace.queries).load(unmerged[0], repositoryPath: path)
         #expect(document.kind == .text)
         #expect(document.base == "a\nb\nc\n" && document.ours == "a\nmain\nc\n" && document.theirs == "a\nfeature\nc\n")
@@ -44,7 +45,7 @@ struct ConflictRebaseTests {
         let path = try await conflictedRebase(workspace)
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        let applied = await resolver.applyResult("a\nresolved\nc\n", file: "file.txt", in: repository)
+        let applied = await resolver.applyResult("a\nresolved\nc\n", file: try await workspace.conflict("file.txt", in: path), in: repository)
         guard case .succeeded = applied else { throw GitTestError(message: "\(applied)") }
         #expect(await workspace.queries.unmergedFiles(path: path).isEmpty)
         let finished = await resolver.finish(.rebase, in: repository)
@@ -109,7 +110,7 @@ struct ConflictRebaseTests {
         #expect(document.kind == .deletedByUs && !document.isMergeable && document.theirs == "edited\n")
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        guard case .succeeded = await resolver.resolveWholeFile(.useTheirs, file: "gone.txt", in: repository) else {
+        guard case .succeeded = await resolver.resolveWholeFile(.useTheirs, file: unmerged[0], in: repository) else {
             throw GitTestError(message: "keep failed")
         }
         #expect(try workspace.read("gone.txt", in: path) == "edited\n")
@@ -142,7 +143,8 @@ struct ConflictRebaseTests {
         #expect(ConflictDocument.isBinary("a\0b") && !ConflictDocument.isBinary("plain"))
         let repository = await workspace.repositoryModel(at: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        guard case .succeeded = await resolver.resolveWholeFile(.useOurs, file: "data.bin", in: repository) else {
+        guard case .succeeded = await resolver.resolveWholeFile(.useOurs, file: try await workspace.conflict("data.bin", in: path), in: repository)
+        else {
             throw GitTestError(message: "ours failed")
         }
         #expect(try workspace.read("data.bin", in: path) == "main\0bin")

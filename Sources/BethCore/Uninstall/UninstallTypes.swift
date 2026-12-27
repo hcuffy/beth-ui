@@ -91,6 +91,7 @@ public struct UninstallReport: Sendable, Equatable {
     public var kept: [String] = []
     public var failures: [UninstallFailure] = []
     public var movedApplicationToTrash = false
+    public var isStopped = false
 
     public init() {}
 }

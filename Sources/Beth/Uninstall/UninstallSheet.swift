@@ -88,6 +88,9 @@ private struct UninstallFailureView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Some items could not be removed")
                 .font(.title3.weight(.semibold))
+            if report.isStopped {
+                Text("Beth stopped here. Nothing else was removed and Beth stays installed.")
+            }
             ForEach(Array(report.failures.enumerated()), id: \.offset) { _, failure in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(failure.title)

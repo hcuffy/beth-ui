@@ -3,6 +3,7 @@ import Foundation
 import Synchronization
 import Testing
 
+@Suite(.usesPipes)
 struct GitInvocationTests {
     private func reader(log: RequestLog, configOutput: String, approvals: any RepositoryApprovals = NoRepositoryApprovals()) -> GitRepositoryReader {
         let runner = FakeCommandRunner { request in
@@ -141,6 +142,22 @@ struct GitInvocationTests {
         }
         #expect(tracker.maximum <= 2)
         #expect(tracker.maximum >= 1)
+    }
+
+    @Test(arguments: ["core.worktree", "submodule.recurse"])
+    func theProbeCoversWorktreeAndRecurse(key: String) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        #expect(await workspace.service.writeRefusal(path: path) == nil)
+        try await workspace.git(["config", key, key == "core.worktree" ? path : "true"], in: path)
+        #expect(await workspace.service.writeRefusal(path: path) != nil)
+    }
+
+    @Test func writesNeverRecurseIntoSubmodules() {
+        let request = GitInvocation.userRequest(["reset", "--hard"], path: "/work/alpha", inherited: [:])
+        #expect(request.arguments.contains("submodule.recurse=false"))
+        #expect(request.arguments.suffix(2) == ["reset", "--hard"])
     }
 }
 

@@ -28,7 +28,7 @@ extension ConflictResolverModel {
     private func startAiResolve() {
         guard isAiAvailable, aiState != .running, let session, let path = selectedPath else { return }
         let inputs = AIResolvePrompt.inputs(from: session)
-        guard case .success = AIResolveGuard.check(path: path, inputs: inputs) else { return }
+        guard case .success = AIResolveGuard.check(path: path, inputs: inputs), let file = selectedEntry?.file else { return }
         let prompt = AIResolvePrompt.build(path: path, labels: labels, chunks: inputs)
         let modelId = environment.settings.modelId(for: .background)
         let validIndexes = Set(inputs.map(\.index))
@@ -44,7 +44,7 @@ extension ConflictResolverModel {
                 result = .failure(.launchFailed(error.localizedDescription))
             }
             guard !Task.isCancelled, let self else { return }
-            finishAiResolve(result, path: path)
+            finishAiResolve(result, file: file)
         }
     }
 
@@ -54,13 +54,13 @@ extension ConflictResolverModel {
         aiState = .idle
     }
 
-    func finishAiResolve(_ result: Result<[AIProposal], AIResolveError>, path: String) {
+    func finishAiResolve(_ result: Result<[AIProposal], AIResolveError>, file: UnmergedFile) {
         aiTask = nil
         switch result {
         case .success(let proposals):
-            if var target = sessions[path] {
+            if var target = sessions[file] {
                 target.setProposals(proposals)
-                sessions[path] = target
+                sessions[file] = target
             }
             aiState = .idle
         case .failure(let error):

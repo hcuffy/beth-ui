@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import BethCore
@@ -90,5 +91,42 @@ import Testing
     @Test func secretArguments() {
         let arguments = ["server.js", "--api-key", "plainlookingvalue", "--token=abc", "--verbose", "glpat-AbCdEf1234567890xyz", "--port", "8080"]
         #expect(SecretDetector.secretArgumentIndices(arguments) == [2, 3, 5])
+    }
+
+    @Test(arguments: [
+        ["--header", "Authorization: Bearer abc123"], ["-H", "X-Api-Key: plainvalue"], ["--header", "Cookie: id=1"],
+        ["--Header", "X-Api-Key: plainvalue"], ["--headers", "X-Api-Key: plainvalue"],
+    ])
+    func secretHeaderValueArguments(arguments: [String]) {
+        #expect(SecretDetector.secretArgumentIndices(arguments) == [1])
+    }
+
+    @Test(arguments: [
+        "--header=Authorization: Bearer abc123", "-H=X-Api-Key: plainvalue", "-HX-Api-Key: plainvalue", "-HAuthorization: Bearer abc123",
+        "--HEADERS=X-Api-Key: plainvalue",
+    ])
+    func secretHeaderAssignmentArguments(argument: String) {
+        #expect(SecretDetector.secretArgumentIndices([argument]) == [0])
+    }
+
+    @Test func tokensInsideArgumentsAreFound() {
+        let arguments = ["Authorization: Bearer abcdef1234567890abcd", "say glpat-AbCdEf1234567890xyz now"]
+        #expect(SecretDetector.secretArgumentIndices(arguments) == [0, 1])
+    }
+
+    @Test(arguments: [
+        ["-H", "Accept: application/json"], ["--header=Accept: application/json"], ["-h", "Authorization: help"], ["-HAccept: application/json"],
+    ])
+    func plainHeaderArguments(arguments: [String]) {
+        #expect(SecretDetector.secretArgumentIndices(arguments).isEmpty)
+    }
+
+    @Test func aSecretHeaderArgumentIsNeverStoredPlain() {
+        let arguments: [CustomArgument] = [.plain("mcp-remote"), .plain("--header"), .plain("X-Api-Key: plainvalue")]
+        let transport = McpTransportConfig.stdio(command: "npx", arguments: arguments, environment: [])
+        let account = CustomAccount(id: UUID(), name: "Remote", kind: .mcp(CustomMcpConfig(isEnabled: true, transport: transport)))
+        #expect(CustomSecretPolicy.plainViolation(in: account) == "argument 3")
+        let migrated = CustomSecretMigration.migrate([account])
+        #expect(migrated.secrets.values.sorted() == ["X-Api-Key: plainvalue"])
     }
 }

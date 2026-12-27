@@ -71,7 +71,7 @@ struct GitWriteTrustTests {
         let repository = await workspace.repositoryModel(at: path)
         try await workspace.git(["config", "filter.x.clean", "cat"], in: path)
         let resolver = ConflictResolverService(actions: workspace.service, queries: workspace.queries, backups: workspace.backups)
-        guard case .refused = await resolver.applyResult("new\n", file: "a.txt", in: repository) else {
+        guard case .refused = await resolver.applyResult("new\n", file: UnmergedFile(path: "a.txt", kind: .bothModified), in: repository) else {
             throw GitTestError(message: "apply ran")
         }
         #expect(try workspace.read("a.txt", in: path) == "2\n")

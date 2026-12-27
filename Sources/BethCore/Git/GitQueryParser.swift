@@ -23,7 +23,7 @@ public enum GitQueryParser {
     }
 
     public static func parseUnmerged(_ output: String) -> [UnmergedFile] {
-        var stages: [String: Set<Int>] = [:]
+        var stages: [String: [Int: UnmergedStage]] = [:]
         var order: [String] = []
         for entry in output.split(separator: "\0") {
             let parts = entry.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
@@ -34,9 +34,12 @@ public enum GitQueryParser {
             if stages[path] == nil {
                 order.append(path)
             }
-            stages[path, default: []].insert(stage)
+            stages[path, default: [:]][stage] = UnmergedStage(mode: String(fields[0]), object: String(fields[1]))
         }
-        return order.map { UnmergedFile(path: $0, kind: kind(for: stages[$0] ?? [])) }
+        return order.map { path in
+            let found = stages[path] ?? [:]
+            return UnmergedFile(path: path, kind: kind(for: Set(found.keys)), stages: found)
+        }
     }
 
     public static func parsePaths(_ output: String) -> [String] {

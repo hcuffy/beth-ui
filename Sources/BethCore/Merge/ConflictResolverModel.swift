@@ -18,7 +18,7 @@ public struct ConflictEntry: Sendable, Equatable, Identifiable {
         if isResolved {
             return .resolved
         }
-        return document.map { $0.kind == .binary || $0.kind == .oversized } == true ? .binary : .unresolved
+        return document?.isWholeFileOnly == true ? .binary : .unresolved
     }
 }
 
@@ -52,7 +52,7 @@ public enum AIResolveState: Equatable {
 public final class ConflictResolverModel {
     public let repositoryPath: String
     public private(set) var entries: [ConflictEntry] = []
-    public internal(set) var sessions: [String: MergeSession] = [:]
+    public internal(set) var sessions: [UnmergedFile: MergeSession] = [:]
     public private(set) var operation: RepositoryOperation?
     public private(set) var labels = ConflictLabels.plain
     public private(set) var isLoading = true
@@ -63,7 +63,7 @@ public final class ConflictResolverModel {
     public private(set) var scrollRequest = 0
     public internal(set) var aiState = AIResolveState.idle
     public internal(set) var aiConfirmation: AIResolveSummary?
-    public private(set) var filesWithoutApplyConfirmation: Set<String> = []
+    public private(set) var filesWithoutApplyConfirmation: Set<UnmergedFile> = []
     public var selectedPath: String?
 
     @ObservationIgnored let environment: ConflictResolverEnvironment
@@ -75,7 +75,7 @@ public final class ConflictResolverModel {
     }
 
     public var selectedEntry: ConflictEntry? { entries.first { $0.id == selectedPath } }
-    public var session: MergeSession? { selectedPath.flatMap { sessions[$0] } }
+    public var session: MergeSession? { selectedEntry.flatMap { sessions[$0.file] } }
     public var document: ConflictDocument? { selectedEntry?.document }
     public var allResolved: Bool { !entries.isEmpty && entries.allSatisfy { $0.isResolved } }
     public var canFinish: Bool { allResolved && operation != nil }
@@ -107,8 +107,8 @@ public final class ConflictResolverModel {
             var entry = ConflictEntry(file: file)
             let document = await loader.load(file, repositoryPath: repositoryPath)
             entry.document = document
-            if document.isMergeable, sessions[file.path] == nil {
-                sessions[file.path] = MergeSession(base: document.base, ours: document.ours, theirs: document.theirs)
+            if document.isMergeable, sessions[file] == nil {
+                sessions[file] = MergeSession(base: document.base, ours: document.ours, theirs: document.theirs)
             }
             loaded.append(entry)
         }
@@ -127,9 +127,9 @@ public final class ConflictResolverModel {
     }
 
     public func mutateSession(_ change: (inout MergeSession) -> Void) {
-        guard let path = selectedPath, var current = sessions[path] else { return }
+        guard let file = selectedEntry?.file, var current = sessions[file] else { return }
         change(&current)
-        sessions[path] = current
+        sessions[file] = current
     }
 
     public func goToNextConflict() {
@@ -148,12 +148,12 @@ public final class ConflictResolverModel {
 
     public func applyCurrentFile() async {
         guard let entry = selectedEntry, let session, let repository = environment.repositoryProvider() else { return }
-        await perform { await self.environment.service.applyResult(session.resultText, file: entry.id, in: repository) }
+        await perform { await self.environment.service.applyResult(session.resultText, file: entry.file, in: repository) }
     }
 
     public var needsApplyConfirmation: Bool {
-        guard let path = selectedPath else { return false }
-        return !filesWithoutApplyConfirmation.contains(path)
+        guard let file = selectedEntry?.file else { return false }
+        return !filesWithoutApplyConfirmation.contains(file)
     }
 
     public var applyConfirmationText: String {
@@ -162,12 +162,13 @@ public final class ConflictResolverModel {
     }
 
     public func skipApplyConfirmation(for path: String) {
-        filesWithoutApplyConfirmation.insert(path)
+        guard let file = entries.first(where: { $0.id == path })?.file else { return }
+        filesWithoutApplyConfirmation.insert(file)
     }
 
     public func resolveWholeFile(_ choice: ConflictFileChoice) async {
         guard let entry = selectedEntry, let repository = environment.repositoryProvider() else { return }
-        await perform { await self.environment.service.resolveWholeFile(choice, file: entry.id, in: repository) }
+        await perform { await self.environment.service.resolveWholeFile(choice, file: entry.file, in: repository) }
     }
 
     public func finishOperation() async {
@@ -176,10 +177,19 @@ public final class ConflictResolverModel {
         let outcome = await environment.service.finish(operation, in: repository)
         statusMessage = outcome
         await environment.onChanged(repositoryPath)
-        entries = []
-        selectedPath = nil
+        forgetMergeState()
         await load()
         isWorking = false
+    }
+
+    private func forgetMergeState() {
+        cancelAiResolve()
+        aiConfirmation = nil
+        sessions = [:]
+        filesWithoutApplyConfirmation = []
+        entries = []
+        selectedPath = nil
+        focusedChunk = nil
     }
 
     private func perform(_ work: @escaping () async -> GitActionOutcome) async {
@@ -187,7 +197,10 @@ public final class ConflictResolverModel {
         isWorking = true
         let outcome = await work()
         statusMessage = outcome
-        if case .succeeded = outcome, let index = entries.firstIndex(where: { $0.id == path }) {
+        if outcome == .refused(ConflictResolverService.changedConflictRefusal) {
+            entries = []
+            await load()
+        } else if case .succeeded = outcome, let index = entries.firstIndex(where: { $0.id == path }) {
             entries[index].isResolved = true
             await environment.onChanged(repositoryPath)
             if let next = entries.first(where: { !$0.isResolved }) {

@@ -16,12 +16,12 @@ public enum GitInvocation {
         "LC_ALL": "C",
     ]
     public static let configProbePattern =
-        "^(filter\\.|include\\.|includeif\\.|core\\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|pager|askpass)$|sequence\\.editor$|credential\\."
+        "^(filter\\.|include\\.|includeif\\.|core\\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|pager|askpass|worktree)$|sequence\\.editor$|credential\\."
         + "|diff\\.external$|diff\\..*\\.(command|textconv)$|merge\\..*\\.driver$|gpg\\.program$|gpg\\..*\\.program$|uploadpack\\."
         + "|gpg\\.ssh\\.defaultkeycommand$|core\\.alternaterefscommand$|interactive\\.difffilter$|pager\\.|hook\\."
         + "|(difftool|mergetool)\\..*\\.cmd$|trailer\\..*\\.(command|cmd)$|gc\\.recentobjectshook$"
         + "|remote\\..*\\.(uploadpack|receivepack|vcs)$|protocol\\.(.*\\.)?allow$|url\\..*\\.(push)?insteadof$|http\\.(.*\\.)?proxy$"
-        + "|submodule\\..*\\.update$)"
+        + "|submodule\\.(.*\\.update|recurse)$)"
     public static let configProbeArguments = ["config", "-z", "--show-scope", "--get-regexp", configProbePattern]
     public static let statusArguments = ["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"]
     private static let untrustedScopes: Set<Substring> = ["local", "worktree"]

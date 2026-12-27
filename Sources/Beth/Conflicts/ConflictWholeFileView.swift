@@ -22,6 +22,8 @@ struct ConflictWholeFileView: View {
                 case .deletedByThem:
                     action("Keep file (left side)", .useOurs)
                     action("Delete file", .delete)
+                case .unreadable:
+                    EmptyView()
                 default:
                     action("Use ours: \(model.labels.ours)", .useOurs)
                     action("Use theirs: \(model.labels.theirs)", .useTheirs)
@@ -49,6 +51,9 @@ struct ConflictWholeFileView: View {
         case .oversized: "\(document.path) is larger than 2 MB. Pick one side for the whole file."
         case .deletedByUs: "\(document.path) was deleted on the left side and changed on the right side."
         case .deletedByThem: "\(document.path) was changed on the left side and deleted on the right side."
+        case .symbolicLink: "\(document.path) is a symbolic link. Pick one side for the whole link."
+        case .submodule: "\(document.path) is a submodule. Pick one side. The submodule folder itself is not changed."
+        case .unreadable: "Beth could not read \(document.path) from git. Nothing was changed. Close this window and open it again."
         case .text: ""
         }
     }

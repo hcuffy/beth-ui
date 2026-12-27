@@ -10,6 +10,7 @@ actor McpStdioTransport: McpTransport {
     private let standardOutput = Pipe()
     private let standardError = Pipe()
     private let collector = McpStreamCollector()
+    private let children: McpChildProcesses
     private var isClosed = false
     private var closing: Task<Void, Never>?
     private var pendingWrite: Task<Bool, Never>?
@@ -20,6 +21,7 @@ actor McpStdioTransport: McpTransport {
         guard let executable = resolver.resolve(spec.command) else {
             throw .launchFailed("\(spec.command) was not found or is not executable.")
         }
+        self.children = children
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = spec.arguments
         var environment = ProcessInfo.processInfo.environment
@@ -48,7 +50,7 @@ actor McpStdioTransport: McpTransport {
             }
             collector.consumeError(data)
         }
-        process.terminationHandler = { children.remove($0.processIdentifier) }
+        process.terminationHandler = { children.removeIfExited($0.processIdentifier) }
         do {
             try process.run()
         } catch {
@@ -56,7 +58,7 @@ actor McpStdioTransport: McpTransport {
             throw .launchFailed(error.localizedDescription)
         }
         children.insert(process.processIdentifier)
-        if !process.isRunning { children.remove(process.processIdentifier) }
+        if !process.isRunning { children.removeIfExited(process.processIdentifier) }
         try? standardOutput.fileHandleForWriting.close()
         try? standardError.fileHandleForWriting.close()
         try? standardInput.fileHandleForReading.close()
@@ -70,6 +72,7 @@ actor McpStdioTransport: McpTransport {
         pendingWrite = write
         let isWritten = await write.value
         pendingWrite = nil
+        if !isWritten, !isClosed { await collector.waitForErrorEnd() }
         guard isWritten, !isClosed else { throw collector.failure ?? McpTestError.closed }
         guard let id else { return nil }
         while let line = await collector.nextLine() {
@@ -112,20 +115,22 @@ actor McpStdioTransport: McpTransport {
         standardError.fileHandleForReading.readabilityHandler = nil
         try? standardOutput.fileHandleForReading.close()
         try? standardError.fileHandleForReading.close()
+        children.removeIfExited(process.processIdentifier)
     }
 
     private func terminateThenKill() async {
-        guard process.isRunning else { return }
-        process.terminate()
+        let identifier = process.processIdentifier
+        guard ProcessGroup.isAlive(identifier) else { return }
+        ProcessGroup.signal(identifier, SIGTERM)
         if await !waitForExit(Self.terminateWait) {
-            kill(process.processIdentifier, SIGKILL)
+            ProcessGroup.signal(identifier, SIGKILL)
             _ = await waitForExit(Self.terminateWait)
         }
     }
 
     private func waitForExit(_ limit: Duration) async -> Bool {
         let deadline = ContinuousClock.now + limit
-        while process.isRunning {
+        while process.isRunning || ProcessGroup.isAlive(process.processIdentifier) {
             if ContinuousClock.now >= deadline { return false }
             try? await Task.sleep(for: .milliseconds(20))
         }

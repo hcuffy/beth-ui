@@ -103,6 +103,28 @@ struct UninstallerFullRunTests {
         #expect(report.movedApplicationToTrash)
     }
 
+    @Test func aFailedHookRemovalStopsTheUninstall() async throws {
+        let home = UninstallHome()
+        try home.populate()
+        let system = FakeUninstallSystem()
+        let items = UninstallInventory(environment: home.environment, system: system).items()
+        home.write("not json", to: home.claudeSettingsPath)
+        let report = await Uninstaller(environment: home.environment, system: system).run(items, selection: Set(UninstallItemKind.allCases))
+        #expect(report.isStopped && !report.movedApplicationToTrash && report.removed.isEmpty)
+        #expect(report.failures.map(\.title) == ["Beth's hooks in Claude Code settings"])
+        #expect(home.exists(home.environment.supportPaths.hookScript))
+        #expect(system.recordedCalls.isEmpty)
+    }
+
+    @Test func unreadableSettingsAreListedNotSkipped() throws {
+        let home = UninstallHome()
+        home.write("not json", to: home.claudeSettingsPath)
+        let inventory = UninstallInventory(environment: home.environment, system: FakeUninstallSystem())
+        #expect(inventory.unreadableConfigs().map(\.settingsPath) == [home.claudeSettingsPath])
+        let item = try #require(inventory.items().first { $0.kind == .claudeHooks })
+        #expect(item.paths == [home.claudeSettingsPath] && item.detail.contains("cannot read"))
+    }
+
     private func backups(in home: UninstallHome) throws -> Set<String> {
         let claude = try FileManager.default.contentsOfDirectory(atPath: home.home + "/.claude").filter { $0.contains(".beth-backup-") }
         let root = try FileManager.default.contentsOfDirectory(atPath: home.home).filter { $0.contains(".beth-backup-") }

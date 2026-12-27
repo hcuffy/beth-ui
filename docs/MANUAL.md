@@ -231,7 +231,7 @@ Git actions, once the repository is approved:
 - Pull with rebase
 - Push, or push and set the upstream if none is set
 - Stash your uncommitted changes (this sets them aside for later)
-- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit or the list of changed files changes while it is open, Beth resets nothing.
+- Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit, the list of changed files or their content changes while it is open, Beth resets nothing.
 
 You can also use these git actions from the right-click menu on a project in the list.
 
@@ -250,6 +250,14 @@ You can:
 - Move to the next or previous conflict (F7 or ⌘↓, and ⇧F7 or ⌘↑)
 - Undo the last choice
 - Apply your result when you are done, after a confirmation
+
+Some conflicts only let you pick one side for the whole file:
+
+- Symbolic links.
+- Submodules. Beth records the commit you pick and leaves the submodule's folder as it is.
+- Files that are not UTF-8 text, binary files and files larger than 2 MB.
+
+If git cannot read a file, Beth shows an error and offers no choices. If the conflict changed outside Beth since the window opened, for example because you aborted the merge in a terminal, Beth changes nothing and loads the conflicts again.
 
 There is an optional "AI resolve" button. It is off by default. Turn it on in Settings → Models if you want Claude to suggest resolutions. Beth will always show you what it is about to send and ask before it sends anything.
 
@@ -724,6 +732,8 @@ Settings → General → Uninstall… removes Beth from this Mac.
    - Caches, web storage and saved window state that macOS keeps for Beth.
    - All of Beth's settings.
 3. Click Uninstall. Beth removes the checked items, moves itself to the Trash and quits. There is no undo.
+
+If Beth cannot remove its hooks, or cannot read a Claude Code settings file, the uninstall stops there. Nothing else is removed and Beth stays installed. Fix the file and try again, or uncheck Beth's hooks to skip this step.
 
 Beth always keeps: your tokens and other Keychain items (the `beth.vault` item described under Secrets), every `.beth-backup-` copy, and your shell profile. If you added Beth's folder to `PATH` in `~/.zprofile`, remove that line yourself. If something cannot be removed, Beth shows what failed before it quits.
 
