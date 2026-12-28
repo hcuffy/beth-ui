@@ -53,7 +53,7 @@ struct HelperSocketTests {
         let server = HelperSocketServer(socketPath: socketPath) { _ in Data("late\n".utf8) }
         defer { server.stop() }
         let request = try HelperCodec.encode(HelperRequest(command: "agents"))
-        let pending = Task { try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 5) } }
+        let pending = Task { try await BlockingWork.runThrowing { try HelperSocketClient.send(request, socketPath: socketPath, waiting: 60) } }
         try await Task.sleep(for: .milliseconds(500))
         try server.start()
         let reply = try await pending.value

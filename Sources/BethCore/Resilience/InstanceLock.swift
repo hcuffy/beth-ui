@@ -37,7 +37,10 @@ public final class InstanceLock: Sendable {
 
     public func release() {
         descriptor.withLock { held in
-            if let held { close(held) }
+            if let held {
+                flock(held, LOCK_UN)
+                close(held)
+            }
             held = nil
         }
     }
