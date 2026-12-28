@@ -374,7 +374,7 @@ When you read a message in Slack, it leaves Beth at the next check. When you ope
 
 If Beth cannot read or save `focus-pending.json` or `vacation.json` (damaged, locked, or written by a newer Beth), it sends no automatic replies of that kind and shows why in the menu bar panel and in Settings. Quit Beth, move or repair the file, then open Beth again.
 
-Only one copy of Beth runs at a time. Opening a second copy brings up the first one.
+Only one copy of Beth runs at a time. Opening a second copy brings up the first one. When Beth quits, a new copy can start right away.
 
 ### Vacation Mode
 

@@ -10,6 +10,7 @@ final class FakeMcpToolClient: McpToolClient, Sendable {
         var calls: [McpToolCall] = []
         var resultText = "ok"
         var onConnect: (@Sendable () async -> Void)?
+        var onCall: (@Sendable () async -> Void)?
     }
 
     private let state = Mutex(State())
@@ -31,6 +32,8 @@ final class FakeMcpToolClient: McpToolClient, Sendable {
 
     func onConnect(_ hook: @escaping @Sendable () async -> Void) { state.withLock { $0.onConnect = hook } }
 
+    func onCall(_ hook: @escaping @Sendable () async -> Void) { state.withLock { $0.onCall = hook } }
+
     func connect() async throws -> McpServerSummary {
         if let hook = state.withLock({ $0.onConnect }) { await hook() }
         state.withLock { $0.connects += 1 }
@@ -42,6 +45,7 @@ final class FakeMcpToolClient: McpToolClient, Sendable {
 
     func call(_ call: McpToolCall) async throws -> McpToolResult {
         state.withLock { $0.calls.append(call) }
+        if let hook = state.withLock({ $0.onCall }) { await hook() }
         try await Task.sleep(for: callDelay)
         return McpToolResult(text: state.withLock { $0.resultText })
     }

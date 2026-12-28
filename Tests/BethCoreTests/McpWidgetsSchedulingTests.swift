@@ -58,16 +58,19 @@ struct McpWidgetsSchedulingTests {
     }
 
     @Test func approvalRemovedWhileAnEarlierWidgetRunsStopsTheLaterOne() async throws {
-        let fixture = McpWidgetsFixture(callDelay: .milliseconds(300))
+        let fixture = McpWidgetsFixture()
         let id = try fixture.addHttp()
         try fixture.pin(serverId: id, notifies: true)
         let second = try fixture.pin(serverId: id, notifies: true)
-        let task = Task { await fixture.widgets.refreshDueWidgets() }
-        #expect(await waitUntil { fixture.client.calls.count == 1 })
-        var unapproved = second
-        unapproved.scheduledRunApproval = nil
-        try fixture.widgets.update(unapproved)
-        await task.value
+        let store = fixture.widgets
+        fixture.client.onCall {
+            await MainActor.run {
+                var unapproved = second
+                unapproved.scheduledRunApproval = nil
+                try? store.update(unapproved)
+            }
+        }
+        await store.refreshDueWidgets()
         #expect(fixture.client.calls.count == 1)
     }
 
