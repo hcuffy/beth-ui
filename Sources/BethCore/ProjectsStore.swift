@@ -123,9 +123,14 @@ public final class ProjectsStore {
         await submitFolder()
     }
 
-    public func approve(path: String) async {
-        await scanner.approve(path: path)
+    public func approvalRisk(path: String) async -> RepositoryRisk? {
+        await scanner.risk(path: path)
+    }
+
+    public func approve(path: String, fingerprint: String) async -> Bool {
+        let approved = await scanner.approve(path: path, fingerprint: fingerprint)
         await refreshRepository(at: path)
+        return approved
     }
 
     public func revokeApproval(path: String) async {

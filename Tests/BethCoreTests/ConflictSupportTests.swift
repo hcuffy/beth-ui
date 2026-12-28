@@ -114,8 +114,8 @@ struct ConflictSupportTests {
     }
 
     @Test func actionArgumentsAreArgvOnlyAndValidated() throws {
-        #expect(try GitAction.pull.arguments() == ["pull", "--ff-only"])
-        #expect(try GitAction.pullRebase.arguments() == ["pull", "--rebase"])
+        #expect(try GitAction.pull.arguments() == ["pull", "--no-autostash", "--ff-only"])
+        #expect(try GitAction.pullRebase.arguments() == ["pull", "--no-autostash", "--rebase"])
         #expect(
             try GitAction.pushToOrigin(branch: "feature/x").arguments() == ["push", "-u", "origin", "refs/heads/feature/x:refs/heads/feature/x"])
         #expect(throws: GitActionError.missingUpstream) { try GitAction.push.arguments() }

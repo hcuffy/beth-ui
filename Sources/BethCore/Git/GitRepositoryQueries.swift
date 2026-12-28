@@ -30,7 +30,8 @@ public struct GitRepositoryQueries: Sendable {
     }
 
     public func resetImpact(path: String, target: String) async -> ResetImpact {
-        let files = await output(["diff", "--name-only", "-z", "HEAD", "--"], path: path).map(GitQueryParser.parsePaths) ?? []
+        let files =
+            await output(["diff", "--name-only", "-z", "--ignore-submodules=all", "HEAD", "--"], path: path).map(GitQueryParser.parsePaths) ?? []
         let commits = await leavingCommits(path: path, target: target)
         return ResetImpact(uncommittedFiles: files, leavingCommits: commits)
     }

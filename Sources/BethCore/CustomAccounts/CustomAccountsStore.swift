@@ -139,6 +139,11 @@ public final class CustomAccountsStore {
         return confirmedCommandHashes.contains(approval.hash) ? nil : approval.prompt
     }
 
+    public func revealedCommandLine(for account: CustomAccount, pending: [String: String] = [:]) -> String {
+        let approval = CommandApproval(account: account) { pending[$0] ?? (try? secretStore.readSecret(account: $0)) }
+        return approval?.prompt ?? ""
+    }
+
     public func confirmCommandLine(for account: CustomAccount) {
         guard let approval = CommandApproval(account: account) else { return }
         load()

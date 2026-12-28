@@ -2,7 +2,7 @@ import Foundation
 
 public struct GitActionService: Sendable {
     public var approvals: any RepositoryApprovals = NoRepositoryApprovals()
-    private let runnerFactory: @Sendable (TimeInterval) -> any CommandRunner
+    let runnerFactory: @Sendable (TimeInterval) -> any CommandRunner
     private let inheritedEnvironment: [String: String]
     private let pushPolicy: @Sendable () async -> GitPushPolicy
 
@@ -31,6 +31,9 @@ public struct GitActionService: Sendable {
             arguments = try action.arguments()
         } catch {
             return .refused(Self.message(for: error))
+        }
+        if let refusal = await incomingRefusal(for: action, path: repository.path) {
+            return .refused(refusal)
         }
         return await run(arguments, path: repository.path, timeout: action.timeout)
     }
@@ -90,11 +93,10 @@ public struct GitActionService: Sendable {
     }
 
     public func writeRefusal(path: String) async -> String? {
-        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
+        let runner = runnerFactory(GitActionTimeout.local)
         do {
-            let result = try await runnerFactory(GitActionTimeout.local).run(request)
-            guard let probe = try GitInvocation.configProbe(from: result) else { return nil }
-            return approvals.isApproved(path: path, fingerprint: probe.fingerprint)
+            guard let risk = try await RepositoryRiskInspector(execute: { try await runner.run($0) }).inspect(path: path) else { return nil }
+            return approvals.isApproved(path: path, fingerprint: risk.fingerprint)
                 ? nil : "This repository's git settings changed and can run a program. Refresh Projects and approve it first."
         } catch {
             return "Beth could not check this repository's git settings, so it did nothing."

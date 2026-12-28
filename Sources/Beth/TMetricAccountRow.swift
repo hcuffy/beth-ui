@@ -88,9 +88,7 @@ struct TMetricAccountRow: View {
     @ViewBuilder
     private var testRow: some View {
         if case .needsConfirmation(let line) = store.state {
-            Text("Beth will run: \(line)")
-                .font(.system(.callout, design: .monospaced))
-                .textSelection(.enabled)
+            CommandLineText(line: line) { store.linkedAccount.map { customAccountsStore.revealedCommandLine(for: $0) } ?? line }
         }
         HStack {
             if case .needsConfirmation = store.state {

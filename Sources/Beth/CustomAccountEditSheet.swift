@@ -63,10 +63,8 @@ struct CustomAccountEditSheet: View {
         }
         .frame(width: 560, height: 560)
         .onChange(of: draft) { hasEdited = true }
-        .confirmationDialog("Run this command?", isPresented: commandConfirmation) {
-            Button("Run") { confirmAndTest() }
-        } message: {
-            Text(pendingCommandLine ?? "")
+        .sheet(isPresented: commandConfirmation) {
+            CommandConfirmationSheet(line: pendingCommandLine ?? "", reveal: { revealedLine() }) { confirmAndTest() }
         }
     }
 
@@ -108,6 +106,11 @@ struct CustomAccountEditSheet: View {
     private static func message(for error: any Error) -> String {
         guard case CustomAccountsError.secretInPlainText(_, let field) = error else { return "Could not save (\(error))." }
         return "The \(field) looks like a secret. Store it in the Keychain."
+    }
+
+    private func revealedLine() -> String {
+        guard let submission = draft.build() else { return "" }
+        return store.revealedCommandLine(for: submission.account, pending: submission.secrets)
     }
 
     private func requestTest() {

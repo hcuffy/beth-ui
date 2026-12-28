@@ -9,14 +9,14 @@ struct GitStartActionTests {
         #expect(try GitAction.fetchOrigin.arguments() == ["fetch", "origin", "--prune"])
         #expect(GitAction.fetchOrigin.usesNetwork)
         let action = GitAction.switchToNewBranch(branch: "feature/abc-1", defaultBranch: "main")
-        #expect(try action.arguments() == ["switch", "--no-track", "-c", "feature/abc-1", "--end-of-options", "origin/main"])
+        #expect(try action.arguments() == ["switch", "--quiet", "--no-track", "-c", "feature/abc-1", "--end-of-options", "origin/main"])
         #expect(!action.usesNetwork)
     }
 
     @Test func otherRemotesAreUsedInArguments() throws {
         #expect(try GitAction.fetchRemote("upstream").arguments() == ["fetch", "upstream", "--prune"])
         let action = GitAction.switchToNewBranch(branch: "feature/abc-1", defaultBranch: "trunk", remote: "upstream")
-        #expect(try action.arguments() == ["switch", "--no-track", "-c", "feature/abc-1", "--end-of-options", "upstream/trunk"])
+        #expect(try action.arguments() == ["switch", "--quiet", "--no-track", "-c", "feature/abc-1", "--end-of-options", "upstream/trunk"])
         let worktree = WorktreeRequest(branch: "fix/a", path: "/work/app-worktrees/fix-a", defaultBranch: "trunk", remote: "upstream")
         #expect(try GitAction.addWorktree(worktree).arguments().last == "upstream/trunk")
     }

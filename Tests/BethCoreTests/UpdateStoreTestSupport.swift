@@ -50,6 +50,7 @@ struct UpdateStoreHarness {
             now: { Date(timeIntervalSince1970: 1_800_000_000) })
         dependencies.supervisor = options.supervisor
         dependencies.sleep = options.sleep
+        dependencies.verifySignature = { _ in true }
         return UpdateStoreHarness(
             root: root, bundleUrl: bundleUrl, settings: settings, store: UpdateStore(settings: settings, dependencies: dependencies),
             network: network, backupDirectory: root.appendingPathComponent("updates/previous", isDirectory: true))

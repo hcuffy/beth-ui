@@ -56,10 +56,8 @@ struct CustomAccountRowView: View {
         } message: {
             Text("The saved tokens and secret values of this entry are deleted from the Keychain.")
         }
-        .confirmationDialog("Run this command?", isPresented: commandConfirmation) {
-            Button("Run") { confirmAndTest() }
-        } message: {
-            Text(pendingCommandLine ?? "")
+        .sheet(isPresented: commandConfirmation) {
+            CommandConfirmationSheet(line: pendingCommandLine ?? "", reveal: { store.revealedCommandLine(for: account) }) { confirmAndTest() }
         }
     }
 

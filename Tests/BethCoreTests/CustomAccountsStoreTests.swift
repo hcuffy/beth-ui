@@ -153,6 +153,11 @@ struct CustomAccountsStoreTests {
         return try #require(draft.build()).account
     }
 
+    private static let changedPrompt = [
+        "Warning: NODE_OPTIONS can make the program load other code.", "node /path/to/server.js", "Environment variables:",
+        "NODE_OPTIONS=--require=/tmp/x.js",
+    ].joined(separator: "\n")
+
     private func environmentEntry(_ value: String) -> CustomDraftEntry {
         var entry = CustomDraftEntry()
         entry.name = "NODE_OPTIONS"
@@ -180,7 +185,7 @@ struct CustomAccountsStoreTests {
         let reloaded = relaunchedStore(confirming: account, in: makeDirectory())
         #expect(reloaded.commandLineNeedingConfirmation(for: account) == nil)
         account.kind = try stdioAccount(argument: server, environment: [environmentEntry("--require=/tmp/x.js")]).kind
-        #expect(reloaded.commandLineNeedingConfirmation(for: account) == "node /path/to/server.js\nEnvironment variables: NODE_OPTIONS")
+        #expect(reloaded.commandLineNeedingConfirmation(for: account) == Self.changedPrompt)
     }
 
     @Test func aChangedSecretReferenceAsksAgainAfterARelaunch() throws {

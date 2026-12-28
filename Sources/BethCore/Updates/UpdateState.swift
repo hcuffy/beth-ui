@@ -33,6 +33,7 @@ public struct UpdateDependencies: Sendable {
     public let workDirectory: URL
     public let now: @Sendable () -> Date
     public var supervisor: FeatureSupervisor?
+    public var verifySignature: @Sendable (URL) -> Bool = { BundleCheck.hasValidSignature(app: $0) }
     public var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     public init(

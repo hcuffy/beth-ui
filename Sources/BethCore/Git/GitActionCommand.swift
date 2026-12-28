@@ -16,8 +16,8 @@ extension GitAction {
 
     public func arguments(pushRemote: String) throws(GitActionError) -> [String] {
         switch self {
-        case .pull: return ["pull", "--ff-only"]
-        case .pullRebase: return ["pull", "--rebase"]
+        case .pull: return ["pull", "--no-autostash", "--ff-only"]
+        case .pullRebase: return ["pull", "--no-autostash", "--rebase"]
         case .push: throw .missingUpstream
         case .pushToOrigin(let branch):
             guard GitRefValidator.isValidBranchName(branch) else { throw .invalidBranch(branch) }
@@ -32,8 +32,8 @@ extension GitAction {
                 arguments += ["-m", message]
             }
             return arguments
-        case .stashApply(let index): return ["stash", "apply", try Self.stashReference(index)]
-        case .stashPop(let index): return ["stash", "pop", try Self.stashReference(index)]
+        case .stashApply(let index): return ["stash", "apply", "--quiet", try Self.stashReference(index)]
+        case .stashPop(let index): return ["stash", "pop", "--quiet", try Self.stashReference(index)]
         case .stashDrop(let index): return ["stash", "drop", try Self.stashReference(index)]
         case .resetSoft(let target): return ["reset", "--soft", "--end-of-options", try Self.validatedTarget(target)]
         case .resetHard(let target): return ["reset", "--hard", "--end-of-options", try Self.validatedTarget(target)]
@@ -42,12 +42,30 @@ extension GitAction {
         case .fetchRemote(let remote): return ["fetch", try Self.remoteName(remote), "--prune"]
         case .switchToNewBranch(let branch, let defaultBranch, let remote):
             let base = try Self.remoteReference(defaultBranch, remote: remote)
-            return ["switch", "--no-track", "-c", try Self.newBranch(branch), "--end-of-options", base]
+            return ["switch", "--quiet", "--no-track", "-c", try Self.newBranch(branch), "--end-of-options", base]
         case .addWorktree(let request):
             guard request.path.hasPrefix("/"), !request.path.contains("\0") else { throw .invalidTarget(request.path) }
             let branch = try Self.newBranch(request.branch)
             let base = try Self.remoteReference(request.defaultBranch, remote: request.remote)
             return ["worktree", "add", "--no-track", "-b", branch, "--end-of-options", request.path, base]
+        }
+    }
+
+    var needsIncomingCheck: Bool {
+        switch self {
+        case .continueOperation, .abortOperation, .pull, .pullRebase: true
+        default: !incomingRevisions.isEmpty
+        }
+    }
+
+    var incomingRevisions: [String] {
+        switch self {
+        case .stashApply(let index), .stashPop(let index):
+            guard let stash = try? Self.stashReference(index) else { return [] }
+            return [stash, stash + "^2", stash + "^3"]
+        case .switchToNewBranch(_, let defaultBranch, let remote):
+            return (try? Self.remoteReference(defaultBranch, remote: remote)).map { [$0] } ?? []
+        default: return []
         }
     }
 

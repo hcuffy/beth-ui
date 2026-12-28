@@ -6,3 +6,9 @@ description = "Fake secret test fixtures in SecretDetectorTests from initial com
 condition = "AND"
 commits = ["cf4b575f1c9d3e7ea9ff5582ef47cabfa163420b"]
 paths = ['''^Tests/BethCoreTests/SecretDetectorTests\.swift$''']
+
+[[allowlists]]
+description = "Fake curl credential fixture in SecretDetectorFormTests before it was split"
+condition = "AND"
+commits = ["9ff80af217622fc7f25046c98ee66ec563bcacfe"]
+paths = ['''^Tests/BethCoreTests/SecretDetectorFormTests\.swift$''']

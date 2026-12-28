@@ -60,7 +60,7 @@ struct StartTaskModelTests {
         await subject.load()
         let text = subject.stepDescription(.createBranch)
         #expect(text.contains("git fetch origin --prune"))
-        #expect(text.contains("git switch --no-track -c feature/7-add-export --end-of-options origin/main"))
+        #expect(text.contains("git switch --quiet --no-track -c feature/7-add-export --end-of-options origin/main"))
         subject.setUsesWorktree(true)
         #expect(subject.stepDescription(.createBranch).contains("git worktree add"))
     }

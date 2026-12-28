@@ -11,7 +11,7 @@ public final class UpdateStore {
     @ObservationIgnored public var onReleaseFound: (@MainActor (UpdateRelease) -> Void)?
 
     @ObservationIgnored private let dependencies: UpdateDependencies
-    @ObservationIgnored private var stagedApp: URL?
+    @ObservationIgnored private var stagedApp: StagedUpdate?
     @ObservationIgnored private let supervisor: FeatureSupervisor
     @ObservationIgnored private lazy var poller = SupervisedPoller(
         configuration: PollerConfiguration(
@@ -148,7 +148,8 @@ public final class UpdateStore {
         guard case .ready(let release) = state, let staged = stagedApp else { return false }
         state = .installing(release)
         do {
-            try UpdateInstaller().install(staged: staged, over: source.bundleUrl, backupDirectory: backupDirectory)
+            try UpdateInstaller(verifySignature: dependencies.verifySignature).install(
+                staged: staged, over: source.bundleUrl, backupDirectory: backupDirectory)
             stagedApp = nil
             return true
         } catch {
@@ -163,7 +164,7 @@ public final class UpdateStore {
         state = .downloading(release, progress: fraction)
     }
 
-    private func fetchAndStage(_ release: UpdateRelease) async throws(UpdateError) -> URL {
+    private func fetchAndStage(_ release: UpdateRelease) async throws(UpdateError) -> StagedUpdate {
         guard source.canInstall, let publicKey = source.publicKey, let identifier = source.bundleIdentifier else {
             throw .notAvailable("This build cannot install updates itself. Download the release instead.")
         }

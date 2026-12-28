@@ -11,9 +11,14 @@ public struct GitRepositoryReader: Sendable {
         self.limiter = limiter
     }
 
-    public func approve(path: String) async {
-        guard let probe = try? await configProbe(path: path) else { return }
-        approvals.approve(path: path, fingerprint: probe.fingerprint)
+    public func risk(path: String) async -> RepositoryRisk? {
+        try? await inspector.inspect(path: path)
+    }
+
+    public func approve(path: String, fingerprint: String) async -> Bool {
+        guard await risk(path: path)?.fingerprint == fingerprint else { return false }
+        approvals.approve(path: path, fingerprint: fingerprint)
+        return true
     }
 
     public func revoke(path: String) {
@@ -23,8 +28,8 @@ public struct GitRepositoryReader: Sendable {
     public func read(path: String) async -> GitRepository {
         do {
             var trust = RepositoryTrust.trusted
-            if let probe = try await configProbe(path: path) {
-                guard approvals.isApproved(path: path, fingerprint: probe.fingerprint) else {
+            if let risk = try await inspector.inspect(path: path) {
+                guard approvals.isApproved(path: path, fingerprint: risk.fingerprint) else {
                     return try await readBranchesOnly(path: path)
                 }
                 trust = .approved
@@ -40,9 +45,8 @@ public struct GitRepositoryReader: Sendable {
         }
     }
 
-    private func configProbe(path: String) async throws -> GitConfigProbe? {
-        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
-        return try GitInvocation.configProbe(from: await execute(request))
+    private var inspector: RepositoryRiskInspector {
+        RepositoryRiskInspector { try await execute($0) }
     }
 
     private enum Listing: Sendable {
@@ -77,7 +81,7 @@ public struct GitRepositoryReader: Sendable {
     }
 
     private func readBranchesOnly(path: String) async throws -> GitRepository {
-        let output = try await runGit(["for-each-ref", "--format=\(GitOutputParser.branchFormat)", "refs/heads"], path: path)
+        let output = try await runGit(["for-each-ref", "--format=\(GitOutputParser.branchNameFormat)", "refs/heads"], path: path)
         return GitRepository(path: path, branches: GitOutputParser.sortedBranches(GitOutputParser.parseBranches(output)))
     }
 

@@ -16,14 +16,12 @@ struct McpListView: View {
         .navigationTitle("MCP")
         .task { await store.connectAll() }
         .onChange(of: store.enabledServers) { Task { await store.connectAll() } }
-        .confirmationDialog(
-            "Run this command?",
-            isPresented: Binding(get: { confirmingId != nil }, set: { if !$0 { confirmingId = nil } }),
-            presenting: confirmingId
-        ) { id in
-            Button("Run") { Task { await store.confirmAndConnect(id: id) } }
-        } message: { id in
-            Text(verbatim: ControlCharacterSanitizer.sanitized(commandLine(for: id)))
+        .sheet(isPresented: Binding(get: { confirmingId != nil }, set: { if !$0 { confirmingId = nil } })) {
+            if let id = confirmingId {
+                CommandConfirmationSheet(line: commandLine(for: id), reveal: { store.revealedCommandLine(id: id) }) {
+                    Task { await store.confirmAndConnect(id: id) }
+                }
+            }
         }
     }
 

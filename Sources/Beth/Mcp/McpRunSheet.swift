@@ -20,10 +20,10 @@ struct McpRunSheet: View {
         .frame(width: 640, height: 560)
         .task { await store.connect(id: target.serverId) }
         .onChange(of: state) { if target.toolName == nil, case .connected = state { dismiss() } }
-        .confirmationDialog("Run this command?", isPresented: $isConfirming) {
-            Button("Run") { Task { await store.confirmAndConnect(id: target.serverId) } }
-        } message: {
-            Text(verbatim: ControlCharacterSanitizer.sanitized(commandLine))
+        .sheet(isPresented: $isConfirming) {
+            CommandConfirmationSheet(line: commandLine, reveal: { store.revealedCommandLine(id: target.serverId) }) {
+                Task { await store.confirmAndConnect(id: target.serverId) }
+            }
         }
         .onExitCommand { dismiss() }
     }

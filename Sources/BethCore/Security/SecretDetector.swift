@@ -14,8 +14,9 @@ public enum SecretDetector {
     private static let schemePrefixes = ["bearer ", "basic ", "token "]
     private static let secretFlags: Set<String> = [
         "--token", "--api-key", "--apikey", "--api_key", "--key", "--secret", "--password", "--pass", "--passwd", "--auth", "--auth-token",
-        "--access-token", "--bearer", "--client-secret", "--private-key", "--cookie", "--session", "--pat",
+        "--access-token", "--bearer", "--client-secret", "--private-key", "--cookie", "--session", "--pat", "--oauth2-bearer",
     ]
+    private static let userFlags: Set<String> = ["-u", "--user", "--proxy-user"]
     private static let shortHeaderFlag = "-H"
     private static let longHeaderFlags: Set<String> = ["--header", "--headers"]
     private static let secretFileSuffixes = [
@@ -50,12 +51,15 @@ public enum SecretDetector {
         if text.contains("-----BEGIN") && text.contains("PRIVATE KEY") { return true }
         let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'`,;()[]{}<>"))
         for line in text.split(whereSeparator: \.isNewline) {
+            if SecretAssignment.isPresent(in: line) { return true }
             let lowered = line.lowercased()
             if let range = schemePrefixes.lazy.compactMap({ lowered.range(of: $0) }).first {
                 let next = lowered[range.upperBound...].components(separatedBy: separators).first { !$0.isEmpty } ?? ""
                 if next.count >= 16 && next.contains(where: \.isNumber) { return true }
             }
-            for token in line.components(separatedBy: separators) where !token.isEmpty {
+            let tokens = line.components(separatedBy: separators).filter { !$0.isEmpty }
+            if lowered.contains("curl") && !userCredentialIndices(tokens).isEmpty { return true }
+            for token in tokens {
                 let candidate = token.split(separator: "=", maxSplits: 1).last.map(String.init) ?? token
                 if isSecretLikeValue(candidate) || isSecretLikeValue(token) { return true }
             }
@@ -73,7 +77,7 @@ public enum SecretDetector {
     }
 
     public static func secretArgumentIndices(_ arguments: [String]) -> Set<Int> {
-        var indices: Set<Int> = []
+        var indices = userCredentialIndices(arguments)
         for (index, argument) in arguments.enumerated() {
             let lowered = argument.lowercased()
             if let equals = lowered.firstIndex(of: "="), lowered.hasPrefix("-") {
@@ -92,6 +96,30 @@ public enum SecretDetector {
             }
         }
         return indices
+    }
+
+    private static func userCredentialIndices(_ arguments: [String]) -> Set<Int> {
+        var indices: Set<Int> = []
+        for (index, argument) in arguments.enumerated() {
+            if isUserFlag(argument), index + 1 < arguments.count, isUserCredential(arguments[index + 1]) {
+                indices.insert(index + 1)
+            }
+            let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
+            if parts.count == 2, userFlags.contains(parts[0]), isUserCredential(parts[1]) { indices.insert(index) }
+            if argument.hasPrefix("-u"), argument.count > 2, isUserCredential(String(argument.dropFirst(2))) { indices.insert(index) }
+        }
+        return indices
+    }
+
+    private static func isUserFlag(_ argument: String) -> Bool {
+        userFlags.contains(argument) || argument.wholeMatch(of: /-[A-Za-z]{1,6}[uU]/) != nil || argument == "-U"
+    }
+
+    private static func isUserCredential(_ value: String) -> Bool {
+        let parts = value.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[1].isEmpty, !parts[1].hasPrefix(":"), !value.hasPrefix("+"), !value.hasPrefix("-") else { return false }
+        guard !parts[1].hasPrefix("$"), !parts[1].hasPrefix("/") else { return false }
+        return !parts.allSatisfy { $0.allSatisfy(\.isNumber) }
     }
 
     private static func isSecretHeaderAssignment(_ argument: String) -> Bool {
@@ -116,9 +144,15 @@ public enum SecretDetector {
     private static func hasEmbeddedCredentials(_ value: String) -> Bool {
         guard value.contains("://"), let components = URLComponents(string: value) else { return false }
         if components.password?.isEmpty == false { return true }
+        if let user = components.user, isSecretUserName(user) { return true }
         return (components.queryItems ?? []).contains { item in
             isSecretLikeName(item.name) && (item.value?.count ?? 0) >= 8
         }
+    }
+
+    private static func isSecretUserName(_ user: String) -> Bool {
+        if valuePrefixes.contains(where: { user.hasPrefix($0) }) && user.count >= 12 { return true }
+        return isJsonWebToken(user) || isHighEntropyToken(user)
     }
 
     private static func isJsonWebToken(_ value: String) -> Bool {

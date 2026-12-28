@@ -12,6 +12,7 @@ struct GitInvocationTests {
             case "config": return CommandResult(standardOutput: configOutput, exitCode: configOutput.isEmpty ? 1 : 0)
             case "status": return CommandResult(standardOutput: GitFixtures.cleanStatus)
             case "for-each-ref": return CommandResult(standardOutput: GitFixtures.branches)
+            case "rev-parse", "ls-files": return CommandResult(standardOutput: "")
             default: return CommandResult(standardOutput: GitFixtures.worktrees)
             }
         }
@@ -69,7 +70,8 @@ struct GitInvocationTests {
         #expect(repository.currentBranch == "main")
         #expect(repository.branches.count == 3)
         #expect(repository.changedFileCount == 0)
-        #expect(log.subcommands == ["config", "for-each-ref"])
+        #expect(!log.subcommands.contains("status"))
+        #expect(log.subcommands.last == "for-each-ref")
     }
 
     @Test func worktreeScopedFilterAndIncludeNeedApproval() async {
@@ -92,7 +94,7 @@ struct GitInvocationTests {
         let log = RequestLog()
         let repository = await reader(log: log, configOutput: "").read(path: "/work/clean")
         #expect(repository.trust == .trusted)
-        #expect(Set(log.subcommands) == ["config", "status", "for-each-ref", "worktree"])
+        #expect(Set(log.subcommands) == ["config", "rev-parse", "ls-files", "status", "for-each-ref", "worktree"])
         #expect(log.requests.allSatisfy { $0.arguments.starts(with: GitInvocation.safetyArguments) })
         let status = log.requests.first { GitInvocation.subcommand(of: $0) == "status" }
         #expect(status?.arguments.contains("--ignore-submodules=all") == true)
@@ -115,7 +117,7 @@ struct GitInvocationTests {
         }
         let reader = GitRepositoryReader(runner: runner, approvals: approvals, limiter: AsyncSemaphore(limit: 8))
         #expect(await reader.read(path: "/work/hostile").trust == .needsApproval)
-        await reader.approve(path: "/work/hostile")
+        #expect(await reader.approve(path: "/work/hostile", fingerprint: await reader.risk(path: "/work/hostile")?.fingerprint ?? ""))
         #expect(await reader.read(path: "/work/hostile").trust == .approved)
         hostileOutput.withLock { $0 = "local\0filter.x.clean\n/changed\0" }
         #expect(await reader.read(path: "/work/hostile").trust == .needsApproval)

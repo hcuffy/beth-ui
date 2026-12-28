@@ -215,7 +215,17 @@ Some projects you may not care about. Rest the pointer on a project, or tab to i
 
 For each project you can see the current branch, whether files have uncommitted changes, and whether your branch is ahead of or behind the remote. You can also see local branches and worktrees. A worktree is a second working copy of the same project, usually on another branch, in its own folder.
 
-The first time you use a repository, Beth asks you to approve it if its own git settings can run a program, for example a filter or a submodule update command. Until you approve it, Beth will not scan its status or run git actions. You can revoke approval later from the project page. Beth checks those settings again before every git action, and refuses if they changed and you have not approved them. The push sheet, the reset box and the conflict window check them too.
+The first time you use a repository, Beth asks you to approve it if something in it can run a program or change where git sends data. That covers:
+
+- its own git settings, for example a filter, an SSH command, any `http` setting such as a proxy or switched-off certificate checks, or a Git LFS transfer program
+- executable hooks in its hooks folder (a hooks path that is not a folder, such as `/dev/null`, holds none)
+- the same things in a submodule or another repository nested inside it
+
+Click Review… to see each setting and hook before you click Approve. If anything changes while the list is open, nothing is approved and Beth shows the new list. Header values and passwords in web addresses are hidden in the list.
+
+Until you approve it, Beth shows only branch names, without dates, and will not scan its status or run git actions. Beth never downloads missing files of a repository by itself. You can revoke approval later from the project page. Beth checks all of this again before every git action, and refuses if it changed and you have not approved it. The push sheet, the reset box and the conflict window check it too.
+
+If Beth cannot read a hooks folder or a hook, or repositories are nested more than 8 levels deep, the project shows an error and Beth runs no git actions there. Beth also refuses to apply a stash or start a branch that would bring in a nested repository with settings that can run a program.
 
 On a project page you can:
 
@@ -233,11 +243,17 @@ Git actions, once the repository is approved:
 - Stash your uncommitted changes (this sets them aside for later)
 - Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit, the list of changed files or their content changes while it is open, Beth resets nothing.
 
+Before a pull, a stash apply or pop, starting a branch, Continue or Abort, Beth also checks every other repository inside the project folder, including ignored and untracked ones. If one has settings or hooks that can run a program, Beth does nothing and names it. Approving the project does not cover it: remove it, or run the action in a terminal if you trust it. In a very large folder with many untracked files this check can fail, and then Beth does nothing.
+
+Pull never sets uncommitted changes aside by itself, even if your git settings ask for it (`autoStash`). A pull that would overwrite your changes stops, and Pull with rebase stops whenever you have uncommitted changes. Commit or stash them first.
+
 You can also use these git actions from the right-click menu on a project in the list.
 
 Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → Workspace. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin: it pushes to the remote of the branch's upstream, or the only remote, or `origin`. Protected branches stay blocked on every remote. Before pushing, Beth shows the exact target, such as `origin/my-branch`. If the branch, target or the remote's push address changes before you confirm, nothing is pushed.
 
 If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
+
+Before Continue, Beth reads the files git keeps for the unfinished operation. It continues only plain "pick", "drop" and, for cherry-pick and revert, "revert" steps. If there is any other step, such as "exec", "reword", "edit" or "squash", a chosen merge strategy, a revert or cherry-pick of a merge commit, or a file Beth does not know, it does nothing and asks you to finish in a terminal if you trust the repository.
 
 ## Conflict resolver
 
@@ -515,7 +531,7 @@ You can also add or import servers later in Settings → Accounts, under Custom:
 - Add a custom MCP server, either a local program or an address on the network
 - Add a custom service if you only need to store a token
 
-When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes, and lists the variable names. A new value for a secret you already stored does not ask again.
+When you save a server, values that look like secrets (tokens, keys, passwords) go into the Keychain, not into the settings file. Beth will show you the command it is about to run and ask you to confirm the first time. It remembers your answer after a restart. It asks again when the command, its arguments or an environment variable changes. The question shows the command and the environment variables with their values. Values stored in the Keychain show as dots; tick "Show hidden values" to read them before you click Run. A line that starts with "Warning:" means a variable can make the program load other code, or the arguments hold code to run directly or load extra code. A new value for a secret you already stored does not ask again.
 
 You can test a server after you add it. A test checks that Beth can connect and list the server's tools.
 
@@ -669,7 +685,7 @@ Open Settings → General → Updates to change this, or choose Check for Update
 
 Releases that are not signed by Apple (all betas for now) are a new app for macOS each time. After such an update macOS may ask again for Keychain, calendar or microphone access. Allow it again.
 
-Beth installs an update only when the download matches the signature that came with the release. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
+Beth installs an update only when the download matches the signature that came with the release. Just before it replaces itself, Beth checks again that the new app did not change. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
 
 Beth cannot replace itself when it runs from a folder it cannot write to, or straight from the disk image. Move it to Applications first. A build without an update key, and a development run, show the release page instead of installing.
 

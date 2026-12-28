@@ -113,10 +113,9 @@ struct ProjectsListView: View {
 
     private func row(_ repository: GitRepository) -> some View {
         ProjectRowView(
-            repository: repository, ignoredProjects: ignoredProjects, parentLabel: projectsStore.parentLabels[repository.path]
-        ) {
-            Task { await projectsStore.approve(path: repository.path) }
-        }
+            repository: repository, ignoredProjects: ignoredProjects, parentLabel: projectsStore.parentLabels[repository.path],
+            review: ApprovalReview(projectsStore: projectsStore, path: repository.path)
+        )
         .tag(repository.path)
     }
 }
