@@ -3,7 +3,7 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.usesPipes)
+@Suite(.usesPipes, .serialized)
 struct UntrackedNestedRepositoryTests {
     private static let guarded: [GitAction] = [
         .switchToNewBranch(branch: "n", defaultBranch: "main"), .stashApply(index: 0), .stashPop(index: 0), .pull, .pullRebase,
@@ -14,6 +14,19 @@ struct UntrackedNestedRepositoryTests {
         let repository = await workspace.riskReader().read(path: path)
         guard case .refused(let message) = await workspace.service.perform(action, in: repository) else { return nil }
         return message
+    }
+
+    private func refusals(_ actions: [GitAction], _ workspace: GitTestWorkspace, in path: String) async -> [(GitAction, String?)] {
+        let repository = await workspace.riskReader().read(path: path)
+        var messages: [(GitAction, String?)] = []
+        for action in actions {
+            guard case .refused(let message) = await workspace.service.perform(action, in: repository) else {
+                messages.append((action, nil))
+                continue
+            }
+            messages.append((action, message))
+        }
+        return messages
     }
 
     private func nested(_ name: String, in path: String, _ workspace: GitTestWorkspace) async throws {
@@ -30,8 +43,7 @@ struct UntrackedNestedRepositoryTests {
         try await workspace.commit("Tracked", file: "tracked/file", text: "x\n", in: path)
         try workspace.write("ignored/\n", to: ".gitignore", in: path)
         try await nested(name, in: path, workspace)
-        for action in Self.guarded {
-            let message = await refusal(action, workspace, in: path)
+        for (action, message) in await refusals(Self.guarded, workspace, in: path) {
             #expect(message?.contains("\(name): filter.x.clean") == true, "\(action) \(message ?? "ran")")
         }
     }
@@ -59,17 +71,106 @@ struct UntrackedNestedRepositoryTests {
         #expect(await refusal(.switchToNewBranch(branch: "n", defaultBranch: "main"), workspace, in: path) == nil)
     }
 
-    @Test func aLinkedWorktreeOfAnApprovedRepositoryDoesNotRefuse() async throws {
+    @Test(arguments: ["outer/inner", "ignored/outer/a/inner", "outer/middle/inner"])
+    func aRiskyRepositoryInsideAnUntrackedOneRefusesThePull(name: String) async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
         let path = try await workspace.committedRepository()
-        try await workspace.git(["config", "core.sshCommand", "ssh"], in: path)
-        try await workspace.git(["worktree", "add", "-b", "other", path + "/linked"], in: path)
+        try workspace.write("ignored/\n", to: ".gitignore", in: path)
+        let outer = name.hasPrefix("ignored/") ? "ignored/outer" : "outer"
+        try await workspace.git(["init", "-b", "main", outer], in: path)
+        if name.contains("middle") { try await workspace.git(["init", "-b", "main", "outer/middle"], in: path) }
+        try await nested(name, in: path, workspace)
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
+            #expect(message?.contains("\(name): filter.x.clean") == true, "\(action) \(message ?? "ran")")
+        }
+    }
+
+    @Test(arguments: ["outer", "outer/dir"])
+    func anUnreadableFolderRefusesThePull(folder: String) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try await workspace.git(["init", "-b", "main", "outer"], in: path)
+        try await nested("outer/dir/inner", in: path, workspace)
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: path + "/" + folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path + "/" + folder) }
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
+            #expect(message?.contains("Permission denied") == true, "\(action) \(message ?? "ran")")
+        }
+    }
+
+    @Test func aRepositoryTrackedAsAFileRefusesThePull() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try await workspace.git(["init", "-b", "main", "outer"], in: path)
+        try await nested("outer/dir/inner", in: path, workspace)
+        let blob = String(repeating: "1", count: 40)
+        try await workspace.git(["update-index", "--add", "--cacheinfo", "100644,\(blob),dir/inner"], in: path + "/outer")
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
+            #expect(message?.contains("outer/dir/inner: filter.x.clean") == true, "\(action) \(message ?? "ran")")
+        }
+    }
+
+    @Test func aTrackedLinkAndAnApprovedSubmoduleDoNotRefuse() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let library = try await workspace.committedRepository("library")
+        try await workspace.git(["config", "filter.x.clean", "cat"], in: library)
+        let path = try await workspace.committedRepository()
+        try FileManager.default.createSymbolicLink(atPath: path + "/link", withDestinationPath: library)
+        try await workspace.git(["add", "link"], in: path)
+        try await workspace.git(["-c", "protocol.file.allow=always", "submodule", "add", library, "sub"], in: path)
+        try await workspace.git(["commit", "-m", "Add"], in: path)
+        try await workspace.git(["config", "filter.x.clean", "cat"], in: path + "/sub")
         try await workspace.git(["update-ref", "refs/remotes/origin/main", "HEAD"], in: path)
         let service = try await workspace.approvedService(for: path)
         let repository = await workspace.riskReader().read(path: path).withTrust(.approved)
         let outcome = await service.perform(.switchToNewBranch(branch: "n", defaultBranch: "main"), in: repository)
         guard case .succeeded = outcome else { throw GitTestError(message: "\(outcome)") }
+    }
+
+    @Test(arguments: [(8, false), (9, true)])
+    func untrackedNestingPastTheLimitFailsClosed(levels: Int, isRefused: Bool) async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        for level in 1...levels {
+            try await workspace.git(["init", "-b", "main", Array(repeating: "r", count: level).joined(separator: "/")], in: path)
+        }
+        try await workspace.git(["update-ref", "refs/remotes/origin/main", "HEAD"], in: path)
+        let message = await refusal(.switchToNewBranch(branch: "n", defaultBranch: "main"), workspace, in: path)
+        #expect((message?.contains("too deep") == true) == isRefused, "\(message ?? "ran")")
+        #expect((message == nil) != isRefused, "\(message ?? "ran")")
+    }
+
+    @Test func aFailedListingInsideAnUntrackedRepositoryFailsClosed() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try await workspace.git(["init", "-b", "main", "outer"], in: path)
+        let runner = IsolatedGitRunner(timeout: 60)
+        let inspector = RepositoryRiskInspector { request in
+            guard request.workingDirectory?.hasSuffix("/outer") == true, request.arguments.contains("--others") else {
+                return try await runner.run(request)
+            }
+            return try await runner.run(GitInvocation.request(["ls-files", "--no-such-option"], path: path))
+        }
+        await #expect(throws: GitReadError.self) { _ = try await inspector.incomingRisk(path: path, revisions: []) }
+    }
+
+    @Test func cleanPackageCheckoutsDoNotRefuse() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.committedRepository()
+        try workspace.write(".build/\n", to: ".gitignore", in: path)
+        for name in [".build/checkouts/package", ".build/checkouts/package/vendor/inner"] {
+            try await workspace.git(["init", "-b", "main", name], in: path)
+            try await workspace.git(["config", "core.fsmonitor", "false"], in: path + "/" + name)
+        }
+        try await workspace.git(["update-ref", "refs/remotes/origin/main", "HEAD"], in: path)
+        #expect(await refusal(.switchToNewBranch(branch: "n", defaultBranch: "main"), workspace, in: path) == nil)
     }
 
     private func dangling(_ workspace: GitTestWorkspace, format: String) async throws -> (path: String, commit: String) {

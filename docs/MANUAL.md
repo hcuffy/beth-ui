@@ -225,7 +225,7 @@ Click Review… to see each setting and hook before you click Approve. If anythi
 
 Until you approve it, Beth shows only branch names, without dates, and will not scan its status or run git actions. Beth never downloads missing files of a repository by itself. You can revoke approval later from the project page. Beth checks all of this again before every git action, and refuses if it changed and you have not approved it. The push sheet, the reset box and the conflict window check it too.
 
-If Beth cannot read a hooks folder or a hook, or repositories are nested more than 8 levels deep, the project shows an error and Beth runs no git actions there. Beth also refuses to apply a stash or start a branch that would bring in a nested repository with settings that can run a program.
+If Beth cannot read a hooks folder or a hook, or repositories are nested more than 8 levels deep, the project shows an error and Beth runs no git actions there. Beth also refuses to apply a stash or start a branch that would bring in a nested repository with settings that can run a program. Before a pull, stash apply or new branch it also looks for repositories inside repositories that git does not track, and for settings that only a linked worktree loads.
 
 On a project page you can:
 
