@@ -3,7 +3,7 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.usesPipes)
+@Suite(.usesPipes, .serialized)
 struct UntrackedNestedRepositoryTests {
     private static let guarded: [GitAction] = [
         .switchToNewBranch(branch: "n", defaultBranch: "main"), .stashApply(index: 0), .stashPop(index: 0), .pull, .pullRebase,
@@ -14,6 +14,19 @@ struct UntrackedNestedRepositoryTests {
         let repository = await workspace.riskReader().read(path: path)
         guard case .refused(let message) = await workspace.service.perform(action, in: repository) else { return nil }
         return message
+    }
+
+    private func refusals(_ actions: [GitAction], _ workspace: GitTestWorkspace, in path: String) async -> [(GitAction, String?)] {
+        let repository = await workspace.riskReader().read(path: path)
+        var messages: [(GitAction, String?)] = []
+        for action in actions {
+            guard case .refused(let message) = await workspace.service.perform(action, in: repository) else {
+                messages.append((action, nil))
+                continue
+            }
+            messages.append((action, message))
+        }
+        return messages
     }
 
     private func nested(_ name: String, in path: String, _ workspace: GitTestWorkspace) async throws {
@@ -30,8 +43,7 @@ struct UntrackedNestedRepositoryTests {
         try await workspace.commit("Tracked", file: "tracked/file", text: "x\n", in: path)
         try workspace.write("ignored/\n", to: ".gitignore", in: path)
         try await nested(name, in: path, workspace)
-        for action in Self.guarded {
-            let message = await refusal(action, workspace, in: path)
+        for (action, message) in await refusals(Self.guarded, workspace, in: path) {
             #expect(message?.contains("\(name): filter.x.clean") == true, "\(action) \(message ?? "ran")")
         }
     }
@@ -69,8 +81,7 @@ struct UntrackedNestedRepositoryTests {
         try await workspace.git(["init", "-b", "main", outer], in: path)
         if name.contains("middle") { try await workspace.git(["init", "-b", "main", "outer/middle"], in: path) }
         try await nested(name, in: path, workspace)
-        for action in [GitAction.pull, .pullRebase] {
-            let message = await refusal(action, workspace, in: path)
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
             #expect(message?.contains("\(name): filter.x.clean") == true, "\(action) \(message ?? "ran")")
         }
     }
@@ -84,8 +95,7 @@ struct UntrackedNestedRepositoryTests {
         try await nested("outer/dir/inner", in: path, workspace)
         try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: path + "/" + folder)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path + "/" + folder) }
-        for action in [GitAction.pull, .pullRebase] {
-            let message = await refusal(action, workspace, in: path)
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
             #expect(message?.contains("Permission denied") == true, "\(action) \(message ?? "ran")")
         }
     }
@@ -98,8 +108,7 @@ struct UntrackedNestedRepositoryTests {
         try await nested("outer/dir/inner", in: path, workspace)
         let blob = String(repeating: "1", count: 40)
         try await workspace.git(["update-index", "--add", "--cacheinfo", "100644,\(blob),dir/inner"], in: path + "/outer")
-        for action in [GitAction.pull, .pullRebase] {
-            let message = await refusal(action, workspace, in: path)
+        for (action, message) in await refusals([.pull, .pullRebase], workspace, in: path) {
             #expect(message?.contains("outer/dir/inner: filter.x.clean") == true, "\(action) \(message ?? "ran")")
         }
     }

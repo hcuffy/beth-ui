@@ -3,7 +3,7 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.usesPipes)
+@Suite(.usesPipes, .serialized)
 struct IndexHiddenNestedRepositoryTests {
     private let gitlink = String(repeating: "1", count: 40)
 

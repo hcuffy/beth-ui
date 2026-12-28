@@ -3,7 +3,7 @@ import Testing
 
 @testable import BethCore
 
-@Suite(.usesPipes)
+@Suite(.usesPipes, .serialized)
 struct LinkedWorktreeConfigTests {
     @Test func aLinkedWorktreeOfAnApprovedRepositoryDoesNotRefuse() async throws {
         let workspace = try GitTestWorkspace()
