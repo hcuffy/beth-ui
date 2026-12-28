@@ -37,8 +37,13 @@ struct RepositoryRiskInspector: Sendable {
         var rootConfigFingerprint: String?
         var visited: Set<String> = []
         var depth = 0
-        var sharedCommonDirectory: String?
-        var sharedHooks: Set<RepositoryHook> = []
+        var mainRepository: MainRepository?
+    }
+
+    private struct MainRepository {
+        let commonDirectory: String?
+        let localEntries: Set<GitConfigEntry>
+        let hooks: Set<RepositoryHook>
     }
 
     private func inspect(_ target: Target, into scan: inout Scan) async throws {
@@ -48,22 +53,30 @@ struct RepositoryRiskInspector: Sendable {
             throw GitReadError.commandFailed("Nested repositories are too deep for Beth to check: \(target.location)")
         }
         try await checkOpens(target)
-        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: target.path)
-        let probe = try GitInvocation.configProbe(from: await execute(request))
+        let entries = try await configEntries(path: target.path)
         let common = try await commonDirectory(path: target.path)
-        let isLinked = scan.sharedCommonDirectory != nil && Self.realPath(common) == scan.sharedCommonDirectory
-        if let probe {
-            let entries = try await relevant(probe.entries, in: target).filter { !isLinked || $0.scope != "local" }
-            addConfig(entries, of: target, into: &scan)
-        }
-        for hook in try await hooks(of: target.path, commonDirectory: common) where !isLinked || !scan.sharedHooks.contains(hook) {
+        let shared = scan.mainRepository.flatMap { Self.realPath(common) == $0.commonDirectory ? $0 : nil }
+        let ownEntries = try await relevant(entries, in: target).filter { shared?.localEntries.contains($0) != true }
+        addConfig(ownEntries, of: target, into: &scan)
+        for hook in try await hooks(of: target.path, commonDirectory: common) where shared?.hooks.contains(hook) != true {
             add(hook, of: target, into: &scan)
         }
-        for name in try await nestedRepositories(path: target.path) {
+        for name in try await children(of: target.path, isIncoming: scan.mainRepository != nil) {
             scan.depth += 1
             try await inspect(target.nested(name), into: &scan)
             scan.depth -= 1
         }
+    }
+
+    private func configEntries(path: String) async throws -> [GitConfigEntry] {
+        let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
+        return try GitInvocation.configProbe(from: await execute(request))?.entries ?? []
+    }
+
+    private func children(of path: String, isIncoming: Bool) async throws -> [String] {
+        let indexed = try await nestedRepositories(path: path)
+        guard isIncoming else { return indexed }
+        return Set(indexed + (try await repositoriesOutsideIndex(path: path))).sorted()
     }
 
     private func checkOpens(_ target: Target) async throws {
@@ -138,14 +151,20 @@ struct RepositoryRiskInspector: Sendable {
             names.formUnion(try await gitlinks(path: path, revision: revision).filter { !indexed.contains($0) })
         }
         guard !names.isEmpty else { return nil }
-        let common = try await commonDirectory(path: path)
         var scan = Scan()
-        scan.sharedCommonDirectory = Self.realPath(common)
-        scan.sharedHooks = Set(try await hooks(of: path, commonDirectory: common))
+        scan.mainRepository = try await mainRepository(path: path)
+        scan.depth = 1
         for name in names.sorted() {
             try await inspect(Target(path: path, location: "").nested(name), into: &scan)
         }
         return risk(from: scan)
+    }
+
+    private func mainRepository(path: String) async throws -> MainRepository {
+        let common = try await commonDirectory(path: path)
+        let localEntries = try await configEntries(path: path).filter { $0.scope == "local" }
+        let hooks = try await hooks(of: path, commonDirectory: common)
+        return MainRepository(commonDirectory: Self.realPath(common), localEntries: Set(localEntries), hooks: Set(hooks))
     }
 
     private func repositoriesOutsideIndex(path: String) async throws -> [String] {

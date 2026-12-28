@@ -47,7 +47,7 @@ public enum GitInvocation {
     }
 }
 
-public struct GitConfigEntry: Sendable, Equatable {
+public struct GitConfigEntry: Sendable, Hashable {
     public let scope: String
     public let key: String
     public let value: String
