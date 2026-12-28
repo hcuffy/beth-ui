@@ -42,7 +42,7 @@ struct RepositoryRiskInspector: Sendable {
 
     private struct MainRepository {
         let commonDirectory: String?
-        let localEntries: Set<GitConfigEntry>
+        let localEntries: [String: [GitConfigEntry]]
         let hooks: Set<RepositoryHook>
     }
 
@@ -56,7 +56,9 @@ struct RepositoryRiskInspector: Sendable {
         let entries = try await configEntries(path: target.path)
         let common = try await commonDirectory(path: target.path)
         let shared = scan.mainRepository.flatMap { Self.realPath(common) == $0.commonDirectory ? $0 : nil }
-        let ownEntries = try await relevant(entries, in: target).filter { shared?.localEntries.contains($0) != true }
+        let local = Self.localEntriesByKey(entries)
+        let ownEntries = try await relevant(entries, in: target)
+            .filter { $0.scope != "local" || local[$0.key] != shared?.localEntries[$0.key] }
         addConfig(ownEntries, of: target, into: &scan)
         for hook in try await hooks(of: target.path, commonDirectory: common) where shared?.hooks.contains(hook) != true {
             add(hook, of: target, into: &scan)
@@ -71,6 +73,10 @@ struct RepositoryRiskInspector: Sendable {
     private func configEntries(path: String) async throws -> [GitConfigEntry] {
         let request = GitInvocation.request(GitInvocation.configProbeArguments, path: path)
         return try GitInvocation.configProbe(from: await execute(request))?.entries ?? []
+    }
+
+    private static func localEntriesByKey(_ entries: [GitConfigEntry]) -> [String: [GitConfigEntry]] {
+        Dictionary(grouping: entries.filter { $0.scope == "local" }, by: \.key)
     }
 
     private func children(of path: String, isIncoming: Bool) async throws -> [String] {
@@ -146,7 +152,7 @@ struct RepositoryRiskInspector: Sendable {
 
     func incomingRisk(path: String, revisions: [String]) async throws -> RepositoryRisk? {
         let indexed = Set(try await nestedRepositories(path: path))
-        var names = Set(try await repositoriesOutsideIndex(path: path))
+        var names = Set(try await repositoriesOutsideIndex(path: path)).subtracting(indexed)
         for revision in revisions {
             names.formUnion(try await gitlinks(path: path, revision: revision).filter { !indexed.contains($0) })
         }
@@ -162,17 +168,18 @@ struct RepositoryRiskInspector: Sendable {
 
     private func mainRepository(path: String) async throws -> MainRepository {
         let common = try await commonDirectory(path: path)
-        let localEntries = try await configEntries(path: path).filter { $0.scope == "local" }
+        let localEntries = Self.localEntriesByKey(try await configEntries(path: path))
         let hooks = try await hooks(of: path, commonDirectory: common)
-        return MainRepository(commonDirectory: Self.realPath(common), localEntries: Set(localEntries), hooks: Set(hooks))
+        return MainRepository(commonDirectory: Self.realPath(common), localEntries: localEntries, hooks: Set(hooks))
     }
 
     private func repositoriesOutsideIndex(path: String) async throws -> [String] {
-        let untracked = try await successfulOutput(GitInvocation.request(["ls-files", "--others", "-z"], path: path))
+        let untracked = try await completeOutput(GitInvocation.request(["ls-files", "--others", "-z"], path: path))
         let tracked = try await successfulOutput(GitInvocation.request(["ls-files", "--sparse", "-z"], path: path))
         var folders: Set<Substring> = []
         for file in tracked.split(separator: "\0") {
             var rest = file.dropLast(file.hasSuffix("/") ? 1 : 0)
+            if Self.isDirectory("\(path)/\(rest)") { folders.insert(rest) }
             while let slash = rest.lastIndex(of: "/") {
                 rest = rest[..<slash]
                 guard folders.insert(rest).inserted else { break }
@@ -180,6 +187,10 @@ struct RepositoryRiskInspector: Sendable {
         }
         let nested = untracked.split(separator: "\0").filter { $0.hasSuffix("/") }.map { String($0.dropLast()) }
         return nested + populated(folders.map(String.init), path: path)
+    }
+
+    private static func isDirectory(_ path: String) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeDirectory
     }
 
     private func gitlinks(path: String, revision: String) async throws -> [String] {
@@ -206,6 +217,14 @@ struct RepositoryRiskInspector: Sendable {
 
     private func populated(_ names: [String], path: String) -> [String] {
         Set(names).sorted().filter { FileManager.default.fileExists(atPath: "\(path)/\($0)/.git") }
+    }
+
+    private func completeOutput(_ request: CommandRequest) async throws -> String {
+        let result = try await execute(request)
+        guard result.exitCode == 0, result.standardError.isEmpty else {
+            throw GitReadError.commandFailed(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return result.standardOutput
     }
 
     private func successfulOutput(_ request: CommandRequest) async throws -> String {
