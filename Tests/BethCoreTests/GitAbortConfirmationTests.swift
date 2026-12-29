@@ -41,9 +41,29 @@ struct GitAbortConfirmationTests {
         defer { workspace.cleanup() }
         let conflict = try await conflictedMerge(workspace)
         await conflict.store.run(.abortOperation(.merge), in: conflict.repository)
-        #expect(conflict.store.report == nil)
+        #expect(conflict.store.report?.outcome == .refused("Confirm the abort first. Nothing was changed."))
         #expect(isMerging(conflict))
         #expect(try workspace.read("file.txt", in: conflict.repository.path) == "my manual edit\n")
+    }
+
+    @Test func theServiceRefusesAnUnconfirmedAbort() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let conflict = try await conflictedMerge(workspace)
+        let outcome = await workspace.service.perform(.abortOperation(.merge), in: conflict.repository)
+        #expect(outcome == .refused("Confirm the abort first. Nothing was changed."))
+        #expect(isMerging(conflict))
+    }
+
+    @Test func askingForConflictsSignalsAnOpenWindow() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let conflict = try await conflictedMerge(workspace)
+        let path = conflict.repository.path
+        #expect(conflict.store.conflictRequests[path] == nil)
+        conflict.store.requestConflicts(for: conflict.repository)
+        conflict.store.requestConflicts(for: conflict.repository)
+        #expect(conflict.store.conflictRequests[path] == 2)
     }
 
     @Test func aConfirmedAbortEndsTheMerge() async throws {

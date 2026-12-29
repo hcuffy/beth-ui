@@ -58,7 +58,7 @@ extension ConflictResolverModel {
         aiTask = nil
         switch result {
         case .success(let proposals):
-            if var target = sessions[file] {
+            if !entries.contains(where: { $0.file == file && $0.isResolved }), var target = sessions[file] {
                 target.setProposals(proposals)
                 sessions[file] = target
             }

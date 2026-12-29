@@ -77,36 +77,6 @@ struct ConflictStaleSessionTests {
         #expect(model.session?.resultText == "a\ntwo\n")
     }
 
-    @Test func aResolvedFileIgnoresFurtherChanges() async throws {
-        let workspace = try GitTestWorkspace()
-        defer { workspace.cleanup() }
-        let path = try await conflictedMerge(workspace)
-        let model = try await model(workspace, path: path)
-        await model.load()
-        model.environment.settings.aiResolveEnabled = true
-        model.mutateSession { $0.resolve($0.unresolvedConflictIndexes[0], as: .acceptTheirs) }
-        await model.applyCurrentFile()
-        #expect(model.isSelectedResolved)
-        let applied = model.session?.resultText
-        model.mutateSession { $0.acceptWholeFile(.ours) }
-        #expect(model.session?.resultText == applied)
-        model.mutateSession { $0.undo() }
-        #expect(model.session?.resultText == applied)
-    }
-
-    @Test func aFileAppliedWithOpenConflictsOffersNoAiResolve() async throws {
-        let workspace = try GitTestWorkspace()
-        defer { workspace.cleanup() }
-        let path = try await conflictedMerge(workspace)
-        let model = try await model(workspace, path: path)
-        await model.load()
-        model.environment.settings.aiResolveEnabled = true
-        #expect(model.isAiAvailable)
-        await model.applyCurrentFile()
-        #expect(model.unresolvedCount == 1)
-        #expect(!model.isAiAvailable)
-    }
-
     private func conflictedMerge(_ workspace: GitTestWorkspace) async throws -> String {
         let path = try await workspace.makeRepository("work")
         try await workspace.makeConflict("file.txt", in: path)

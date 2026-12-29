@@ -29,8 +29,11 @@ struct GitOperationBannerView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
-                            Button("Resolve…") { openWindow(value: ConflictWindowRequest(repositoryPath: repository.path)) }
-                                .controlSize(.small)
+                            Button("Resolve…") {
+                                store.requestConflicts(for: repository)
+                                openWindow(value: ConflictWindowRequest(repositoryPath: repository.path))
+                            }
+                            .controlSize(.small)
                         }
                     }
                 }

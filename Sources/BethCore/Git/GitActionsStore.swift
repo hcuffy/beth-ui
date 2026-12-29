@@ -9,6 +9,7 @@ public final class GitActionsStore {
     public private(set) var report: GitActionReport?
     public private(set) var details: GitRepositoryDetails?
     public var sheet: GitSheet?
+    public private(set) var conflictRequests: [String: Int] = [:]
 
     @ObservationIgnored public let service: GitActionService
     @ObservationIgnored public let queries: GitRepositoryQueries
@@ -23,7 +24,6 @@ public final class GitActionsStore {
     public var isBusy: Bool { runningPath != nil }
 
     public func run(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async {
-        if case .abortOperation = action, confirmation != .abort { return }
         guard !isBusy else { return }
         runningPath = repository.path
         let title = action.title(for: confirmation?.pushTarget)
@@ -105,6 +105,10 @@ public final class GitActionsStore {
     public func presentAbort(_ operation: RepositoryOperation, for repository: GitRepository) {
         guard !isBusy else { return }
         sheet = .abort(GitAbortRequest(path: repository.path, operation: operation))
+    }
+
+    public func requestConflicts(for repository: GitRepository) {
+        conflictRequests[repository.path, default: 0] += 1
     }
 
     public func presentStash(for repository: GitRepository) {

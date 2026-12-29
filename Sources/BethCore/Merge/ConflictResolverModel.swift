@@ -80,8 +80,14 @@ public final class ConflictResolverModel {
     public var allResolved: Bool { !entries.isEmpty && entries.allSatisfy { $0.isResolved } }
     public var canFinish: Bool { allResolved && operation != nil }
     public var isSelectedResolved: Bool { selectedEntry?.isResolved == true }
+    public var isSessionLocked: Bool { isWorking || isSelectedResolved }
     public var unresolvedCount: Int { session?.unresolvedConflictCount ?? 0 }
     public var resultHasMarkers: Bool { session.map { ConflictMarkers.containsMarkers(in: $0.resultText) } ?? false }
+
+    public func reload() async {
+        guard !isLoading, !isWorking else { return }
+        await load()
+    }
 
     public func load() async {
         isLoading = true
@@ -108,6 +114,10 @@ public final class ConflictResolverModel {
             var entry = ConflictEntry(file: file)
             let document = await loader.load(file, repositoryPath: repositoryPath)
             entry.document = document
+            if entries.contains(where: { $0.id == file.path && $0.isResolved }) {
+                sessions[file] = nil
+                filesWithoutApplyConfirmation.remove(file)
+            }
             if document.isMergeable, sessions[file] == nil {
                 sessions[file] = MergeSession(base: document.base, ours: document.ours, theirs: document.theirs)
             }
@@ -128,7 +138,7 @@ public final class ConflictResolverModel {
     }
 
     public func mutateSession(_ change: (inout MergeSession) -> Void) {
-        guard !isSelectedResolved, let file = selectedEntry?.file, var current = sessions[file] else { return }
+        guard !isSessionLocked, let file = selectedEntry?.file, var current = sessions[file] else { return }
         change(&current)
         sessions[file] = current
     }
@@ -202,6 +212,7 @@ public final class ConflictResolverModel {
             entries = []
             await load()
         } else if case .succeeded = outcome, let index = entries.firstIndex(where: { $0.id == path }) {
+            sessions[entries[index].file]?.clearProposals()
             entries[index].isResolved = true
             await environment.onChanged(repositoryPath)
             if let next = entries.first(where: { !$0.isResolved }) {

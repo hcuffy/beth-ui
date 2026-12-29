@@ -25,6 +25,11 @@ struct AbortConfirmSheet: View {
         }
         .padding(20)
         .frame(width: 460)
-        .onExitCommand { store.sheet = nil }
+        .background {
+            Button("Cancel") { store.sheet = nil }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
     }
 }

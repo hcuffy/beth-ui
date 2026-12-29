@@ -70,7 +70,7 @@ struct ConflictRebaseTests {
         let labels = ConflictLabels.make(context)
         #expect(labels.ours == "Your branch (main)" && labels.theirs == "Incoming (topic)")
         let repository = await workspace.repositoryModel(at: path)
-        guard case .succeeded = await workspace.service.perform(.abortOperation(.merge), in: repository) else {
+        guard case .succeeded = await workspace.service.perform(.abortOperation(.merge), in: repository, confirmation: .abort) else {
             throw GitTestError(message: "abort failed")
         }
         #expect(RepositoryOperationDetector.detect(repositoryPath: path) == nil)

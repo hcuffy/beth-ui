@@ -10,7 +10,7 @@ struct ConflictToolbarContent: ToolbarContent {
     let model: ConflictResolverModel
 
     private var isMergeable: Bool { model.document?.isMergeable == true }
-    private var isEditable: Bool { isMergeable && !model.isSelectedResolved }
+    private var isEditable: Bool { isMergeable && !model.isSessionLocked }
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {

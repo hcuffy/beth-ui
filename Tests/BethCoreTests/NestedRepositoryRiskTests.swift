@@ -35,7 +35,9 @@ struct NestedRepositoryRiskTests {
         _ = await workspace.queries.resetImpact(path: path, target: "HEAD")
         #expect(!FileManager.default.fileExists(atPath: marker))
         for action in [GitAction.stash(StashRequest()), .resetHard(target: "HEAD")] {
-            guard case .refused = await workspace.service.perform(action, in: repository) else { throw GitTestError(message: "ran") }
+            guard case .refused = await workspace.service.perform(action, in: repository, confirmation: .abort) else {
+                throw GitTestError(message: "ran")
+            }
         }
         #expect(!FileManager.default.fileExists(atPath: marker))
         let risk = try #require(await workspace.riskReader().risk(path: path))
@@ -129,7 +131,7 @@ struct NestedRepositoryRiskTests {
         try await untrackedNestedRepository(workspace, in: path, marker: marker)
         let repository = await workspace.riskReader().read(path: path)
         #expect(repository.trust == .trusted)
-        let outcome = await workspace.service.perform(action, in: repository)
+        let outcome = await workspace.service.perform(action, in: repository, confirmation: .abort)
         guard case .refused = outcome else { throw GitTestError(message: "\(outcome)") }
         #expect(!FileManager.default.fileExists(atPath: marker))
     }

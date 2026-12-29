@@ -1222,5 +1222,8 @@ Voice control mode, step 5 of 5.
 
 ## B124: Protect conflict resolution work
 
-- "Abort" in the operation banner opens a confirmation sheet. Cancel is its default button, so Return never aborts. `GitActionsStore.run` ignores an abort that does not carry `GitConfirmation.abort`, so no other caller can abort by accident.
-- A file marked resolved is read-only in the conflict window. `mutateSession` ignores it, AI resolve is off for it, and its controls are disabled. Its result is already written and staged, so a later change on screen would never reach the file.
+- "Abort" in the operation banner opens a confirmation sheet. Cancel is its default button, and a hidden cancel button lets Esc close it.
+- `GitActionService.perform` refuses an abort that does not carry `GitConfirmation.abort`. `GitActionService.run`, which takes raw git arguments, is internal to `BethCore`, so the app cannot go around that check.
+- A file marked resolved is read-only in the conflict window. `mutateSession` ignores it, AI resolve is off for it, and its controls are disabled. Applying drops its AI proposals, and an AI answer that arrives later is dropped too.
+- While an action runs in the conflict window, `mutateSession` ignores changes, so nothing on screen differs from what is being written.
+- "Resolve…" makes an open conflict window read the conflicts again, unless it is already loading or writing. A file that was resolved and conflicts again starts with a new session and asks before applying.

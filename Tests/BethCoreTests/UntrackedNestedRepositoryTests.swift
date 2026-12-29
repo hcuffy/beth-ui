@@ -12,7 +12,7 @@ struct UntrackedNestedRepositoryTests {
 
     private func refusal(_ action: GitAction, _ workspace: GitTestWorkspace, in path: String) async -> String? {
         let repository = await workspace.riskReader().read(path: path)
-        guard case .refused(let message) = await workspace.service.perform(action, in: repository) else { return nil }
+        guard case .refused(let message) = await workspace.service.perform(action, in: repository, confirmation: .abort) else { return nil }
         return message
     }
 
@@ -20,7 +20,7 @@ struct UntrackedNestedRepositoryTests {
         let repository = await workspace.riskReader().read(path: path)
         var messages: [(GitAction, String?)] = []
         for action in actions {
-            guard case .refused(let message) = await workspace.service.perform(action, in: repository) else {
+            guard case .refused(let message) = await workspace.service.perform(action, in: repository, confirmation: .abort) else {
                 messages.append((action, nil))
                 continue
             }

@@ -58,7 +58,7 @@ struct ConflictRowView: View {
                 }
                 .padding(.horizontal, 6)
             } else {
-                ConflictResultEditor(text: editorBinding(result: result), isEditable: !model.isSelectedResolved)
+                ConflictResultEditor(text: editorBinding(result: result), isEditable: !model.isSessionLocked)
                     .padding(.vertical, 2)
             }
         }
@@ -106,7 +106,7 @@ struct ConflictRowView: View {
         .frame(width: ConflictMetrics.gutterWidth, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(.quaternary.opacity(0.3))
-        .disabled(model.isSelectedResolved)
+        .disabled(model.isSessionLocked)
     }
 
     private func gutterButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
@@ -168,7 +168,7 @@ struct ConflictProposalHeader: View {
                 Button("Reject") { model.mutateSession { $0.rejectProposal(index) } }
             }
             .controlSize(.small)
-            .disabled(model.isSelectedResolved)
+            .disabled(model.isSessionLocked)
             Text(explanation)
                 .font(.caption)
                 .foregroundStyle(.secondary)
