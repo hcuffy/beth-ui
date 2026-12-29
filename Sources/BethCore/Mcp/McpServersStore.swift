@@ -7,11 +7,13 @@ public final class McpServersStore {
     public private(set) var states: [UUID: McpServerState] = [:]
     public private(set) var runningServerIds: Set<UUID> = []
     public private(set) var lastResults: [String: McpRunOutcome] = [:]
+    public private(set) var connectionAttempts: [UUID: Int] = [:]
 
     @ObservationIgnored private let accounts: CustomAccountsStore
     @ObservationIgnored private let dependencies: McpServersDependencies
     @ObservationIgnored private var clients: [UUID: any McpToolClient] = [:]
     @ObservationIgnored private var configs: [UUID: CustomMcpConfig] = [:]
+    @ObservationIgnored private var currentAttempts: [UUID: UUID] = [:]
     @ObservationIgnored public let supervisor: FeatureSupervisor
 
     public init(accounts: CustomAccountsStore, dependencies: McpServersDependencies) {
@@ -92,15 +94,20 @@ public final class McpServersStore {
         }
         let endpoint = dependencies.tokenSources?.attaching(to: resolved, accountId: id) ?? resolved
         states[id] = .connecting
+        let attempt = UUID()
+        currentAttempts[id] = attempt
+        connectionAttempts[id, default: 0] += 1
         let client = await client(for: id, config: config, endpoint: endpoint)
+        guard currentAttempts[id] == attempt else { return }
         do {
             let summary = try await client.connect()
             let tools = try await client.listTools()
-            guard isCurrent(id, config: config) else { return }
+            guard isCurrent(id, config: config, attempt: attempt) else { return await client.shutdown() }
             states[id] = .connected(summary, tools)
+            connectionAttempts[id] = nil
             supervisor.reportSuccess(for: .mcpServers)
         } catch {
-            guard isCurrent(id, config: config) else { return }
+            guard isCurrent(id, config: config, attempt: attempt) else { return await client.shutdown() }
             if case McpTestError.needsLogin(let challenge) = error {
                 states[id] = .needsLogin(challenge)
                 return
@@ -111,9 +118,15 @@ public final class McpServersStore {
     }
 
     public func reconnect(id: UUID) async {
-        supervisor.clear(.mcpServers)
-        if let client = clients.removeValue(forKey: id) { await client.shutdown() }
+        if isFaulted { supervisor.clear(.mcpServers) }
+        await restart(id: id)
+    }
+
+    private func restart(id: UUID) async {
+        states[id] = .idle
+        currentAttempts[id] = nil
         configs[id] = nil
+        if let client = clients.removeValue(forKey: id) { await client.shutdown() }
         await connect(id: id)
     }
 
@@ -121,7 +134,7 @@ public final class McpServersStore {
         let failed = enabledServers.map(\.id).filter { id in
             if case .failed = state(for: id) { true } else { false }
         }
-        for id in failed { await reconnect(id: id) }
+        for id in failed { await restart(id: id) }
     }
 
     public func revealedCommandLine(id: UUID) -> String {
@@ -171,26 +184,30 @@ public final class McpServersStore {
     public func shutdownAll() async {
         for id in Array(clients.keys) { await discard(id, keepingResults: true) }
         for id in Array(states.keys) { states[id] = .idle }
+        currentAttempts = [:]
     }
 
     private func client(for id: UUID, config: CustomMcpConfig, endpoint: McpEndpoint) async -> any McpToolClient {
         if let existing = clients[id], configs[id] == config { return existing }
-        if let stale = clients.removeValue(forKey: id) { await stale.shutdown() }
+        let stale = clients[id]
         let created = dependencies.makeClient(endpoint)
         clients[id] = created
         configs[id] = config
+        await stale?.shutdown()
         return created
     }
 
     private func discard(_ id: UUID, keepingResults: Bool = false) async {
         states[id] = nil
         configs[id] = nil
+        currentAttempts[id] = nil
+        connectionAttempts[id] = nil
         if !keepingResults { lastResults = lastResults.filter { !$0.key.hasPrefix(id.uuidString) } }
         if let client = clients.removeValue(forKey: id) { await client.shutdown() }
     }
 
-    private func isCurrent(_ id: UUID, config: CustomMcpConfig) -> Bool {
-        guard let account = enabledServers.first(where: { $0.id == id }) else { return false }
+    private func isCurrent(_ id: UUID, config: CustomMcpConfig, attempt: UUID) -> Bool {
+        guard currentAttempts[id] == attempt, let account = enabledServers.first(where: { $0.id == id }) else { return false }
         return Self.config(of: account) == config && configs[id] == config
     }
 

@@ -164,6 +164,31 @@ struct McpHttpTransportTests {
         #expect(message == McpTestError.responseTooLarge.message)
     }
 
+    @Test func aLongEventStreamAnswersAPingAndReturnsTheResult() async throws {
+        let host = "ping.example.com"
+        let replies = Mutex<[String]>([])
+        StubProtocol.register(host: host) { recorded in
+            if recorded.body.contains("\"result\":{}") {
+                replies.withLock { $0.append(recorded.body) }
+                return StubExchange(status: 202, headers: [:], body: "")
+            }
+            let notification = "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/message\",\"params\":\""
+            let flood = String(repeating: notification + String(repeating: "a", count: 200_000) + "\"}\n\n", count: 8)
+            let body =
+                flood + "data: {\"jsonrpc\":\"2.0\",\"id\":\"keepalive\",\"method\":\"ping\"}\n\n"
+                + "data: {\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}\n\n"
+            return StubExchange(status: 200, headers: ["Content-Type": "text/event-stream"], body: body)
+        }
+        let spec = McpHttpSpec(url: try #require(URL(string: "https://\(host)/mcp")), headers: [:])
+        let transport = McpHttpTransport(spec: spec, configuration: Self.configuration())
+        let request = try JsonRpc.request(id: 5, method: "tools/call", params: McpEmptyObject())
+        let response = try await transport.send(request, expectingResponseTo: 5)
+        #expect(JsonRpc.responseId(of: try #require(response)) == 5)
+        #expect(await waitUntil(timeout: .seconds(30)) { !replies.withLock { $0.isEmpty } })
+        #expect(replies.withLock { $0.first } == #"{"id":"keepalive","jsonrpc":"2.0","result":{}}"#)
+        await transport.close()
+    }
+
     @Test func serviceTesterReportsStatusLine() async throws {
         let host = "service.example.com"
         let seen = Mutex<RecordedRequest?>(nil)

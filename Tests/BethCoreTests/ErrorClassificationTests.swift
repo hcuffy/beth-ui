@@ -43,7 +43,7 @@ struct ErrorClassificationTests {
     }
 
     @Test(arguments: [
-        McpTestError.launchFailed("missing"), .needsLogin(McpAuthChallenge()), .responseTooLarge, .http(status: 401),
+        McpTestError.launchFailed("missing"), .needsLogin(McpAuthChallenge()), .http(status: 401),
         .http(status: 403),
     ])
     func mcpProblemsThatRetryingCannotFixArePermanent(error: McpTestError) {
@@ -56,7 +56,7 @@ struct ErrorClassificationTests {
 
     @Test(arguments: [
         McpTestError.closed, .timedOut(seconds: 30), .invalidResponse("x"), .rpc(code: -1, message: "x"), .http(status: 502),
-        .transport("reset"), .toolFailed("x"),
+        .transport("reset"), .toolFailed("x"), .responseTooLarge,
     ])
     func otherMcpFailuresAreTransient(error: McpTestError) {
         #expect(error.failureKind == .transient)

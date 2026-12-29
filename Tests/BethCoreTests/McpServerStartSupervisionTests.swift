@@ -89,6 +89,13 @@ struct McpServerStartSupervisionTests {
         #expect(await eventually { fixture.client.connectCount == 2 })
     }
 
+    @Test func reconnectingKeepsCountingFailuresUntilASuccess() async throws {
+        let fixture = fixture(failure: .closed)
+        let id = try fixture.addHttp()
+        for _ in 0..<5 { await fixture.servers.reconnect(id: id) }
+        #expect(fixture.servers.isFaulted)
+    }
+
     @Test func connectingByHandClearsTheFaultFirst() async throws {
         let fixture = fixture(failure: nil)
         let id = try fixture.addHttp()

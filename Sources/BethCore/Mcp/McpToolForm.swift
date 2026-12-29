@@ -77,6 +77,7 @@ public enum McpToolForm {
         case .null: return nil
         case .string(let text): return text
         case .bool(let flag): return flag ? "true" : "false"
+        case .integer(let number): return String(number)
         case .number(let number): return JsonValue.renderedNumber(number)
         case .array(let items):
             if kind == .textList, items.allSatisfy({ $0.stringValue != nil }) { return items.compactMap(\.stringValue).joined(separator: "\n") }
