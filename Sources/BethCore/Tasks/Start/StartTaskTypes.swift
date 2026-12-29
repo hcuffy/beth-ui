@@ -97,6 +97,7 @@ public struct StartTaskContext: Sendable {
     public var origins: [String: RemoteRepository]
     public var settings: StartTaskSettings
     public var pathExists: @Sendable (String) -> Bool
+    public var liveRefusals: [String: String] = [:]
 
     public init(
         repositories: [GitRepository], origins: [String: RemoteRepository], settings: StartTaskSettings,

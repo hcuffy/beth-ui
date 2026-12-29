@@ -227,7 +227,7 @@ Until you approve it, Beth shows only branch names, without dates, and will not 
 
 If Beth cannot read a hooks folder or a hook, or repositories are nested more than 8 levels deep, the project shows an error and Beth runs no git actions there. Beth also refuses to apply a stash or start a branch that would bring in a nested repository with settings that can run a program. Before a pull, stash apply or new branch it also looks for repositories inside repositories that git does not track, and for settings that only a linked worktree loads.
 
-On a project page you can:
+On a project page you can (the buttons move to a second line when the window is narrow):
 
 - Open a terminal in that folder
 - Open Claude in that folder, in Beth's terminal
@@ -244,6 +244,8 @@ Git actions, once the repository is approved:
 - Reset soft or reset hard, after a confirmation. Soft keeps your file changes. Hard throws them away. The box names the project and branch. If the branch, the last commit, the list of changed files or their content changes while it is open, Beth resets nothing.
 
 Before a pull, a stash apply or pop, starting a branch, Continue or Abort, Beth also checks every other repository inside the project folder, including ignored and untracked ones. If one has settings or hooks that can run a program, Beth does nothing and names it. Approving the project does not cover it: remove it, or run the action in a terminal if you trust it. In a very large folder with many untracked files this check can fail, and then Beth does nothing.
+
+While a merge, rebase, cherry-pick or revert is in progress, Pull, Pull with rebase and Stash are off. When a git action fails, Beth says in plain words what went wrong and shows git's own output below. If the network drops, check the project: if a rebase stopped halfway, its banner offers Continue and Abort.
 
 Pull never sets uncommitted changes aside by itself, even if your git settings ask for it (`autoStash`). A pull that would overwrite your changes stops, and Pull with rebase stops whenever you have uncommitted changes. Commit or stash them first.
 
@@ -274,6 +276,8 @@ Some conflicts only let you pick one side for the whole file:
 - Files that are not UTF-8 text, binary files and files larger than 2 MB.
 
 If git cannot read a file, Beth shows an error and offers no choices. If the conflict changed outside Beth since the window opened, for example because you aborted the merge in a terminal, Beth changes nothing and loads the conflicts again.
+
+Apply is off while Beth is reading the conflicts. If you abort the merge or rebase, its resolved files leave the list.
 
 Once a file is applied, it is marked resolved. You can still look at it, but you cannot change it in this window. If the same file conflicts again, click Resolve… on the banner to read it fresh.
 
@@ -362,7 +366,7 @@ In Settings → Tasks, under Start task, you can:
 - Map a Linear team key to a repository, so Beth knows which folder to use
 - Set a branch name template. The default is `{type}/{id}-{slug}`: `{type}` is feature or fix, `{id}` is the issue number, and `{slug}` is the title in lowercase words. Titles in any language keep their letters. The field shows a live example and a red message when the template is not valid. An invalid template is ignored and the default is used.
 
-If the repository has no remote, several remotes with none fitting, or an unknown default branch, the Start task window says what is wrong and how to fix it. The Start button stays off only while "Create branch" is on, so a repository without a remote can still just open Claude. Beth does not guess.
+The window also checks the repository's git settings as they are now, and keeps Start off if they need your approval. If the repository has no remote, several remotes with none fitting, or an unknown default branch, the Start task window says what is wrong and how to fix it. The Start button stays off only while "Create branch" is on, so a repository without a remote can still just open Claude. Beth does not guess.
 
 GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in Settings → Accounts.
 

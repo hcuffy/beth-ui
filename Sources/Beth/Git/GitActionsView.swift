@@ -36,7 +36,7 @@ struct GitActionsView: View {
     }
 
     private var buttons: some View {
-        HStack {
+        WrappingRow {
             GitActionMenuItems(repository: repository, store: store, style: .buttons)
         }
         .controlSize(.regular)
@@ -56,16 +56,19 @@ struct GitActionMenuItems: View {
 
     private var isEnabled: Bool { GitActionService.refusal(for: repository) == nil && !store.isBusy }
     private var hasUpstream: Bool { repository.aheadBehind != nil }
+    private var isOperationInProgress: Bool { store.isOperationInProgress(in: repository) }
 
     var body: some View {
         Group {
             Button("Pull", systemImage: "arrow.down.circle") {
                 Task { await store.run(.pull, in: repository) }
             }
+            .disabled(isOperationInProgress)
             .tooltip("git pull --ff-only")
             Button("Pull (rebase)", systemImage: "arrow.triangle.pull") {
                 Task { await store.run(.pullRebase, in: repository) }
             }
+            .disabled(isOperationInProgress)
             .tooltip("git pull --rebase")
             Button(hasUpstream ? "Push…" : "Push to origin…", systemImage: "arrow.up.circle") {
                 Task { await store.presentPush(for: repository) }
@@ -75,6 +78,7 @@ struct GitActionMenuItems: View {
             Button("Stash…", systemImage: "tray.and.arrow.down") {
                 store.presentStash(for: repository)
             }
+            .disabled(isOperationInProgress)
             resetItems
         }
         .disabled(!isEnabled)

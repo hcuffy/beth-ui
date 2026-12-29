@@ -79,6 +79,7 @@ public final class StartTaskModel {
         let initial = StartTaskPlanner.plan(for: item, repository: nil, context: loaded)
         plan = initial
         phase = .editing
+        await refreshLiveRefusal(for: initial.repository)
         await refreshDefaultBranch(for: initial.repository)
     }
 
@@ -87,6 +88,7 @@ public final class StartTaskModel {
         let repository = environment.repositories.first { $0.path == path }
         self.plan = StartTaskPlanner.applying(
             StartTaskEdit(repository: repository, branchName: plan.branchName, useWorktree: plan.useWorktree), to: plan, context: context)
+        await refreshLiveRefusal(for: repository)
         await refreshDefaultBranch(for: repository)
     }
 
@@ -112,6 +114,15 @@ public final class StartTaskModel {
         let result = await StartTaskRunner(dependencies: environment.runner, remoteOverrides: environment.settings.gitRemoteOverrides).run(plan)
         phase = .finished(result)
         if let launch = result.launch { onLaunch?(launch) }
+    }
+
+    private func refreshLiveRefusal(for repository: GitRepository?) async {
+        guard let repository else { return }
+        let refusal = await environment.runner.git.writeRefusal(path: repository.path)
+        context?.liveRefusals[repository.path] = refusal
+        guard let plan, let context, plan.repository?.path == repository.path else { return }
+        self.plan = StartTaskPlanner.applying(
+            StartTaskEdit(repository: plan.repository, branchName: plan.branchName, useWorktree: plan.useWorktree), to: plan, context: context)
     }
 
     private func refreshDefaultBranch(for repository: GitRepository?) async {

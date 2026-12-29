@@ -97,11 +97,11 @@ struct AheadBehindView: View {
         HStack(spacing: 4) {
             if aheadBehind.ahead > 0 {
                 Label("\(aheadBehind.ahead)", systemImage: "arrow.up")
-                    .accessibilityLabel("\(aheadBehind.ahead) commits ahead")
+                    .accessibilityLabel(CountPhrase.commitsAhead(aheadBehind.ahead))
             }
             if aheadBehind.behind > 0 {
                 Label("\(aheadBehind.behind)", systemImage: "arrow.down")
-                    .accessibilityLabel("\(aheadBehind.behind) commits behind")
+                    .accessibilityLabel(CountPhrase.commitsBehind(aheadBehind.behind))
             }
         }
         .labelStyle(.titleAndIcon)

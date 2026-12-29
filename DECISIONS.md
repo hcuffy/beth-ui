@@ -1235,3 +1235,10 @@ Voice control mode, step 5 of 5.
 - A server `ping` is answered on stdio and HTTP. On stdio it is answered even when no request is waiting. All writes to a server go through one serial queue per process, On both, at most 8 replies wait, so a server that floods pings cannot grow that queue or start unlimited requests. A stdio line that cannot be decoded is still passed on, so its request is matched by id.
 - "Connect" clears the MCP servers fault only when the feature is faulted, so repeated attempts count toward the breaker until a success. The automatic retry after a resume does not clear it.
 - Each connection attempt has its own identity. A newer attempt makes the older one stale, and the older one shuts its client down.
+
+## B126: Projects and git view state
+
+- Project and git action buttons sit in `WrappingRow`, a SwiftUI `Layout`, so labels wrap to a new row and are never cut off. The arithmetic lives in `RowArrangement` in `BethCore`, where it is tested. `scripts/checkParameterCount.swift` exempts `sizeThatFits` and `placeSubviews`, because the `Layout` protocol fixes their parameters.
+- `ProjectsStore.refreshRepository` ignores paths outside the current projects folder, so a late file event or a window left open cannot bring back a project from the old folder.
+- Start task asks `writeRefusal` for the chosen repository when the sheet opens, because the scanned trust can be stale. The runner still checks again before each write.
+- The conflict window remembers which operation it loaded (`MERGE_HEAD`, `REBASE_HEAD` and the like). When that changes, it drops its files and merge sessions.

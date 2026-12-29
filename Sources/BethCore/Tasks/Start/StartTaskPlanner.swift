@@ -91,7 +91,8 @@ public enum StartTaskPlanner {
         let (branch, worktreePath) = target
         guard let repository else { return [.noRepository] }
         var problems: [StartTaskBlocker] = []
-        if let refusal = GitActionService.refusal(for: repository) { problems.append(.repositoryUnavailable(refusal)) }
+        let refusal = context.liveRefusals[repository.path] ?? GitActionService.refusal(for: repository)
+        if let refusal { problems.append(.repositoryUnavailable(refusal)) }
         if repository.isDirty { problems.append(.dirtyWorkingTree) }
         if !GitRefValidator.isValidBranchName(branch) { problems.append(.invalidBranchName(branch)) }
         if repository.branches.contains(where: { $0.name == branch }) { problems.append(.branchExists(branch)) }
