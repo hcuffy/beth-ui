@@ -105,7 +105,7 @@ struct BethApp: App {
             customAccountsStore: customAccountsStore, tmetricStore: tmetricStore, discoveryStore: discoveryStore,
             coordinator: coordinator, calendarCoordinator: calendarCoordinator, connectorHost: connectorHost, hotkeyHost: hotkeyHost,
             insightStore: insightStore, focusCoordinator: focusCoordinator, updateStore: updateStore,
-            tokenRefresher: tokenRefresher)
+            tokenRefresher: tokenRefresher, connectionStatus: connectionStatus)
     }
 
     private static func makeCoordinator(appModel: AppModel, settings: AppSettings, terminalStore: TerminalSessionStore) -> AgentCoordinator {

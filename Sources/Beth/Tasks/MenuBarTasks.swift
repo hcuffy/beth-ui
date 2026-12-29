@@ -15,7 +15,7 @@ struct MenuBarTasksSection: View {
             let items = TaskListGrouping.menuBarItems(
                 coordinator.store.items, limit: Self.limit, isHighlighted: coordinator.store.needsAttention)
             if items.isEmpty {
-                Text("No tasks yet. Connect GitHub, GitLab or Linear in Settings.")
+                Text(verbatim: coordinator.store.listStatus.emptyMessage)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

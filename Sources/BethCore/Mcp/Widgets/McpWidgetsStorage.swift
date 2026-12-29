@@ -14,9 +14,10 @@ public enum McpWidgetsStorageError: Error, Equatable, Sendable {
 
     public var message: String {
         switch self {
-        case .unreadableFile: "mcp-widgets.json could not be read. Beth left it untouched, so pinning is turned off."
+        case .unreadableFile:
+            "mcp-widgets.json could not be read, so pinned widgets are hidden. Beth left it untouched and pinning is turned off."
         case .unsupportedVersion(let version):
-            "mcp-widgets.json was written by a newer Beth (version \(version)). Beth left it untouched, so pinning is turned off."
+            "mcp-widgets.json is from a newer Beth (version \(version)), so pinned widgets are hidden. Beth left it untouched."
         case .writeFailed(let reason): reason
         }
     }

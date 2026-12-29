@@ -2,6 +2,7 @@ import BethCore
 import SwiftUI
 
 struct DiagnosticsSettingsView: View {
+    let facts: FeatureSetupFacts
     @Environment(FeatureSupervisor.self) private var supervisor
     @State private var reports: [CrashReport]?
     @State private var shownReport: CrashReport?
@@ -10,7 +11,8 @@ struct DiagnosticsSettingsView: View {
         Form {
             Section("Feature health") {
                 ForEach(supervisor.visibleFeatures, id: \.self) { feature in
-                    FeatureHealthRow(feature: feature, health: supervisor.health(of: feature))
+                    let health = supervisor.health(of: feature)
+                    FeatureHealthRow(feature: feature, health: health, statusText: facts.statusText(of: feature, health: health))
                 }
             }
             Section("Crash reports") {

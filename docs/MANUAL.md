@@ -148,7 +148,7 @@ Search finds a session by what was said in it, not only by its title. Type words
 From a session you can:
 
 - Jump to pane. It shows only when the session runs in a herdr pane, herdr is on, and a terminal app is available. Herdr is a tool that keeps several agent terminals in one window. Beth uses it when it is installed. When a herdr folder has more than one agent, open session or running Claude process, Beth cannot tell which pane is which. It then turns Jump to pane and replies off for those sessions and says so on the session page.
-- Resume in Beth, which reopens the session in Beth's own terminal.
+- Resume in Beth, which reopens the session in Beth's own terminal. A damaged transcript shows as "(unreadable transcript)" and cannot be resumed or forked.
 - Fork in Beth, which starts a copy of the session so you can try a different path.
 - Stop session, which shows only while the session is running. It also sits in the right-click menu of a running session in the list. Beth asks first and names the session and its folder. Cancel does nothing. If you confirm, Beth asks Claude to exit. If Claude is still running after a few seconds, Beth ends it. The conversation stays and you can resume it later. In Beth's own terminal the tab stays open as a normal shell. Stop is greyed out, with a reason, when Beth cannot tell which process belongs to the session, for example when two Claude sessions run in the same folder. Beth stops the Claude process only. It does not close the terminal window or herdr pane.
 
@@ -166,6 +166,8 @@ Settings → Agents has four groups:
 - **Notifications:** the switch for agent notifications.
 
 ## Inbox
+
+If the pinned widgets file is damaged, the Inbox says so. Beth leaves the file as it is. In Settings → Diagnostics, a feature that is switched off says "Off", and one without its account says "Not set up".
 
 The Inbox gathers everything that needs you, most urgent first:
 
@@ -301,7 +303,7 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 `beth` lets you ask Beth things from any terminal. Examples:
 
 - `beth agents` lists your agents, `beth jump <name>` jumps to one
-- `beth tasks` lists your tasks, `beth start <ID>` opens Start task for one
+- `beth tasks` lists your tasks, `beth start <ID>` opens Start task for one If a task source cannot be reached, it prints the error and exits with code 1.
 - `beth timer`, `beth timer start <ID>` and `beth timer stop` work with TMetric
 - `beth slack` lists unread Slack messages
 - `beth open <project>` opens a project
@@ -368,11 +370,11 @@ In Settings → Tasks, under Start task, you can:
 
 The window also checks the repository's git settings as they are now, and keeps Start off if they need your approval. If the repository has no remote, several remotes with none fitting, or an unknown default branch, the Start task window says what is wrong and how to fix it. The Start button stays off only while "Create branch" is on, so a repository without a remote can still just open Claude. Beth does not guess.
 
-GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in Settings → Accounts.
+GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in Settings → Accounts. The address must start with `https://`. Beth does not save any other address and tells you why. The menu bar panel says "No tasks" when there are none, and shows the error when tasks cannot load.
 
 ## Slack
 
-Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply and Vacation Mode (see below).
+Add a Slack user token in Settings → Accounts to see unread direct messages and mentions. Each check looks at your 30 most recently active direct messages and your 10 most recently active group messages. Group messages need the `mpim:history` scope to show up as unread. The "Open Settings → Accounts" links in Slack and Tasks open the Accounts tab. Beth sends a message only for Focus auto-reply and Vacation Mode (see below). If Slack cannot load, the Slack list shows one error instead of an empty list.
 
 When you read a message in Slack, it leaves Beth at the next check. When you open a Slack item in the Inbox (↵ or "Mark all as read"), Beth also marks that conversation as read in Slack. This needs the optional token scopes `im:write` and `mpim:write` for direct and group messages, and `channels:write` and `groups:write` for mentions in channels. Without them, Beth only marks the item as seen on your Mac and shows one grey note in Slack saying which scope is missing.
 

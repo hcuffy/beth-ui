@@ -23,6 +23,13 @@ public enum TranscriptFileReader {
             return nil
         }
         cursor.offset = consumed
+        if consumed == 0, file.size > 0, !startsAsRecord(path: file.path) { cursor.parser.markDamaged() }
         return cursor
+    }
+
+    private static func startsAsRecord(path: String) -> Bool {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 1)) == Data("{".utf8)
     }
 }

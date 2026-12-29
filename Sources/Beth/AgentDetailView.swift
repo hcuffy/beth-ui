@@ -62,8 +62,12 @@ struct AgentDetailView: View {
             if coordinator.canJump(snapshot) {
                 Button("Jump to pane") { coordinator.jump(snapshot) }
             }
-            Button("Resume in Beth") { coordinator.resume(snapshot, isFork: false) }
-            Button("Fork in Beth") { coordinator.resume(snapshot, isFork: true) }
+            if snapshot.canResume {
+                Button("Resume in Beth") { coordinator.resume(snapshot, isFork: false) }
+                Button("Fork in Beth") { coordinator.resume(snapshot, isFork: true) }
+            } else {
+                Text(verbatim: SessionResumeError.unreadableTranscript.message).foregroundStyle(.secondary)
+            }
             if snapshot.isLive {
                 AgentStopButton(snapshot: snapshot, flow: coordinator.stopFlow)
             }

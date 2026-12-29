@@ -12,16 +12,19 @@ struct InboxShortcutBar: View {
 
     var body: some View {
         let hints = self.hints
-        Text(verbatim: hints.joined(separator: "  ·  "))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
-            .accessibilityLabel("Keyboard shortcuts: " + hints.joined(separator: ", "))
+        WrappingRow(spacing: 12) {
+            ForEach(hints, id: \.self) { hint in
+                Text(verbatim: hint).lineLimit(1)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Keyboard shortcuts: " + hints.joined(separator: ", "))
     }
 
     private var hints: [String] {
@@ -35,11 +38,11 @@ struct InboxShortcutBar: View {
 }
 
 struct InboxSourceNotice: View {
-    let status: InboxStatus
+    let line: String?
     let openSettings: () -> Void
 
     var body: some View {
-        if let line = status.failureLine {
+        if let line {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

@@ -33,14 +33,18 @@ public struct TranscriptSummary: Sendable, Equatable {
     public var aiTitle = ""
     public var lastActivity: SessionActivityKind?
     public var lastAssistantText = ""
+    public var hasRecords = false
+    public var hasDamagedLines = false
 
     public init() {}
+
+    public var isUnreadable: Bool { hasDamagedLines && !hasRecords }
 
     public var title: String {
         for candidate in [customTitle, aiTitle, firstUserText] where !candidate.isEmpty {
             return candidate
         }
-        return "(empty conversation)"
+        return isUnreadable ? "(unreadable transcript)" : "(empty conversation)"
     }
 }
 
@@ -73,6 +77,7 @@ public struct SessionSnapshot: Sendable, Equatable, Identifiable {
     public var branch: String { session.summary.branch }
     public var configLabel: String { session.config.label }
     public var modified: Date { session.modified }
+    public var canResume: Bool { !session.summary.isUnreadable }
     public var lastAssistantText: String { session.summary.lastAssistantText }
 
     public var projectName: String {

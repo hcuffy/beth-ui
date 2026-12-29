@@ -11,10 +11,12 @@ struct SlackListView: View {
         VStack(spacing: 0) {
             headerRow
             FeatureFaultBanner(feature: .slack, actions: coordinator.faultActions)
-            SlackStatusView(store: store, settings: coordinator.settings) {
-                ActivationPolicy.bringToFront()
-                appModel.settingsTab = .accounts
-                appModel.selection = .settings
+            if presentation.showsStatus {
+                SlackStatusView(store: store, settings: coordinator.settings) {
+                    ActivationPolicy.bringToFront()
+                    appModel.settingsTab = .accounts
+                    appModel.selection = .settings
+                }
             }
             content
         }
@@ -23,10 +25,18 @@ struct SlackListView: View {
         .onDisappear { store.viewerDisappeared() }
     }
 
+    private var presentation: SlackListPresentation {
+        SlackListPresentation(
+            state: store.state, isFaultShown: store.supervisor.faultReport(for: .slack) != nil,
+            hasItems: !store.conversations.isEmpty || !store.unreadMentions.isEmpty)
+    }
+
     private var headerRow: some View {
         HStack(spacing: 8) {
-            Text(store.totalUnread == 0 ? "No unread messages" : "\(store.totalUnread) unread")
-                .font(.headline)
+            if presentation.showsHeadline {
+                Text(store.totalUnread == 0 ? "No unread messages" : "\(store.totalUnread) unread")
+                    .font(.headline)
+            }
             Spacer()
             if store.isRefreshing {
                 ProgressView().controlSize(.small)
@@ -73,6 +83,8 @@ struct SlackListView: View {
         if store.isRefreshing && store.lastRefresh == nil {
             ProgressView("Loading Slack")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !presentation.showsEmptyState {
+            Spacer()
         } else {
             ContentUnavailableView(
                 SidebarSection.slack.emptyTitle, systemImage: SidebarSection.slack.symbolName,

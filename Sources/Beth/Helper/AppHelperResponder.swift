@@ -25,7 +25,7 @@ final class AppHelperResponder: HelperResponder {
     func respond(to command: HelperCommand) async -> HelperResponse {
         switch command {
         case .agents: .success(HelperFormatter.agents(dependencies.coordinator.sessionsStore.liveSessions))
-        case .tasks: tasks()
+        case .tasks: await tasks()
         case .start(let identifier): start(identifier)
         case .jump(let name): jump(name)
         case .timer(let action): await timer(action)
@@ -34,9 +34,11 @@ final class AppHelperResponder: HelperResponder {
         }
     }
 
-    private func tasks() -> HelperResponse {
+    private func tasks() async -> HelperResponse {
         guard services.hasTaskSource else { return .success([HelperFormatter.noTaskSource]) }
-        return .success(HelperFormatter.tasks(dependencies.tasksCoordinator.store.orderedItems))
+        let store = dependencies.tasksCoordinator.store
+        if store.lastRefresh == nil { await store.refreshAfterCredentialChange() }
+        return HelperFormatter.taskResponse(store.orderedItems, status: store.listStatus)
     }
 
     private func start(_ identifier: String) -> HelperResponse {
