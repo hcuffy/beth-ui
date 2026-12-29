@@ -45,13 +45,6 @@ public final class TokenRefresher {
         }
     }
 
-    public func saveBaseUrl(_ text: String, for source: TaskSource, in settings: AppSettings) async -> String? {
-        let previous = [settings.githubBaseUrl, settings.gitlabBaseUrl]
-        if let problem = settings.saveBaseUrl(text, for: source) { return problem }
-        if previous != [settings.githubBaseUrl, settings.gitlabBaseUrl] { await tokenChanged(for: source.integration) }
-        return nil
-    }
-
     public func status(for integration: Integration) -> TokenCheckStatus? {
         if pending[integration, default: 0] > 0 { return .checking }
         switch integration {

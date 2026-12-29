@@ -92,6 +92,22 @@ struct HonestSettingsTests {
         #expect(message?.contains("Not saved") == false)
     }
 
+    @Test(arguments: ["", "not a url", "https://"])
+    func invalidStoredAddressIsCalledNotValid(address: String) {
+        let message = AppSettings.storedBaseUrlProblem(address)
+        #expect(message?.contains("is not valid, so") == true)
+        #expect(message?.contains("not secure") == false)
+    }
+
+    @Test func returningToTheStoredAddressClearsTheRejection() throws {
+        let suiteName = "io.github.hcuffy.beth.tests.honest-\(UUID().uuidString)"
+        let settings = AppSettings(userDefaults: try #require(UserDefaults(suiteName: suiteName)))
+        let rejected = settings.commitBaseUrl("http://github.example.com", for: .github)
+        #expect(rejected.problem?.hasPrefix("Not saved.") == true && !rejected.needsRefresh)
+        let restored = settings.commitBaseUrl(AppSettings.defaultGithubBaseUrl, for: .github)
+        #expect(restored == BaseUrlCommit(problem: nil, needsRefresh: false))
+    }
+
     @Test func savingACorrectedAddressRefreshesTasksAndClearsTheFault() async throws {
         let suiteName = "io.github.hcuffy.beth.tests.honest-\(UUID().uuidString)"
         let settings = AppSettings(userDefaults: try #require(UserDefaults(suiteName: suiteName)))
@@ -110,7 +126,9 @@ struct HonestSettingsTests {
                 vacation: VacationStore(settings: settings, dependencies: VacationStoreDependencies(makeClient: { nil }))))
         await tasks.refresh()
         #expect(tasks.supervisor.health(of: .tasks).isFaulted)
-        #expect(await refresher.saveBaseUrl("https://github.example.com", for: .github, in: settings) == nil)
+        let commit = settings.commitBaseUrl("https://github.example.com", for: .github)
+        #expect(commit == BaseUrlCommit(problem: nil, needsRefresh: true))
+        await refresher.tokenChanged(for: .github)
         #expect(!tasks.supervisor.health(of: .tasks).isFaulted)
         #expect(!transport.recorded.isEmpty)
     }

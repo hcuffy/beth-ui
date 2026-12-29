@@ -23,7 +23,7 @@ struct BaseUrlField: View {
             }
         }
         .onAppear {
-            draft = source == .github ? settings.githubBaseUrl : settings.gitlabBaseUrl
+            draft = settings.baseUrl(for: source)
             problem = AppSettings.storedBaseUrlProblem(draft)
         }
         .onChange(of: isFocused) { _, focused in
@@ -33,8 +33,9 @@ struct BaseUrlField: View {
     }
 
     private func save() {
-        let text = draft
-        guard text != (source == .github ? settings.githubBaseUrl : settings.gitlabBaseUrl) else { return }
-        Task { problem = await tokenRefresher.saveBaseUrl(text, for: source, in: settings) }
+        let commit = settings.commitBaseUrl(draft, for: source)
+        problem = commit.problem
+        guard commit.needsRefresh else { return }
+        Task { await tokenRefresher.tokenChanged(for: source.integration) }
     }
 }
