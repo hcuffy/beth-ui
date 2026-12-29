@@ -36,9 +36,7 @@ final class AppHelperResponder: HelperResponder {
 
     private func tasks() async -> HelperResponse {
         guard services.hasTaskSource else { return .success([HelperFormatter.noTaskSource]) }
-        let store = dependencies.tasksCoordinator.store
-        if store.lastRefresh == nil { await store.refreshAfterCredentialChange() }
-        return HelperFormatter.taskResponse(store.orderedItems, status: store.listStatus)
+        return await dependencies.tasksCoordinator.store.commandLineResponse()
     }
 
     private func start(_ identifier: String) -> HelperResponse {

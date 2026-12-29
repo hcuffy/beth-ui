@@ -5,6 +5,7 @@ struct BaseUrlField: View {
     let title: String
     let source: TaskSource
     let settings: AppSettings
+    let tokenRefresher: TokenRefresher
     @State private var draft = ""
     @State private var problem: String?
     @FocusState private var isFocused: Bool
@@ -23,7 +24,7 @@ struct BaseUrlField: View {
         }
         .onAppear {
             draft = source == .github ? settings.githubBaseUrl : settings.gitlabBaseUrl
-            problem = AppSettings.baseUrlProblem(draft)
+            problem = AppSettings.storedBaseUrlProblem(draft)
         }
         .onChange(of: isFocused) { _, focused in
             if !focused { save() }
@@ -32,6 +33,8 @@ struct BaseUrlField: View {
     }
 
     private func save() {
-        problem = settings.saveBaseUrl(draft, for: source)
+        let text = draft
+        guard text != (source == .github ? settings.githubBaseUrl : settings.gitlabBaseUrl) else { return }
+        Task { problem = await tokenRefresher.saveBaseUrl(text, for: source, in: settings) }
     }
 }

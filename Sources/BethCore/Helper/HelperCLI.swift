@@ -68,11 +68,11 @@ public enum HelperCLI {
             return failure("Could not talk to Beth.")
         }
         guard let response = HelperCodec.decodeResponse(reply) else { return failure("Beth sent an answer the beth command does not understand.") }
-        guard response.ok else { return failure(response.error ?? "Beth reported an error.") }
+        guard response.ok else { return failure(response.error ?? "Beth reported an error.", output: response.lines ?? []) }
         return HelperCLIResult(standardOutput: response.lines ?? [], standardError: [], exitCode: HelperCLIResult.success)
     }
 
-    private static func failure(_ message: String) -> HelperCLIResult {
-        HelperCLIResult(standardOutput: [], standardError: [message], exitCode: HelperCLIResult.failure)
+    private static func failure(_ message: String, output: [String] = []) -> HelperCLIResult {
+        HelperCLIResult(standardOutput: output, standardError: [message], exitCode: HelperCLIResult.failure)
     }
 }

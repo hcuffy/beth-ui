@@ -20,10 +20,11 @@ struct AccountsSettingsView: View {
                             integration: integration, secretStore: secretStore, check: tokenRefresher.status(for: integration))
                     }
                     if integration == .gitlab {
-                        BaseUrlField(title: "Base URL", source: .gitlab, settings: settings)
+                        BaseUrlField(title: "Base URL", source: .gitlab, settings: settings, tokenRefresher: tokenRefresher)
                     }
                     if integration == .github {
-                        BaseUrlField(title: "Base URL (GitHub Enterprise: your server)", source: .github, settings: settings)
+                        BaseUrlField(
+                            title: "Base URL (GitHub Enterprise: your server)", source: .github, settings: settings, tokenRefresher: tokenRefresher)
                     }
                 }
             }

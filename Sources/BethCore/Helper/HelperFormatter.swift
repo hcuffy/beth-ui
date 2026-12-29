@@ -20,8 +20,9 @@ public enum HelperFormatter {
 
     public static func taskResponse(_ items: [WorkItem], status: TaskListStatus) -> HelperResponse {
         let problems = status.problems
-        guard !problems.isEmpty else { return .success(tasks(items)) }
-        return .failure((problems + (items.isEmpty ? [] : tasks(items))).joined(separator: "\n"))
+        if problems.isEmpty, status.hasRefreshed { return .success(tasks(items)) }
+        let error = problems.isEmpty ? "Tasks have not loaded yet." : problems.joined(separator: " ")
+        return HelperResponse(ok: false, lines: items.isEmpty ? nil : tasks(items), error: error)
     }
 
     public static func slack(conversations: [SlackUnreadConversation], mentions: [SlackMention], showsPreview: Bool) -> [String] {

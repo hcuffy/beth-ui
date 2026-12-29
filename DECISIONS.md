@@ -1246,7 +1246,7 @@ Voice control mode, step 5 of 5.
 ## B127: Status and error messages say what is true
 
 - A GitHub or GitLab base URL is saved only when it is a valid https URL. A bad value saved by an older Beth gives a task client that throws `invalidBaseUrl`, so Tasks shows the URL error and not "not set up".
-- `beth tasks` fails when any task source failed. The items Beth still holds are printed after the errors.
+- `beth tasks` waits for a running refresh, then fails when any task source failed. The items Beth still holds go to stdout and the errors to stderr.
 - A transcript is unreadable when it has damaged lines and no line that parses. It stays listed, so it is not lost silently, but it cannot be resumed.
 - Settings → Diagnostics shows "Off" or "Not set up" instead of "Running" for features with nothing to run. Fault and pause texts are unchanged.
 - A damaged `mcp-widgets.json` is never written to, so no backup copy is needed.

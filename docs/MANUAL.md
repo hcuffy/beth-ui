@@ -303,7 +303,7 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 `beth` lets you ask Beth things from any terminal. Examples:
 
 - `beth agents` lists your agents, `beth jump <name>` jumps to one
-- `beth tasks` lists your tasks, `beth start <ID>` opens Start task for one If a task source cannot be reached, it prints the error and exits with code 1.
+- `beth tasks` lists your tasks, `beth start <ID>` opens Start task for one. If a task source cannot be reached, it still lists the tasks it has, prints the error and exits with code 1.
 - `beth timer`, `beth timer start <ID>` and `beth timer stop` work with TMetric
 - `beth slack` lists unread Slack messages
 - `beth open <project>` opens a project
