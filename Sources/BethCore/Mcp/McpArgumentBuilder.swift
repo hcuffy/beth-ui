@@ -51,10 +51,10 @@ public enum McpArgumentBuilder {
             guard let number = Double(trimmed), number.isFinite else { throw .invalidNumber(field: field.name) }
             return .number(number)
         case .integer:
-            guard let number = Double(trimmed), number.isFinite, number.truncatingRemainder(dividingBy: 1) == 0 else {
+            guard let number = Int(trimmed) ?? Double(trimmed).flatMap(Int.init(exactly:)) else {
                 throw .invalidInteger(field: field.name)
             }
-            return .number(number)
+            return .integer(number)
         case .boolean:
             switch trimmed {
             case "true": return .bool(true)

@@ -146,19 +146,34 @@ actor McpHttpTransport: McpTransport {
             guard byte == 0x0A || chunk.count >= Self.chunkSize else { continue }
             defer { chunk.removeAll(keepingCapacity: true) }
             for line in try buffer.append(chunk) {
-                if let data = Self.matchingData(parser.feed(line: String(decoding: line, as: UTF8.self)), id: id) { return data }
+                let event = parser.feed(line: String(decoding: line, as: UTF8.self))
+                guard parser.dataByteCount <= McpLineBuffer.defaultLimit else { throw McpTestError.responseTooLarge }
+                if let data = answer(event, id: id) { return data }
             }
         }
         if !chunk.isEmpty { _ = try buffer.append(chunk) }
-        if let rest = buffer.flush(), let data = Self.matchingData(parser.feed(line: String(decoding: rest, as: UTF8.self)), id: id) {
+        if let rest = buffer.flush(), let data = answer(parser.feed(line: String(decoding: rest, as: UTF8.self)), id: id) {
             return data
         }
-        if let data = Self.matchingData(parser.finish(), id: id) { return data }
+        if let data = answer(parser.finish(), id: id) { return data }
         throw McpTestError.invalidResponse("the event stream ended without an answer to request \(id)")
     }
 
-    private static func matchingData(_ event: ServerSentEvent?, id: Int) -> Data? {
-        guard let data = event?.data.data(using: .utf8), JsonRpc.responseId(of: data) == id else { return nil }
-        return data
+    private func answer(_ event: ServerSentEvent?, id: Int) -> Data? {
+        guard let data = event?.data.data(using: .utf8) else { return nil }
+        if let message = try? JSONDecoder().decode(JsonValue.self, from: data), let reply = JsonRpc.pingReply(to: message) {
+            Task { await self.post(reply) }
+            return nil
+        }
+        return JsonRpc.responseId(of: data) == id ? data : nil
+    }
+
+    private func post(_ reply: Data) async {
+        do {
+            let (bytes, _) = try await perform(reply, token: try await currentToken())
+            bytes.task.cancel()
+        } catch {
+            return
+        }
     }
 }

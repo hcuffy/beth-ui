@@ -6,7 +6,8 @@ import Testing
 struct McpCommandRiskTests {
     @Test(arguments: [
         "NODE_OPTIONS", "PYTHONPATH", "RUBYOPT", "PERL5OPT", "NODE_PATH", "PATH", "ZDOTDIR", "GIT_SSH_COMMAND", "DYLD_INSERT_LIBRARIES",
-        "PYTHONSTARTUP", "BASH_ENV", "npm_config_script_shell", "NPM_CONFIG_PREFIX",
+        "PYTHONSTARTUP", "BASH_ENV",
+        "LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONHOME", "PERL5LIB", "RUBYLIB", "JAVA_TOOL_OPTIONS", "npm_config_script_shell", "NPM_CONFIG_PREFIX",
     ])
     func dangerousEnvironmentNamesWarn(name: String) {
         #expect(McpCommandRisk.warnings(command: "server", arguments: [], environmentNames: [name]).count == 1)

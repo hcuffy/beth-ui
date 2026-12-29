@@ -71,6 +71,6 @@ struct McpLineBufferTests {
     @Test func rejectsMoreThanTheLimit() throws {
         var buffer = McpLineBuffer(limit: 10)
         _ = try buffer.append(Data("12345\n".utf8))
-        #expect(throws: McpTestError.responseTooLarge) { try buffer.append(Data("123456".utf8)) }
+        #expect(throws: McpTestError.responseTooLarge) { try buffer.append(Data("12345678901".utf8)) }
     }
 }

@@ -8,6 +8,7 @@ public struct ServerSentEvent: Equatable, Sendable {
 public struct ServerSentEventParser: Sendable {
     private var name: String?
     private var dataLines: [String] = []
+    public private(set) var dataByteCount = 0
 
     public init() {}
 
@@ -27,7 +28,9 @@ public struct ServerSentEventParser: Sendable {
             value = ""
         }
         switch field {
-        case "data": dataLines.append(String(value))
+        case "data":
+            dataLines.append(String(value))
+            dataByteCount += value.utf8.count + 1
         case "event": name = String(value)
         default: break
         }
@@ -42,6 +45,7 @@ public struct ServerSentEventParser: Sendable {
         defer {
             name = nil
             dataLines = []
+            dataByteCount = 0
         }
         guard !dataLines.isEmpty else { return nil }
         return ServerSentEvent(name: name, data: dataLines.joined(separator: "\n"))
@@ -64,7 +68,6 @@ public struct McpLineBuffer: Sendable {
     public static let defaultLimit = 1_048_576
 
     private var pending = Data()
-    private var total = 0
     private let limit: Int
 
     public init(limit: Int = McpLineBuffer.defaultLimit) {
@@ -72,10 +75,9 @@ public struct McpLineBuffer: Sendable {
     }
 
     public mutating func append(_ data: Data) throws(McpTestError) -> [Data] {
-        total += data.count
-        guard total <= limit else { throw .responseTooLarge }
         guard data.contains(0x0A) else {
             pending.append(data)
+            guard pending.count <= limit else { throw .responseTooLarge }
             return []
         }
         pending.append(data)
@@ -85,11 +87,13 @@ public struct McpLineBuffer: Sendable {
         while let newline = pending[searchStart...].firstIndex(of: 0x0A) {
             var line = pending[lineStart..<newline]
             if line.last == 0x0D { line = line.dropLast() }
+            guard line.count <= limit else { throw .responseTooLarge }
             lines.append(Data(line))
             lineStart = pending.index(after: newline)
             searchStart = lineStart
         }
         pending = Data(pending[lineStart...])
+        guard pending.count <= limit else { throw .responseTooLarge }
         return lines
     }
 

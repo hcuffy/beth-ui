@@ -110,6 +110,11 @@ public enum JsonRpc {
         return try encoder.encode(message)
     }
 
+    static func pingReply(to message: JsonValue) -> Data? {
+        guard message["method"] == .string("ping"), let id = message["id"] else { return nil }
+        return try? encode(JsonValue.object(["jsonrpc": .string("2.0"), "id": id, "result": .object([:])]))
+    }
+
     public static func responseId(of data: Data) -> Int? {
         guard let header = try? JSONDecoder().decode(JsonRpcHeader.self, from: data), header.method == nil else { return nil }
         return header.id?.integer

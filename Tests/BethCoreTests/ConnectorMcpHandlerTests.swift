@@ -91,12 +91,12 @@ struct ConnectorMcpHandlerTests {
         let session = try await startSession(handler)
         let unknown = await handler.handle(
             body: ConnectorFixtures.body("tools/call", params: ["name": .string("nope")]), sessionId: session, config: ConnectorFixtures.config())
-        #expect(ConnectorFixtures.json(unknown.response)?["error"]?["code"] == .number(-32602))
+        #expect(ConnectorFixtures.json(unknown.response)?["error"]?["code"] == .integer(-32602))
         #expect(unknown.call == ConnectorLoggedCall(tool: "-", outcome: .error))
         let disabled = await handler.handle(
             body: ConnectorFixtures.body("tools/call", params: ["name": .string("list_today")]), sessionId: session,
             config: ConnectorFixtures.config(tools: ["get_agent_status"]))
-        #expect(ConnectorFixtures.json(disabled.response)?["error"]?["code"] == .number(-32602))
+        #expect(ConnectorFixtures.json(disabled.response)?["error"]?["code"] == .integer(-32602))
         #expect(tools.recordedCalls.isEmpty)
     }
 
@@ -118,19 +118,19 @@ struct ConnectorMcpHandlerTests {
         let handler = makeHandler()
         let session = try await startSession(handler)
         let result = await handler.handle(body: ConnectorFixtures.body("resources/list"), sessionId: session, config: ConnectorFixtures.config())
-        #expect(ConnectorFixtures.json(result.response)?["error"]?["code"] == .number(-32601))
+        #expect(ConnectorFixtures.json(result.response)?["error"]?["code"] == .integer(-32601))
     }
 
     @Test func batchesAndGarbageAreRejected() async throws {
         let handler = makeHandler()
         let batch = await handler.handle(
             body: Data("[{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":1}]".utf8), sessionId: nil, config: ConnectorFixtures.config())
-        #expect(ConnectorFixtures.json(batch.response)?["error"]?["code"] == .number(-32600))
+        #expect(ConnectorFixtures.json(batch.response)?["error"]?["code"] == .integer(-32600))
         #expect(batch.response.status == 400)
         let garbage = await handler.handle(body: Data("nope".utf8), sessionId: nil, config: ConnectorFixtures.config())
-        #expect(ConnectorFixtures.json(garbage.response)?["error"]?["code"] == .number(-32700))
+        #expect(ConnectorFixtures.json(garbage.response)?["error"]?["code"] == .integer(-32700))
         let wrongVersion = await handler.handle(
             body: Data("{\"jsonrpc\":\"1.0\",\"method\":\"ping\",\"id\":1}".utf8), sessionId: nil, config: ConnectorFixtures.config())
-        #expect(ConnectorFixtures.json(wrongVersion.response)?["error"]?["code"] == .number(-32600))
+        #expect(ConnectorFixtures.json(wrongVersion.response)?["error"]?["code"] == .integer(-32600))
     }
 }

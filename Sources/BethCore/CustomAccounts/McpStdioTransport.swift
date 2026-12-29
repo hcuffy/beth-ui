@@ -3,13 +3,13 @@ import Foundation
 actor McpStdioTransport: McpTransport {
     private static let politeExitWait: Duration = .milliseconds(300)
     private static let terminateWait: Duration = .seconds(1)
-    private static let writeQueue = DispatchQueue(label: "io.github.hcuffy.beth.mcp-stdin", attributes: .concurrent)
 
     private let process = Process()
     private let standardInput = Pipe()
     private let standardOutput = Pipe()
     private let standardError = Pipe()
-    private let collector = McpStreamCollector()
+    private let writer: McpStdinWriter
+    private let collector: McpStreamCollector
     private let children: McpChildProcesses
     private var isClosed = false
     private var closing: Task<Void, Never>?
@@ -22,6 +22,9 @@ actor McpStdioTransport: McpTransport {
             throw .launchFailed("\(spec.command) was not found or is not executable.")
         }
         self.children = children
+        let writer = McpStdinWriter(handle: standardInput.fileHandleForWriting)
+        self.writer = writer
+        collector = McpStreamCollector { writer.sendPingReply($0) }
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = spec.arguments
         var environment = ProcessInfo.processInfo.environment
@@ -66,9 +69,7 @@ actor McpStdioTransport: McpTransport {
 
     func send(_ message: Data, expectingResponseTo id: Int?) async throws -> Data? {
         guard !isClosed else { throw McpTestError.closed }
-        let handle = standardInput.fileHandleForWriting
-        let payload = message + Data([0x0A])
-        let write = Task { await Self.write(payload, to: handle) }
+        let write = Task { [writer] in await writer.write(message) }
         pendingWrite = write
         let isWritten = await write.value
         pendingWrite = nil
@@ -96,19 +97,12 @@ actor McpStdioTransport: McpTransport {
         await task.value
     }
 
-    private static func write(_ data: Data, to handle: FileHandle) async -> Bool {
-        await withCheckedContinuation { continuation in
-            writeQueue.async { continuation.resume(returning: (try? handle.write(contentsOf: data)) != nil) }
-        }
-    }
-
     private func shutDown() async {
-        var isWriteBlocked = false
         if let pendingWrite {
             await terminateThenKill()
-            isWriteBlocked = await !BoundedWait.finishes(within: Self.terminateWait) { _ = await pendingWrite.value }
+            _ = await BoundedWait.finishes(within: Self.terminateWait) { _ = await pendingWrite.value }
         }
-        if !isWriteBlocked { try? standardInput.fileHandleForWriting.close() }
+        writer.close()
         collector.finishOutput()
         if await !waitForExit(Self.politeExitWait) { await terminateThenKill() }
         standardOutput.fileHandleForReading.readabilityHandler = nil

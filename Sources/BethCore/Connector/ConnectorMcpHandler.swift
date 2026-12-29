@@ -53,7 +53,7 @@ final class ConnectorMcpHandler: Sendable {
 
     private func isValidId(_ id: JsonValue) -> Bool {
         switch id {
-        case .number, .string: true
+        case .integer, .number, .string: true
         default: false
         }
     }

@@ -10,7 +10,7 @@ struct McpWidgetsStorageTests {
 
     private func sample() -> McpWidget {
         McpWidget(
-            serverId: UUID(), toolName: "list_items", arguments: ["limit": .number(5)], title: "Example: list_items",
+            serverId: UUID(), toolName: "list_items", arguments: ["limit": .integer(5)], title: "Example: list_items",
             settings: McpWidgetSettings(refreshMinutes: 5, notifiesOnChange: true, placements: [.inbox, .menuBar]))
     }
 

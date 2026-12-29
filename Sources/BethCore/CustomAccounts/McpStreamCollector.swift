@@ -10,6 +10,7 @@ final class McpStreamCollector: Sendable {
         var errorTail = Data()
         var failure: McpTestError?
         var queuedNotifications = 0
+        var queuedBytes = 0
         var isOutputEnded = false
         var isErrorEnded = false
     }
@@ -20,15 +21,24 @@ final class McpStreamCollector: Sendable {
     }
 
     static let notificationCapacity = 64
+    static let queuedByteCapacity = 4 * McpLineBuffer.defaultLimit
     private static let errorDrainGraceSeconds = 1.0
     private static let failedWriteGraceSeconds = 5.0
 
+    private enum Admission {
+        case accepted
+        case dropped
+        case overflow
+    }
+
     private let continuation: AsyncStream<Line>.Continuation
     private let state = Mutex(State())
+    private let onPing: @Sendable (Data) -> Void
     private let errorEnd = AsyncStream.makeStream(of: Never.self)
     private nonisolated(unsafe) var iterator: AsyncStream<Line>.AsyncIterator
 
-    init() {
+    init(onPing: @escaping @Sendable (Data) -> Void = { _ in }) {
+        self.onPing = onPing
         let (lines, continuation) = AsyncStream.makeStream(of: Line.self)
         self.continuation = continuation
         iterator = lines.makeAsyncIterator()
@@ -36,26 +46,39 @@ final class McpStreamCollector: Sendable {
 
     func nextLine() async -> Data? {
         guard let line = await iterator.next() else { return nil }
-        if line.isNotification { state.withLock { $0.queuedNotifications -= 1 } }
+        state.withLock { state in
+            state.queuedBytes -= line.data.count
+            if line.isNotification { state.queuedNotifications -= 1 }
+        }
         return line.data
     }
 
     private func enqueue(_ data: Data) {
-        let isNotification = Self.isNotification(data)
-        if isNotification {
-            let hasRoom = state.withLock { state -> Bool in
-                guard state.queuedNotifications < Self.notificationCapacity else { return false }
-                state.queuedNotifications += 1
-                return true
-            }
-            guard hasRoom else { return }
+        guard let message = try? JSONDecoder().decode(JsonValue.self, from: data), let object = message.objectValue else { return }
+        if let reply = JsonRpc.pingReply(to: message) {
+            onPing(reply)
+            return
         }
-        continuation.yield(Line(data: data, isNotification: isNotification))
+        let line = Line(data: data, isNotification: object["method"] != nil)
+        let admission = state.withLock { Self.admit(line, into: &$0) }
+        switch admission {
+        case .accepted: continuation.yield(line)
+        case .dropped: return
+        case .overflow: continuation.finish()
+        }
     }
 
-    private static func isNotification(_ data: Data) -> Bool {
-        guard let message = try? JSONDecoder().decode(JsonValue.self, from: data), let object = message.objectValue else { return false }
-        return object["method"] != nil
+    private static func admit(_ line: Line, into state: inout State) -> Admission {
+        let bytes = state.queuedBytes + line.data.count
+        if line.isNotification {
+            guard state.queuedNotifications < notificationCapacity, bytes <= McpLineBuffer.defaultLimit else { return .dropped }
+            state.queuedNotifications += 1
+        } else if bytes > queuedByteCapacity {
+            state.failure = .responseTooLarge
+            return .overflow
+        }
+        state.queuedBytes = bytes
+        return .accepted
     }
 
     var failure: McpTestError? {

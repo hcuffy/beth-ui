@@ -3,6 +3,7 @@ import Foundation
 public enum McpCommandRisk {
     private static let dangerousNames: Set<String> = [
         "NODE_OPTIONS", "NODE_PATH", "PYTHONSTARTUP", "PYTHONPATH", "RUBYOPT", "PERL5OPT", "BASH_ENV", "ZDOTDIR", "PATH", "GIT_SSH_COMMAND",
+        "LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONHOME", "PERL5LIB", "RUBYLIB", "JAVA_TOOL_OPTIONS",
     ]
     private static let dangerousPrefixes = ["DYLD_", "NPM_CONFIG_"]
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish"]

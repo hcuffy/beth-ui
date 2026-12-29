@@ -73,7 +73,7 @@ struct McpToolListingTests {
         let decoded = try JSONDecoder().decode(McpToolCallResult.self, from: Data(text.utf8))
         let result = McpToolResult(decoded: decoded)
         #expect(result.text == "hello\n[image omitted]\n[audio omitted]\ninside\n[resource omitted]\n[video omitted]")
-        #expect(result.structured == .object(["n": .number(1)]))
+        #expect(result.structured == .object(["n": .integer(1)]))
         #expect(result.isError)
     }
 

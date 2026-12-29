@@ -3,6 +3,7 @@ import Foundation
 public indirect enum JsonValue: Codable, Equatable, Hashable, Sendable {
     case null
     case bool(Bool)
+    case integer(Int)
     case number(Double)
     case string(String)
     case array([JsonValue])
@@ -14,6 +15,8 @@ public indirect enum JsonValue: Codable, Equatable, Hashable, Sendable {
             self = .null
         } else if let value = try? container.decode(Bool.self) {
             self = .bool(value)
+        } else if let value = try? container.decode(Int.self) {
+            self = .integer(value)
         } else if let value = try? container.decode(Double.self) {
             self = .number(value)
         } else if let value = try? container.decode(String.self) {
@@ -32,6 +35,7 @@ public indirect enum JsonValue: Codable, Equatable, Hashable, Sendable {
         switch self {
         case .null: try container.encodeNil()
         case .bool(let value): try container.encode(value)
+        case .integer(let value): try container.encode(value)
         case .number(let value): try container.encode(value)
         case .string(let value): try container.encode(value)
         case .array(let value): try container.encode(value)
@@ -74,6 +78,7 @@ public indirect enum JsonValue: Codable, Equatable, Hashable, Sendable {
         switch self {
         case .null: return "null"
         case .bool(let value): return value ? "true" : "false"
+        case .integer(let value): return String(value)
         case .number(let value): return Self.renderedNumber(value)
         case .string(let value): return Self.quoted(value)
         case .array(let values):

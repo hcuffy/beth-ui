@@ -20,11 +20,11 @@ struct McpArgumentBuilderTests {
         ]
         let result = try McpArgumentBuilder.arguments(fields, values: values)
         #expect(result["query"] == .string("find me"))
-        #expect(result["count"] == .number(3))
+        #expect(result["count"] == .integer(3))
         #expect(result["ratio"] == .number(0.5))
         #expect(result["flag"] == .bool(true))
         #expect(result["tags"] == .array([.string("a"), .string(" b ")]))
-        #expect(result["extra"] == .object(["k": .array([.number(1), .number(2)])]))
+        #expect(result["extra"] == .object(["k": .array([.integer(1), .integer(2)])]))
         let minimal = try McpArgumentBuilder.arguments(fields, values: ["query": "x", "count": "  ", "mode": ""])
         #expect(minimal == ["query": .string("x")])
     }
@@ -51,7 +51,13 @@ struct McpArgumentBuilderTests {
 
     @Test func wholeNumberWithFractionDigitsIsAnInteger() throws {
         let result = try McpArgumentBuilder.arguments(fields, values: ["query": "x", "count": "4.0"])
-        #expect(result["count"] == .number(4))
+        #expect(result["count"] == .integer(4))
+    }
+
+    @Test func largeIntegersAreSentExactlyAsJsonIntegers() throws {
+        let result = try McpArgumentBuilder.arguments(fields, values: ["query": "x", "count": "9007199254740993"])
+        let encoded = try JSONEncoder().encode(JsonValue.object(result))
+        #expect(String(decoding: encoded, as: UTF8.self).contains("\"count\":9007199254740993"))
     }
 
     @Test func secretLikeFieldsAreFoundByNameOrValue() {

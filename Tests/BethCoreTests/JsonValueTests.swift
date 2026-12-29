@@ -15,7 +15,7 @@ struct JsonValueTests {
     }
 
     @Test func numbersAreNotConfusedWithBooleans() throws {
-        #expect(try McpSchemaFixtures.value("1") == .number(1))
+        #expect(try McpSchemaFixtures.value("1") == .integer(1))
         #expect(try McpSchemaFixtures.value("true") == .bool(true))
     }
 
