@@ -45,6 +45,9 @@ struct ConflictResolverWindow: View {
         .toolbar { ConflictToolbarContent(model: model) }
         .task { await model.load() }
         .onChange(of: gitActions.conflictRequests[path]) { Task { await model.reload() } }
+        .onChange(of: gitActions.runningPath) { previous, _ in
+            if previous == path { Task { await model.reload() } }
+        }
         .alert(
             "Send to Claude?",
             isPresented: Binding(get: { model.aiConfirmation != nil }, set: { if !$0 { model.cancelAiConfirmation() } })
@@ -78,7 +81,7 @@ struct ConflictResolverWindow: View {
     private var applyWarning: String {
         var parts: [String] = []
         if model.unresolvedCount > 0 {
-            parts.append("\(model.unresolvedCount) conflict(s) are still open and keep the base text.")
+            parts.append(CountPhrase.openConflicts(model.unresolvedCount))
         }
         if model.resultHasMarkers {
             parts.append("The result still contains conflict markers (<<<<<<<, =======, >>>>>>>).")
@@ -160,7 +163,7 @@ struct ConflictBottomBar: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isWorking)
+                .disabled(!model.canApply)
                 .tooltip("Write the result and stage the file")
             }
         }

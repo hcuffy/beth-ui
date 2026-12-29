@@ -68,6 +68,8 @@ public final class ConflictResolverModel {
 
     @ObservationIgnored let environment: ConflictResolverEnvironment
     @ObservationIgnored var aiTask: Task<Void, Never>?
+    @ObservationIgnored private var operationMarker: String?
+    @ObservationIgnored private var needsReload = false
 
     public init(repositoryPath: String, environment: ConflictResolverEnvironment) {
         self.repositoryPath = repositoryPath
@@ -81,15 +83,28 @@ public final class ConflictResolverModel {
     public var canFinish: Bool { allResolved && operation != nil }
     public var isSelectedResolved: Bool { selectedEntry?.isResolved == true }
     public var isSessionLocked: Bool { isWorking || isSelectedResolved }
+    public var canApply: Bool { !isWorking && !isLoading && document?.isMergeable == true && !isSelectedResolved }
     public var unresolvedCount: Int { session?.unresolvedConflictCount ?? 0 }
     public var resultHasMarkers: Bool { session.map { ConflictMarkers.containsMarkers(in: $0.resultText) } ?? false }
 
     public func reload() async {
-        guard !isLoading, !isWorking else { return }
-        await load()
+        needsReload = true
+        await reloadIfRequested()
     }
 
     public func load() async {
+        repeat {
+            needsReload = false
+            await readConflicts()
+        } while needsReload
+    }
+
+    private func reloadIfRequested() async {
+        guard needsReload, !isLoading, !isWorking else { return }
+        await load()
+    }
+
+    private func readConflicts() async {
         isLoading = true
         let queries = environment.service.queries
         let repository = environment.repositoryProvider()
@@ -102,6 +117,11 @@ public final class ConflictResolverModel {
             return
         }
         operation = RepositoryOperationDetector.detect(repositoryPath: repositoryPath)
+        let marker = RepositoryOperationDetector.marker(repositoryPath: repositoryPath)
+        if operationMarker != nil, operationMarker != marker {
+            forgetMergeState()
+        }
+        operationMarker = marker
         if let operation {
             let reader = ConflictContextReader(queries: queries)
             let context = await reader.read(repositoryPath: repositoryPath, operation: operation, currentBranch: repository?.currentBranch ?? "HEAD")
@@ -158,7 +178,7 @@ public final class ConflictResolverModel {
     }
 
     public func applyCurrentFile() async {
-        guard let entry = selectedEntry, let session, let repository = environment.repositoryProvider() else { return }
+        guard !isLoading, let entry = selectedEntry, let session, let repository = environment.repositoryProvider() else { return }
         await perform { await self.environment.service.applyResult(session.resultText, file: entry.file, in: repository) }
     }
 
@@ -178,7 +198,7 @@ public final class ConflictResolverModel {
     }
 
     public func resolveWholeFile(_ choice: ConflictFileChoice) async {
-        guard let entry = selectedEntry, let repository = environment.repositoryProvider() else { return }
+        guard !isLoading, let entry = selectedEntry, let repository = environment.repositoryProvider() else { return }
         await perform { await self.environment.service.resolveWholeFile(choice, file: entry.file, in: repository) }
     }
 
@@ -191,6 +211,7 @@ public final class ConflictResolverModel {
         forgetMergeState()
         await load()
         isWorking = false
+        await reloadIfRequested()
     }
 
     private func forgetMergeState() {
@@ -220,5 +241,6 @@ public final class ConflictResolverModel {
             }
         }
         isWorking = false
+        await reloadIfRequested()
     }
 }

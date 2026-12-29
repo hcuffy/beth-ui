@@ -1,7 +1,7 @@
 import Foundation
 
 let maximumParameters = 3
-let systemRequirementNames: Set<String> = ["urlSession"]
+let systemRequirementNames: Set<String> = ["urlSession", "sizeThatFits", "placeSubviews"]
 let declaration = try NSRegularExpression(pattern: #"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?=[<(])"#)
 
 func parameterCount(in text: [Character], from start: Int) -> Int? {

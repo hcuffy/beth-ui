@@ -54,7 +54,7 @@ struct ProjectDetailView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         if repository.isDirty {
-                            ChangedFilesBadge(text: "\(repository.changedFileCount) changed files", count: repository.changedFileCount)
+                            ChangedFilesBadge(text: CountPhrase.changedFiles(repository.changedFileCount), count: repository.changedFileCount)
                         } else {
                             Text("Clean")
                                 .foregroundStyle(.secondary)

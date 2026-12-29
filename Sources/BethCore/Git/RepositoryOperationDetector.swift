@@ -5,6 +5,13 @@ public enum RepositoryOperationDetector {
         ProjectScanner.gitDirectory(forRepositoryAt: path)
     }
 
+    public static func marker(repositoryPath: String) -> String? {
+        guard let directory = gitDirectory(forRepositoryAt: repositoryPath), let operation = detect(gitDirectory: directory) else { return nil }
+        let heads = ["MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
+            .compactMap { try? String(contentsOfFile: directory + "/" + $0, encoding: .utf8) }
+        return operation.commandName + " " + heads.joined()
+    }
+
     public static func detect(repositoryPath: String) -> RepositoryOperation? {
         gitDirectory(forRepositoryAt: repositoryPath).flatMap { detect(gitDirectory: $0) }
     }

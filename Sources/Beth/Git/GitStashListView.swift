@@ -25,8 +25,11 @@ struct GitStashListView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer()
-                        Button("Apply") { Task { await store.run(.stashApply(index: entry.index), in: repository) } }
-                        Button("Pop") { Task { await store.run(.stashPop(index: entry.index), in: repository) } }
+                        Group {
+                            Button("Apply") { Task { await store.run(.stashApply(index: entry.index), in: repository) } }
+                            Button("Pop") { Task { await store.run(.stashPop(index: entry.index), in: repository) } }
+                        }
+                        .disabled(store.isOperationInProgress(in: repository))
                         Button("Drop", role: .destructive) { entryToDrop = entry }
                     }
                     .controlSize(.small)

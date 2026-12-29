@@ -1,3 +1,4 @@
+import BethCore
 import SwiftUI
 
 struct ChangedFilesBadge: View {
@@ -10,6 +11,6 @@ struct ChangedFilesBadge: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .background(Color.orange.opacity(0.2), in: .capsule)
-            .accessibilityLabel("\(count) changed files")
+            .accessibilityLabel(CountPhrase.changedFiles(count))
     }
 }

@@ -19,6 +19,7 @@ struct GitReportView: View {
                 case .failed(let failure):
                     Label("\(report.title) failed", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
+                    Text(failure.summary)
                     ScrollView {
                         Text(failure.message)
                             .font(.callout.monospaced())

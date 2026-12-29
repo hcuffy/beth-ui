@@ -45,7 +45,7 @@ struct PushConfirmSheet: View {
             if preview.commits.isEmpty {
                 Text("There are no new commits to push to \(preview.destination).")
             } else {
-                Text("\(preview.aheadCount) commit(s) will be pushed to \(preview.destination):")
+                Text("\(CountPhrase.commits(preview.aheadCount)) will be pushed to \(preview.destination):")
                 CommitListView(commits: preview.commits)
             }
             HStack {

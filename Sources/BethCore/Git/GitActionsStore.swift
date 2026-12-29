@@ -23,6 +23,13 @@ public final class GitActionsStore {
 
     public var isBusy: Bool { runningPath != nil }
 
+    public func isOperationInProgress(in repository: GitRepository) -> Bool {
+        if let details, details.path == repository.path {
+            return details.operation != nil
+        }
+        return repository.operation != nil
+    }
+
     public func run(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async {
         guard !isBusy else { return }
         runningPath = repository.path

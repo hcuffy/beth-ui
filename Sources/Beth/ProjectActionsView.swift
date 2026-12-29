@@ -26,7 +26,7 @@ struct ProjectActionsView: View {
     }
 
     private var buttons: some View {
-        HStack {
+        WrappingRow {
             Button("Open terminal here", systemImage: "terminal") {
                 opener.open(in: repository.path)
             }

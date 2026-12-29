@@ -139,7 +139,7 @@ public final class ProjectsStore {
     }
 
     public func refreshRepository(at path: String) async {
-        guard tracker.begin(path: path) else { return }
+        guard isInsideFolder(path), tracker.begin(path: path) else { return }
         let generation = folderGeneration
         repeat {
             let token = tracker.nextToken()
@@ -166,6 +166,15 @@ public final class ProjectsStore {
         watcher?.stop()
         watcher = nil
         changedPaths = []
+    }
+
+    private func isInsideFolder(_ path: String) -> Bool {
+        let standardized: (String) -> String = { URL(fileURLWithPath: $0).standardizedFileURL.path }
+        return [standardized, GitChangeMatcher.normalized].contains { form in
+            let folder = form(folderPath)
+            let candidate = form(path)
+            return candidate == folder || candidate.hasPrefix(folder + "/")
+        }
     }
 
     private var isFolderAllowed: Bool {
