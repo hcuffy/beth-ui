@@ -81,7 +81,7 @@ struct ConflictResolverWindow: View {
     private var applyWarning: String {
         var parts: [String] = []
         if model.unresolvedCount > 0 {
-            parts.append("\(model.unresolvedCount) conflict(s) are still open and keep the base text.")
+            parts.append(CountPhrase.openConflicts(model.unresolvedCount))
         }
         if model.resultHasMarkers {
             parts.append("The result still contains conflict markers (<<<<<<<, =======, >>>>>>>).")

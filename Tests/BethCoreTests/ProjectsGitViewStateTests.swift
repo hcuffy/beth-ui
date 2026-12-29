@@ -18,11 +18,24 @@ struct ProjectsGitViewTextTests {
         #expect(CountPhrase.commitsAhead(1) == "1 commit ahead")
         #expect(CountPhrase.commitsBehind(1) == "1 commit behind")
         #expect(CountPhrase.commitsBehind(0) == "0 commits behind")
+        #expect(CountPhrase.commits(1) == "1 commit")
+        #expect(CountPhrase.openConflicts(1) == "1 conflict is still open and keeps the base text.")
+        #expect(CountPhrase.openConflicts(2) == "2 conflicts are still open and keep the base text.")
     }
 
     @Test(arguments: [
         ("fatal: Not possible to fast-forward, aborting.", "Your branch and its upstream have diverged. Try Pull (rebase)."),
-        ("fatal: Could not read from remote repository.", "Git could not reach the remote. Check your network connection."),
+        ("fatal: Could not read from remote repository.", "Git could not use the remote. Check its address, your access and your network."),
+        (
+            "remote: Repository not found.\nfatal: unable to access 'x': The requested URL returned error: 404",
+            "Git could not find the remote repository. Check the remote address."
+        ),
+        (
+            "fatal: unable to access 'x': The requested URL returned error: 403",
+            "The remote refused access. Check that your account may use this repository."
+        ),
+        ("fatal: unable to access 'x': SSL certificate problem: expired", "Git could not verify the server's certificate."),
+        ("git did not finish within 30 seconds and was stopped.", "Git took too long and was stopped."),
         ("something unexpected", "Git reported an error."),
     ])
     func failuresCarryAPlainSummary(message: String, summary: String) {

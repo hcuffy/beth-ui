@@ -28,7 +28,9 @@ struct ResetConfirmSheet: View {
             } else if model.isHard {
                 hardWarning
             } else {
-                Text("The \(model.impact.leavingCommits.count) commit(s) after the target become staged changes. Nothing is lost.")
+                Text(
+                    "Changes from \(CountPhrase.commits(model.impact.leavingCommits.count)) after the target are kept as staged changes. Nothing is lost."
+                )
                 if !model.impact.leavingCommits.isEmpty {
                     CommitListView(commits: model.impact.leavingCommits)
                 }

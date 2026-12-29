@@ -1,12 +1,19 @@
 extension GitActionFailure {
     private static let summaries: [(markers: [String], text: String)] = [
-        (["did not finish within"], "Git took too long and was stopped. Check your network connection."),
+        (["did not finish within"], "Git took too long and was stopped."),
         (
-            [
-                "could not resolve host", "unable to access", "connection timed out", "connection refused", "network is unreachable",
-                "could not read from remote repository",
-            ],
+            ["repository not found", "fatal: repository '", "returned error: 404", "does not appear to be a git repository"],
+            "Git could not find the remote repository. Check the remote address."
+        ),
+        (["returned error: 403"], "The remote refused access. Check that your account may use this repository."),
+        (["ssl certificate", "server certificate"], "Git could not verify the server's certificate."),
+        (
+            ["could not resolve host", "connection timed out", "connection refused", "network is unreachable"],
             "Git could not reach the remote. Check your network connection."
+        ),
+        (
+            ["unable to access", "could not read from remote repository"],
+            "Git could not use the remote. Check its address, your access and your network."
         ),
         (["not possible to fast-forward"], "Your branch and its upstream have diverged. Try Pull (rebase)."),
         (["no tracking information"], "This branch has no upstream to pull from."),

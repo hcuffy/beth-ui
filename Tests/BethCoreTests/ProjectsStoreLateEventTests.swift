@@ -5,6 +5,27 @@ import Testing
 
 @MainActor
 struct ProjectsStoreLateEventTests {
+    @Test func aSymlinkedProjectStillRefreshes() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("beth-link-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let real = base.appendingPathComponent("elsewhere/real")
+        let projects = base.appendingPathComponent("projects")
+        try FileManager.default.createDirectory(at: real.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: projects.appendingPathComponent("linked"), withDestinationURL: real)
+        let log = RequestLog()
+        let runner = FakeCommandRunner { request in
+            log.record(request)
+            return CommandResult(standardOutput: "")
+        }
+        let store = ProjectsStore(scanner: ProjectScanner(runner: runner), folderPath: projects.path)
+        await store.refresh()
+        let linked = try #require(store.repositories.first?.path)
+        let before = log.requests.count
+        await store.refreshRepository(at: linked)
+        #expect(log.requests.count > before)
+    }
+
     @Test func lateEventsForTheOldFolderDoNotBringOldProjectsBack() async throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("beth-late-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: base) }

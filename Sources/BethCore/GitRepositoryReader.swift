@@ -39,7 +39,8 @@ public struct GitRepositoryReader: Sendable {
                 branches: GitOutputParser.sortedBranches(GitOutputParser.parseBranches(outputs.branches)),
                 worktrees: GitOutputParser.parseWorktrees(outputs.worktrees)
             )
-            return GitRepository(path: path, status: GitOutputParser.parseStatus(outputs.status), listings: listings).withTrust(trust)
+            let repository = GitRepository(path: path, status: GitOutputParser.parseStatus(outputs.status), listings: listings)
+            return repository.withTrust(trust).withOperation(RepositoryOperationDetector.detect(repositoryPath: path))
         } catch {
             return GitRepository(path: path, errorMessage: Self.message(for: error))
         }

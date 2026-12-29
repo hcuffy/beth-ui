@@ -245,7 +245,7 @@ Git actions, once the repository is approved:
 
 Before a pull, a stash apply or pop, starting a branch, Continue or Abort, Beth also checks every other repository inside the project folder, including ignored and untracked ones. If one has settings or hooks that can run a program, Beth does nothing and names it. Approving the project does not cover it: remove it, or run the action in a terminal if you trust it. In a very large folder with many untracked files this check can fail, and then Beth does nothing.
 
-While a merge, rebase, cherry-pick or revert is in progress, Pull, Pull with rebase and Stash are off. When a git action fails, Beth says in plain words what went wrong and shows git's own output below. If the network drops, check the project: if a rebase stopped halfway, its banner offers Continue and Abort.
+While a merge, rebase, cherry-pick or revert is in progress, Pull, Pull with rebase, Stash and applying or popping a stash are off. When a git action fails, Beth says in plain words what went wrong and shows git's own output below. If the network drops, check the project: if a rebase stopped halfway, its banner offers Continue and Abort.
 
 Pull never sets uncommitted changes aside by itself, even if your git settings ask for it (`autoStash`). A pull that would overwrite your changes stops, and Pull with rebase stops whenever you have uncommitted changes. Commit or stash them first.
 

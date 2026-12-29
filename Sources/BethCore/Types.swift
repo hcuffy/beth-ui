@@ -76,6 +76,7 @@ public struct GitRepository: Sendable, Equatable, Identifiable {
     public let worktrees: [GitWorktree]
     public let errorMessage: String?
     public private(set) var trust: RepositoryTrust
+    public private(set) var operation: RepositoryOperation?
 
     public var id: String { path }
     public var isDirty: Bool { changedFileCount > 0 }
@@ -117,6 +118,12 @@ public struct GitRepository: Sendable, Equatable, Identifiable {
         self.worktrees = []
         self.errorMessage = errorMessage
         self.trust = .trusted
+    }
+
+    public func withOperation(_ operation: RepositoryOperation?) -> GitRepository {
+        var copy = self
+        copy.operation = operation
+        return copy
     }
 
     public func withTrust(_ trust: RepositoryTrust) -> GitRepository {

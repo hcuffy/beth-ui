@@ -27,7 +27,7 @@ public final class GitActionsStore {
         if let details, details.path == repository.path {
             return details.operation != nil
         }
-        return RepositoryOperationDetector.detect(repositoryPath: repository.path) != nil
+        return repository.operation != nil
     }
 
     public func run(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async {

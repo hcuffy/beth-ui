@@ -69,6 +69,7 @@ public final class ConflictResolverModel {
     @ObservationIgnored let environment: ConflictResolverEnvironment
     @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored private var operationMarker: String?
+    @ObservationIgnored private var needsReload = false
 
     public init(repositoryPath: String, environment: ConflictResolverEnvironment) {
         self.repositoryPath = repositoryPath
@@ -87,11 +88,23 @@ public final class ConflictResolverModel {
     public var resultHasMarkers: Bool { session.map { ConflictMarkers.containsMarkers(in: $0.resultText) } ?? false }
 
     public func reload() async {
-        guard !isLoading, !isWorking else { return }
-        await load()
+        needsReload = true
+        await reloadIfRequested()
     }
 
     public func load() async {
+        repeat {
+            needsReload = false
+            await readConflicts()
+        } while needsReload
+    }
+
+    private func reloadIfRequested() async {
+        guard needsReload, !isLoading, !isWorking else { return }
+        await load()
+    }
+
+    private func readConflicts() async {
         isLoading = true
         let queries = environment.service.queries
         let repository = environment.repositoryProvider()
@@ -198,6 +211,7 @@ public final class ConflictResolverModel {
         forgetMergeState()
         await load()
         isWorking = false
+        await reloadIfRequested()
     }
 
     private func forgetMergeState() {
@@ -227,5 +241,6 @@ public final class ConflictResolverModel {
             }
         }
         isWorking = false
+        await reloadIfRequested()
     }
 }

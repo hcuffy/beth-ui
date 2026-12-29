@@ -55,6 +55,18 @@ struct ProjectsGitViewRepositoryTests {
         #expect(!actions.isOperationInProgress(in: repository))
     }
 
+    @Test func theRowMenuKnowsAboutAnOperationFromTheScanAlone() async throws {
+        let workspace = try GitTestWorkspace()
+        defer { workspace.cleanup() }
+        let path = try await workspace.makeRepository("work")
+        try await workspace.makeConflict("file.txt", in: path)
+        let scanned = await workspace.repositoryModel(at: path)
+        #expect(scanned.operation == .merge)
+        try await workspace.git(["merge", "--abort"], in: path)
+        #expect(store(startsRebase: false).isOperationInProgress(in: scanned))
+        #expect(await workspace.repositoryModel(at: path).operation == nil)
+    }
+
     @Test func networkLossDuringPullRebaseLeavesTheRepositoryUntouched() async throws {
         let workspace = try GitTestWorkspace()
         defer { workspace.cleanup() }
@@ -82,7 +94,7 @@ struct ProjectsGitViewRepositoryTests {
             Issue.record("expected a failure")
             return
         }
-        #expect(failure.summary == "Git took too long and was stopped. Check your network connection.")
+        #expect(failure.summary == "Git took too long and was stopped.")
         let rescanned = await workspace.repositoryModel(at: path)
         await actions.loadDetails(for: rescanned)
         #expect(actions.details?.operation == .rebase)

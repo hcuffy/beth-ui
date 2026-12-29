@@ -169,9 +169,12 @@ public final class ProjectsStore {
     }
 
     private func isInsideFolder(_ path: String) -> Bool {
-        let folder = GitChangeMatcher.normalized(folderPath)
-        let candidate = GitChangeMatcher.normalized(path)
-        return candidate == folder || candidate.hasPrefix(folder + "/")
+        let standardized: (String) -> String = { URL(fileURLWithPath: $0).standardizedFileURL.path }
+        return [standardized, GitChangeMatcher.normalized].contains { form in
+            let folder = form(folderPath)
+            let candidate = form(path)
+            return candidate == folder || candidate.hasPrefix(folder + "/")
+        }
     }
 
     private var isFolderAllowed: Bool {
