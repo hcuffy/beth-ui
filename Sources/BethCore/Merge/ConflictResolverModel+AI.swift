@@ -2,7 +2,7 @@ import Foundation
 
 extension ConflictResolverModel {
     public var isAiAvailable: Bool {
-        environment.settings.aiResolveEnabled && document?.isMergeable == true && unresolvedCount > 0
+        environment.settings.aiResolveEnabled && document?.isMergeable == true && !isSelectedResolved && unresolvedCount > 0
     }
 
     public func requestAiResolve() {
@@ -58,7 +58,7 @@ extension ConflictResolverModel {
         aiTask = nil
         switch result {
         case .success(let proposals):
-            if var target = sessions[file] {
+            if !entries.contains(where: { $0.file == file && $0.isResolved }), var target = sessions[file] {
                 target.setProposals(proposals)
                 sessions[file] = target
             }

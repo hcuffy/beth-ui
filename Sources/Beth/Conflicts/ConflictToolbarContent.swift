@@ -10,17 +10,18 @@ struct ConflictToolbarContent: ToolbarContent {
     let model: ConflictResolverModel
 
     private var isMergeable: Bool { model.document?.isMergeable == true }
+    private var isEditable: Bool { isMergeable && !model.isSessionLocked }
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Apply non-conflicting", systemImage: "wand.and.stars") { model.mutateSession { $0.applyNonConflicting() } }
-                .disabled(!isMergeable || (model.session?.pendingNonConflictingIndexes.isEmpty ?? true))
+                .disabled(!isEditable || (model.session?.pendingNonConflictingIndexes.isEmpty ?? true))
                 .tooltip("Apply all non-conflicting changes")
             Button("Accept Left", systemImage: "arrow.right.to.line") { model.mutateSession { $0.acceptWholeFile(.ours) } }
-                .disabled(!isMergeable)
+                .disabled(!isEditable)
                 .tooltip("Use the left side for the whole file")
             Button("Accept Right", systemImage: "arrow.left.to.line") { model.mutateSession { $0.acceptWholeFile(.theirs) } }
-                .disabled(!isMergeable)
+                .disabled(!isEditable)
                 .tooltip("Use the right side for the whole file")
         }
         ToolbarItemGroup(placement: .primaryAction) {
@@ -39,7 +40,7 @@ struct ConflictToolbarContent: ToolbarContent {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.mutateSession { $0.undo() } }
-                .disabled(!(model.session?.canUndo ?? false))
+                .disabled(!isEditable || !(model.session?.canUndo ?? false))
                 .tooltip("Undo the last resolution")
             aiControls
         }
@@ -78,6 +79,7 @@ struct ConflictToolbarContent: ToolbarContent {
         }
         if let session = model.session, !session.proposals.isEmpty {
             Button("Accept all AI proposals") { model.mutateSession { $0.acceptAllProposals() } }
+                .disabled(!isEditable)
         }
     }
 }

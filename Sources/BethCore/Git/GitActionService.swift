@@ -20,6 +20,9 @@ public struct GitActionService: Sendable {
         if let refusal = Self.refusal(for: repository) {
             return .refused(refusal)
         }
+        if case .abortOperation = action, confirmation != .abort {
+            return .refused("Confirm the abort first. Nothing was changed.")
+        }
         if action.isPush {
             return await performPush(action, in: repository, confirmed: confirmation?.pushTarget)
         }
@@ -130,7 +133,7 @@ public struct GitActionService: Sendable {
         return result.standardOutput
     }
 
-    public func run(_ arguments: [String], path: String, timeout: TimeInterval = GitActionTimeout.local) async -> GitActionOutcome {
+    func run(_ arguments: [String], path: String, timeout: TimeInterval = GitActionTimeout.local) async -> GitActionOutcome {
         if let refusal = await writeRefusal(path: path) {
             return .refused(refusal)
         }

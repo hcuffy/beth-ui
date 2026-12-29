@@ -9,6 +9,7 @@ public final class GitActionsStore {
     public private(set) var report: GitActionReport?
     public private(set) var details: GitRepositoryDetails?
     public var sheet: GitSheet?
+    public private(set) var conflictRequests: [String: Int] = [:]
 
     @ObservationIgnored public let service: GitActionService
     @ObservationIgnored public let queries: GitRepositoryQueries
@@ -43,6 +44,10 @@ public final class GitActionsStore {
     public func confirmReset(_ model: GitResetModel, in repository: GitRepository) async {
         guard let snapshot = model.snapshot else { return }
         await run(model.action, in: repository, confirmation: .reset(snapshot))
+    }
+
+    public func confirmAbort(_ request: GitAbortRequest, in repository: GitRepository) async {
+        await run(.abortOperation(request.operation), in: repository, confirmation: .abort)
     }
 
     public func clearReport() {
@@ -95,6 +100,15 @@ public final class GitActionsStore {
     public func presentReset(for repository: GitRepository, isHard: Bool) {
         guard !isBusy else { return }
         sheet = .reset(GitResetRequest(path: repository.path, isHard: isHard))
+    }
+
+    public func presentAbort(_ operation: RepositoryOperation, for repository: GitRepository) {
+        guard !isBusy else { return }
+        sheet = .abort(GitAbortRequest(path: repository.path, operation: operation))
+    }
+
+    public func requestConflicts(for repository: GitRepository) {
+        conflictRequests[repository.path, default: 0] += 1
     }
 
     public func presentStash(for repository: GitRepository) {

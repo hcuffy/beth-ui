@@ -31,7 +31,9 @@ struct GitWriteTrustTests {
             .addWorktree(WorktreeRequest(branch: "c", path: workspace.directory("tree"), defaultBranch: "main")),
         ]
         for action in actions {
-            guard case .refused = await service.perform(action, in: repository) else { throw GitTestError(message: "\(action) ran") }
+            guard case .refused = await service.perform(action, in: repository, confirmation: .abort) else {
+                throw GitTestError(message: "\(action) ran")
+            }
         }
         guard case .refused = await service.run(["add", "--", "a.txt"], path: path) else { throw GitTestError(message: "add ran") }
         #expect(log.subcommands.allSatisfy { ["config", "rev-parse", "ls-files"].contains($0) })

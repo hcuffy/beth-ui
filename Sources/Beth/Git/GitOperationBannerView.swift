@@ -16,7 +16,7 @@ struct GitOperationBannerView: View {
                     Button("Continue") { Task { await store.run(.continueOperation(operation), in: repository) } }
                         .disabled(!details.unmerged.isEmpty || store.isBusy)
                         .tooltip(details.unmerged.isEmpty ? "Continue \(operation.commandName)" : "Resolve the conflicts first")
-                    Button("Abort", role: .destructive) { Task { await store.run(.abortOperation(operation), in: repository) } }
+                    Button("Abort", role: .destructive) { store.presentAbort(operation, for: repository) }
                         .disabled(store.isBusy)
                 }
                 if !details.unmerged.isEmpty {
@@ -29,8 +29,11 @@ struct GitOperationBannerView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
-                            Button("Resolve…") { openWindow(value: ConflictWindowRequest(repositoryPath: repository.path)) }
-                                .controlSize(.small)
+                            Button("Resolve…") {
+                                store.requestConflicts(for: repository)
+                                openWindow(value: ConflictWindowRequest(repositoryPath: repository.path))
+                            }
+                            .controlSize(.small)
                         }
                     }
                 }

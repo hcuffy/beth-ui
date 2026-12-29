@@ -1219,3 +1219,11 @@ Voice control mode, step 5 of 5.
 - CI sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. `swift test --num-workers` only applies to XCTest. The test deadlines stay as they are.
 - The variable is experimental. If a toolchain drops it, the tests still run, without the cap.
 - `InstanceLock.release` unlocks before it closes. A child that is between fork and exec holds a copy of the descriptor, so closing alone could leave the lock held.
+
+## B124: Protect conflict resolution work
+
+- "Abort" in the operation banner opens a confirmation sheet. Cancel is its default button, and a hidden cancel button lets Esc close it.
+- `GitActionService.perform` refuses an abort that does not carry `GitConfirmation.abort`. `GitActionService.run`, which takes raw git arguments, is internal to `BethCore`, so the app cannot go around that check.
+- A file marked resolved is read-only in the conflict window. `mutateSession` ignores it, AI resolve is off for it, and its controls are disabled. Applying drops its AI proposals, and an AI answer that arrives later is dropped too.
+- While an action runs in the conflict window, `mutateSession` ignores changes, so nothing on screen differs from what is being written.
+- "Resolve…" makes an open conflict window read the conflicts again, unless it is already loading or writing. A file that was resolved and conflicts again starts with a new session and asks before applying.

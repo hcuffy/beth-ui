@@ -147,6 +147,10 @@ public struct MergeSession: Sendable, Equatable {
         }
     }
 
+    public mutating func clearProposals() {
+        proposals = [:]
+    }
+
     public mutating func acceptProposal(_ index: Int) {
         guard let proposal = proposals[index] else { return }
         recordUndo()

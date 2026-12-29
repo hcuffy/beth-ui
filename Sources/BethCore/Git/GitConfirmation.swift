@@ -3,6 +3,7 @@ import Foundation
 public enum GitConfirmation: Sendable, Equatable {
     case push(GitPushTarget)
     case reset(GitResetSnapshot)
+    case abort
 
     public var pushTarget: GitPushTarget? {
         if case .push(let target) = self { return target }

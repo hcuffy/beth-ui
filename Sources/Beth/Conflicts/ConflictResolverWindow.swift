@@ -11,10 +11,14 @@ struct ConflictWindowDependencies {
 struct ConflictResolverWindow: View {
     @State private var model: ConflictResolverModel
     @State private var isConfirmingApply = false
+    private let gitActions: GitActionsStore
+    private let path: String
 
     init(request: ConflictWindowRequest, dependencies: ConflictWindowDependencies) {
         let store = dependencies.projectsStore
         let path = request.repositoryPath
+        self.path = path
+        gitActions = dependencies.gitActions
         let environment = ConflictResolverEnvironment(
             service: ConflictResolverService(actions: dependencies.gitActions.service, queries: dependencies.gitActions.queries),
             settings: dependencies.settings,
@@ -40,6 +44,7 @@ struct ConflictResolverWindow: View {
         .navigationTitle("Resolve Conflicts")
         .toolbar { ConflictToolbarContent(model: model) }
         .task { await model.load() }
+        .onChange(of: gitActions.conflictRequests[path]) { Task { await model.reload() } }
         .alert(
             "Send to Claude?",
             isPresented: Binding(get: { model.aiConfirmation != nil }, set: { if !$0 { model.cancelAiConfirmation() } })

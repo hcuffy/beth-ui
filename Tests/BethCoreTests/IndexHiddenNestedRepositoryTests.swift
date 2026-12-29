@@ -22,7 +22,7 @@ struct IndexHiddenNestedRepositoryTests {
     private func outcome(_ action: GitAction, _ workspace: GitTestWorkspace, in path: String) async throws -> GitActionOutcome {
         let service = try await workspace.approvedService(for: path)
         let repository = await workspace.riskReader().read(path: path).withTrust(.approved)
-        return await service.perform(action, in: repository)
+        return await service.perform(action, in: repository, confirmation: .abort)
     }
 
     private func refusal(_ workspace: GitTestWorkspace, in path: String) async -> String {

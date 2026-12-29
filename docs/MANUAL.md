@@ -251,7 +251,7 @@ You can also use these git actions from the right-click menu on a project in the
 
 Beth will not force-push, and it will not push certain branches. By default those protected branches are `main`, `master`, `trunk` and `develop`, plus the remote's default branch. You can edit the list in Settings → Workspace. Open a pull request instead of pushing those branches. Push always sends only the current branch to its upstream branch on the upstream's remote, whatever your git push settings say. A branch with no upstream uses Push to origin: it pushes to the remote of the branch's upstream, or the only remote, or `origin`. Protected branches stay blocked on every remote. Before pushing, Beth shows the exact target, such as `origin/my-branch`. If the branch, target or the remote's push address changes before you confirm, nothing is pushed.
 
-If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back.
+If a pull or rebase stops because of conflicts, a banner appears on the project. Use Resolve… to open the conflict window, or Abort to give up and go back. Abort works for a merge, rebase, cherry-pick or revert, and asks first: your manual edits and resolved files from it are lost, and this cannot be undone. Return and Esc both choose Cancel.
 
 Before Continue, Beth reads the files git keeps for the unfinished operation. It continues only plain "pick", "drop" and, for cherry-pick and revert, "revert" steps. If there is any other step, such as "exec", "reword", "edit" or "squash", a chosen merge strategy, a revert or cherry-pick of a merge commit, or a file Beth does not know, it does nothing and asks you to finish in a terminal if you trust the repository.
 
@@ -274,6 +274,8 @@ Some conflicts only let you pick one side for the whole file:
 - Files that are not UTF-8 text, binary files and files larger than 2 MB.
 
 If git cannot read a file, Beth shows an error and offers no choices. If the conflict changed outside Beth since the window opened, for example because you aborted the merge in a terminal, Beth changes nothing and loads the conflicts again.
+
+Once a file is applied, it is marked resolved. You can still look at it, but you cannot change it in this window. If the same file conflicts again, click Resolve… on the banner to read it fresh.
 
 There is an optional "AI resolve" button. It is off by default. Turn it on in Settings → Models if you want Claude to suggest resolutions. Beth will always show you what it is about to send and ask before it sends anything.
 
@@ -781,7 +783,7 @@ Beth always keeps: your tokens and other Keychain items (the `beth.vault` item d
 
 **I cannot push my branch.** If the branch is protected (`main`, `master`, `trunk`, `develop`, or another name you added), Beth refuses the push. Open a pull request instead. If git itself reports an authentication error, that is your GitHub or GitLab login, not Beth.
 
-**A pull or rebase is stuck.** Open the project. Use Resolve… if there are conflicted files, or Abort to return to the previous state.
+**A pull or rebase is stuck.** Open the project. Use Resolve… if there are conflicted files, or Abort to return to the previous state. Abort discards your edits and resolved files, and asks you first.
 
 **Agent status looks late or wrong.** Install Beth's hooks in Settings → Agents for each Claude config folder. Also check that notifications are allowed if you expected an alert.
 

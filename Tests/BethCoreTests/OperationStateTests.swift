@@ -31,7 +31,7 @@ struct OperationStateTests {
 
     private func perform(_ action: GitAction, _ workspace: GitTestWorkspace, in path: String) async -> GitActionOutcome {
         let repository = await workspace.riskReader().read(path: path)
-        return await workspace.service.perform(action, in: repository)
+        return await workspace.service.perform(action, in: repository, confirmation: .abort)
     }
 
     private func isRefused(_ outcome: GitActionOutcome) -> Bool {
@@ -188,7 +188,7 @@ struct OperationStateTests {
         }
         try? FileManager.default.removeItem(atPath: marker)
         let repository = await workspace.riskReader().read(path: path)
-        _ = await service.perform(action, in: repository)
+        _ = await service.perform(action, in: repository, confirmation: .abort)
         #expect(!FileManager.default.fileExists(atPath: marker))
     }
 }
