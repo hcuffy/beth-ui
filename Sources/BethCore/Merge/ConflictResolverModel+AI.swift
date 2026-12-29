@@ -2,7 +2,7 @@ import Foundation
 
 extension ConflictResolverModel {
     public var isAiAvailable: Bool {
-        environment.settings.aiResolveEnabled && document?.isMergeable == true && unresolvedCount > 0
+        environment.settings.aiResolveEnabled && document?.isMergeable == true && !isSelectedResolved && unresolvedCount > 0
     }
 
     public func requestAiResolve() {

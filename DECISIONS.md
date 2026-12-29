@@ -1219,3 +1219,8 @@ Voice control mode, step 5 of 5.
 - CI sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. `swift test --num-workers` only applies to XCTest. The test deadlines stay as they are.
 - The variable is experimental. If a toolchain drops it, the tests still run, without the cap.
 - `InstanceLock.release` unlocks before it closes. A child that is between fork and exec holds a copy of the descriptor, so closing alone could leave the lock held.
+
+## B124: Protect conflict resolution work
+
+- "Abort" in the operation banner opens a confirmation sheet. Cancel is its default button, so Return never aborts. `GitActionsStore.run` ignores an abort that does not carry `GitConfirmation.abort`, so no other caller can abort by accident.
+- A file marked resolved is read-only in the conflict window. `mutateSession` ignores it, AI resolve is off for it, and its controls are disabled. Its result is already written and staged, so a later change on screen would never reach the file.

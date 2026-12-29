@@ -8,6 +8,10 @@ struct GitSheetHost: View {
 
     var body: some View {
         switch sheet {
+        case .abort(let request):
+            if let repository = repository(at: request.path) {
+                AbortConfirmSheet(request: request, repository: repository, store: store)
+            }
         case .push(let preview):
             if let repository = repository(at: preview.path) {
                 PushConfirmSheet(preview: preview, repository: repository, store: store)

@@ -29,7 +29,7 @@ struct ConflictWholeFileView: View {
                     action("Use theirs: \(model.labels.theirs)", .useTheirs)
                 }
             }
-            .disabled(model.isWorking)
+            .disabled(model.isWorking || model.isSelectedResolved)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

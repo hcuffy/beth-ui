@@ -79,6 +79,7 @@ public final class ConflictResolverModel {
     public var document: ConflictDocument? { selectedEntry?.document }
     public var allResolved: Bool { !entries.isEmpty && entries.allSatisfy { $0.isResolved } }
     public var canFinish: Bool { allResolved && operation != nil }
+    public var isSelectedResolved: Bool { selectedEntry?.isResolved == true }
     public var unresolvedCount: Int { session?.unresolvedConflictCount ?? 0 }
     public var resultHasMarkers: Bool { session.map { ConflictMarkers.containsMarkers(in: $0.resultText) } ?? false }
 
@@ -127,7 +128,7 @@ public final class ConflictResolverModel {
     }
 
     public func mutateSession(_ change: (inout MergeSession) -> Void) {
-        guard let file = selectedEntry?.file, var current = sessions[file] else { return }
+        guard !isSelectedResolved, let file = selectedEntry?.file, var current = sessions[file] else { return }
         change(&current)
         sessions[file] = current
     }

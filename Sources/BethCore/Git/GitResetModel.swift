@@ -39,15 +39,11 @@ public final class GitResetModel {
             return
         }
         commits = await queries.recentCommits(path: path)
-        guard !commits.isEmpty else {
+        guard let latest = commits.first else {
             fail("Beth could not read the commits of this repository, so it cannot reset.")
             return
         }
-        if let second = commits.dropFirst().first ?? commits.first {
-            target = second.hash
-        } else {
-            await loadImpact()
-        }
+        target = (commits.dropFirst().first ?? latest).hash
     }
 
     public func loadImpact() async {

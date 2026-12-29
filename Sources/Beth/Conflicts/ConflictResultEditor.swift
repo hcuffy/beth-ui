@@ -13,6 +13,7 @@ final class ForwardingScrollView: NSScrollView {
 
 struct ConflictResultEditor: NSViewRepresentable {
     @Binding var text: String
+    let isEditable: Bool
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -44,13 +45,16 @@ struct ConflictResultEditor: NSViewRepresentable {
         textView.textContainer?.containerSize = NSSize(width: 100_000, height: CGFloat.greatestFiniteMagnitude)
         textView.autoresizingMask = [.width, .height]
         textView.string = text
+        textView.isEditable = isEditable
         textView.delegate = context.coordinator
         scrollView.documentView = textView
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let textView = scrollView.documentView as? NSTextView, textView.string != text else { return }
+        guard let textView = scrollView.documentView as? NSTextView else { return }
+        textView.isEditable = isEditable
+        guard textView.string != text else { return }
         textView.string = text
     }
 

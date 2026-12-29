@@ -23,6 +23,7 @@ public final class GitActionsStore {
     public var isBusy: Bool { runningPath != nil }
 
     public func run(_ action: GitAction, in repository: GitRepository, confirmation: GitConfirmation? = nil) async {
+        if case .abortOperation = action, confirmation != .abort { return }
         guard !isBusy else { return }
         runningPath = repository.path
         let title = action.title(for: confirmation?.pushTarget)
@@ -43,6 +44,10 @@ public final class GitActionsStore {
     public func confirmReset(_ model: GitResetModel, in repository: GitRepository) async {
         guard let snapshot = model.snapshot else { return }
         await run(model.action, in: repository, confirmation: .reset(snapshot))
+    }
+
+    public func confirmAbort(_ request: GitAbortRequest, in repository: GitRepository) async {
+        await run(.abortOperation(request.operation), in: repository, confirmation: .abort)
     }
 
     public func clearReport() {
@@ -95,6 +100,11 @@ public final class GitActionsStore {
     public func presentReset(for repository: GitRepository, isHard: Bool) {
         guard !isBusy else { return }
         sheet = .reset(GitResetRequest(path: repository.path, isHard: isHard))
+    }
+
+    public func presentAbort(_ operation: RepositoryOperation, for repository: GitRepository) {
+        guard !isBusy else { return }
+        sheet = .abort(GitAbortRequest(path: repository.path, operation: operation))
     }
 
     public func presentStash(for repository: GitRepository) {
