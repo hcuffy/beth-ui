@@ -1232,6 +1232,6 @@ Voice control mode, step 5 of 5.
 
 - `responseTooLarge` is transient, not permanent. It replaces the old classification: one oversized answer says nothing about the next one, so a retry is allowed.
 - The 1 MiB limit applies to one message (a line, or the data of one server-sent event), not to all traffic of a connection. Unread stdio output is capped at 4 MiB, and notifications at 1 MiB, so a flooding server cannot grow memory without end.
-- A server `ping` is answered on stdio and HTTP. On stdio it is answered even when no request is waiting. All writes to a server go through one serial queue per process, and at most 8 replies wait, so a server that pings and never reads cannot grow that queue.
+- A server `ping` is answered on stdio and HTTP. On stdio it is answered even when no request is waiting. All writes to a server go through one serial queue per process, On both, at most 8 replies wait, so a server that floods pings cannot grow that queue or start unlimited requests. A stdio line that cannot be decoded is still passed on, so its request is matched by id.
 - "Connect" clears the MCP servers fault only when the feature is faulted, so repeated attempts count toward the breaker until a success. The automatic retry after a resume does not clear it.
 - Each connection attempt has its own identity. A newer attempt makes the older one stale, and the older one shuts its client down.

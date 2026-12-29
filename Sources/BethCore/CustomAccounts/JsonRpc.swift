@@ -110,6 +110,8 @@ public enum JsonRpc {
         return try encoder.encode(message)
     }
 
+    static let pendingPingReplyLimit = 8
+
     static func pingReply(to message: JsonValue) -> Data? {
         guard message["method"] == .string("ping"), let id = message["id"] else { return nil }
         return try? encode(JsonValue.object(["jsonrpc": .string("2.0"), "id": id, "result": .object([:])]))

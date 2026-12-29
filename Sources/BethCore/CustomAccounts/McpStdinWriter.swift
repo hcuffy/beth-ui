@@ -2,8 +2,6 @@ import Foundation
 import Synchronization
 
 final class McpStdinWriter: Sendable {
-    private static let pendingPingReplyLimit = 8
-
     private let handle: FileHandle
     private let queue = DispatchQueue(label: "io.github.hcuffy.beth.mcp-stdin")
     private let pendingPingReplies = Mutex(0)
@@ -20,7 +18,7 @@ final class McpStdinWriter: Sendable {
 
     func sendPingReply(_ reply: Data) {
         let hasRoom = pendingPingReplies.withLock { count -> Bool in
-            guard count < Self.pendingPingReplyLimit else { return false }
+            guard count < JsonRpc.pendingPingReplyLimit else { return false }
             count += 1
             return true
         }

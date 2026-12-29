@@ -98,6 +98,7 @@ public final class McpServersStore {
         currentAttempts[id] = attempt
         connectionAttempts[id, default: 0] += 1
         let client = await client(for: id, config: config, endpoint: endpoint)
+        guard currentAttempts[id] == attempt else { return }
         do {
             let summary = try await client.connect()
             let tools = try await client.listTools()
@@ -188,10 +189,11 @@ public final class McpServersStore {
 
     private func client(for id: UUID, config: CustomMcpConfig, endpoint: McpEndpoint) async -> any McpToolClient {
         if let existing = clients[id], configs[id] == config { return existing }
-        if let stale = clients.removeValue(forKey: id) { await stale.shutdown() }
+        let stale = clients[id]
         let created = dependencies.makeClient(endpoint)
         clients[id] = created
         configs[id] = config
+        await stale?.shutdown()
         return created
     }
 
@@ -199,6 +201,7 @@ public final class McpServersStore {
         states[id] = nil
         configs[id] = nil
         currentAttempts[id] = nil
+        connectionAttempts[id] = nil
         if !keepingResults { lastResults = lastResults.filter { !$0.key.hasPrefix(id.uuidString) } }
         if let client = clients.removeValue(forKey: id) { await client.shutdown() }
     }

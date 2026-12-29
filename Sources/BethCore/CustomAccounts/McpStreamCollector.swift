@@ -54,12 +54,12 @@ final class McpStreamCollector: Sendable {
     }
 
     private func enqueue(_ data: Data) {
-        guard let message = try? JSONDecoder().decode(JsonValue.self, from: data), let object = message.objectValue else { return }
-        if let reply = JsonRpc.pingReply(to: message) {
+        let message = try? JSONDecoder().decode(JsonValue.self, from: data)
+        if let message, let reply = JsonRpc.pingReply(to: message) {
             onPing(reply)
             return
         }
-        let line = Line(data: data, isNotification: object["method"] != nil)
+        let line = Line(data: data, isNotification: message?["method"] != nil)
         let admission = state.withLock { Self.admit(line, into: &$0) }
         switch admission {
         case .accepted: continuation.yield(line)

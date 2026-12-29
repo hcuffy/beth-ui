@@ -552,7 +552,7 @@ Some servers on the network need you to log in. The server then shows "Needs log
 
 A server with its own fixed access token does not need this. Some servers cannot be logged in to yet; Beth says so.
 
-A single answer from a server can be at most 1 MB. A bigger one fails that request only, and you can try again. A long session can send more than that in total. If you click Connect while a server is still connecting, Beth starts over.
+A single answer from a server can be at most 1 MB. A bigger one fails that request and ends the connection. Beth connects again on the next call, so anything the server remembered during that connection is lost. A long session can send more than that in total. If you click Connect while a server is still connecting, Beth starts over.
 
 ## Plugins
 

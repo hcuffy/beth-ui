@@ -9,6 +9,7 @@ actor McpHttpTransport: McpTransport {
     private var sessionId: String?
     private var hasInitialized = false
     private var isClosed = false
+    private var pendingPingReplies = 0
 
     init(spec: McpHttpSpec, configuration: URLSessionConfiguration, requestTimeout: TimeInterval = HardenedSession.requestTimeout) {
         self.spec = spec
@@ -162,6 +163,8 @@ actor McpHttpTransport: McpTransport {
     private func answer(_ event: ServerSentEvent?, id: Int) -> Data? {
         guard let data = event?.data.data(using: .utf8) else { return nil }
         if let message = try? JSONDecoder().decode(JsonValue.self, from: data), let reply = JsonRpc.pingReply(to: message) {
+            guard pendingPingReplies < JsonRpc.pendingPingReplyLimit else { return nil }
+            pendingPingReplies += 1
             Task { await self.post(reply) }
             return nil
         }
@@ -169,6 +172,7 @@ actor McpHttpTransport: McpTransport {
     }
 
     private func post(_ reply: Data) async {
+        defer { pendingPingReplies -= 1 }
         do {
             let (bytes, _) = try await perform(reply, token: try await currentToken())
             bytes.task.cancel()
