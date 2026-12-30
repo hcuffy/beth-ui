@@ -18,6 +18,13 @@ public enum HelperFormatter {
         return items.map { join([$0.source.displayName, $0.identifier, $0.title, $0.state]) }
     }
 
+    public static func taskResponse(_ items: [WorkItem], status: TaskListStatus) -> HelperResponse {
+        let problems = status.problems
+        if problems.isEmpty, status.hasRefreshed { return .success(tasks(items)) }
+        let error = problems.isEmpty ? "Tasks have not loaded yet." : problems.joined(separator: " ")
+        return HelperResponse(ok: false, lines: items.isEmpty ? nil : tasks(items), error: error)
+    }
+
     public static func slack(conversations: [SlackUnreadConversation], mentions: [SlackMention], showsPreview: Bool) -> [String] {
         var lines = conversations.map { conversation -> String in
             let sender = conversation.senderName.isEmpty ? conversation.title : conversation.senderName

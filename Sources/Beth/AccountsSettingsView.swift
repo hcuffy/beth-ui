@@ -2,7 +2,7 @@ import BethCore
 import SwiftUI
 
 struct AccountsSettingsView: View {
-    @Bindable var settings: AppSettings
+    let settings: AppSettings
     let secretStore: any SecretStore
     let customAccountsStore: CustomAccountsStore
     let tmetricStore: TMetricStore
@@ -20,12 +20,11 @@ struct AccountsSettingsView: View {
                             integration: integration, secretStore: secretStore, check: tokenRefresher.status(for: integration))
                     }
                     if integration == .gitlab {
-                        TextField("Base URL", text: $settings.gitlabBaseUrl)
-                            .textFieldStyle(.roundedBorder)
+                        BaseUrlField(title: "Base URL", source: .gitlab, settings: settings, tokenRefresher: tokenRefresher)
                     }
                     if integration == .github {
-                        TextField("Base URL (GitHub Enterprise: your server)", text: $settings.githubBaseUrl)
-                            .textFieldStyle(.roundedBorder)
+                        BaseUrlField(
+                            title: "Base URL (GitHub Enterprise: your server)", source: .github, settings: settings, tokenRefresher: tokenRefresher)
                     }
                 }
             }

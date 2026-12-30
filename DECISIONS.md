@@ -1242,3 +1242,11 @@ Voice control mode, step 5 of 5.
 - `ProjectsStore.refreshRepository` ignores paths outside the current projects folder, so a late file event or a window left open cannot bring back a project from the old folder.
 - Start task asks `writeRefusal` for the chosen repository when the sheet opens, because the scanned trust can be stale. The runner still checks again before each write.
 - The conflict window remembers which operation it loaded (`MERGE_HEAD`, `REBASE_HEAD` and the like). When that changes, it drops its files and merge sessions.
+
+## B127: Status and error messages say what is true
+
+- A GitHub or GitLab base URL is saved only when it is a valid https URL. A bad value saved by an older Beth gives a task client that throws `invalidBaseUrl`, so Tasks shows the URL error and not "not set up".
+- `beth tasks` waits for a running refresh, then fails when any task source failed. The items Beth still holds go to stdout and the errors to stderr.
+- A transcript is unreadable when it has damaged lines and no line that parses. It stays listed, so it is not lost silently, but it cannot be resumed.
+- Settings → Diagnostics shows "Off" or "Not set up" instead of "Running" for features with nothing to run. Fault and pause texts are unchanged.
+- A damaged `mcp-widgets.json` is never written to, so no backup copy is needed.

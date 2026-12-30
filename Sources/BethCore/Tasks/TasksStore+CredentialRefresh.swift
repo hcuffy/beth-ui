@@ -1,9 +1,13 @@
 extension TasksStore {
     public func refreshAfterCredentialChange() async {
+        await waitForRefresh()
+        await refresh()
+    }
+
+    func waitForRefresh() async {
         while isRefreshing {
             await withCheckedContinuation { refreshWaiters.append($0) }
         }
-        await refresh()
     }
 
     func resumeRefreshWaiters() {

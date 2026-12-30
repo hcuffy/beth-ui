@@ -11,7 +11,7 @@ struct FeatureFaultBanner: View {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
                 Text(verbatim: report.bannerText)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Retry") { Task { await actions.retry() } }
                     .tooltip("Try \(feature.title) again now")

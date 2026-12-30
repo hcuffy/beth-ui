@@ -10,8 +10,14 @@ public struct TranscriptParser: Sendable, Equatable {
     public init() {}
 
     public mutating func consume(line: Data) {
-        guard Self.isRelevant(line) else { return }
-        guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let type = object["type"] as? String else { return }
+        let isRelevant = Self.isRelevant(line)
+        guard isRelevant || !summary.hasRecords, !line.isEmpty else { return }
+        guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else {
+            summary.hasDamagedLines = true
+            return
+        }
+        summary.hasRecords = true
+        guard isRelevant, let type = object["type"] as? String else { return }
         switch type {
         case "custom-title":
             if let title = object["customTitle"] as? String, !title.isEmpty { summary.customTitle = title }
@@ -26,6 +32,10 @@ public struct TranscriptParser: Sendable, Equatable {
         default:
             break
         }
+    }
+
+    mutating func markDamaged() {
+        summary.hasDamagedLines = true
     }
 
     private static func isRelevant(_ line: Data) -> Bool {

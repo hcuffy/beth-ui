@@ -12,7 +12,9 @@ struct InboxListView: View {
         let entries = context.filteredList.entries
         VStack(spacing: 0) {
             filterField
-            InboxSourceNotice(status: context.status, openSettings: context.openAccountsSettings)
+            InboxSourceNotice(
+                line: context.status.noticeLine(isListEmpty: entries.isEmpty, filter: appModel.filters.inbox),
+                openSettings: context.openAccountsSettings)
             storageNotices
             McpPinnedSection(widgets: context.widgets, appModel: appModel)
             Group {
@@ -30,6 +32,7 @@ struct InboxListView: View {
         .onAppear {
             context.tasks.store.viewerAppeared()
             context.slack.store.viewerAppeared()
+            context.widgets.load()
             context.widgets.viewerAppeared(.inbox)
         }
         .onDisappear {
@@ -63,7 +66,8 @@ struct InboxListView: View {
     }
 
     private var storageNotices: some View {
-        ForEach([context.store.storageProblem, context.localTasks.storageProblem].compactMap(\.self), id: \.self) { problem in
+        ForEach(context.widgets.inboxNotices(beside: [context.store.storageProblem, context.localTasks.storageProblem]).lines, id: \.self) {
+            problem in
             Label(problem, systemImage: "exclamationmark.triangle.fill")
                 .font(.callout)
                 .textSelection(.enabled)

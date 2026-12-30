@@ -21,10 +21,18 @@ public struct TaskClientFactory {
             return LinearClient(token: token, transport: transport)
         case .github:
             let configuration = CodeHostConfiguration(baseUrl: settings.githubBaseUrl, token: token, transport: transport)
-            return try? GitHubClient(configuration: configuration)
+            do {
+                return try GitHubClient(configuration: configuration)
+            } catch {
+                return UnavailableTaskClient(source: source, error: error)
+            }
         case .gitlab:
             let configuration = CodeHostConfiguration(baseUrl: settings.gitlabBaseUrl, token: token, transport: transport)
-            return try? GitLabClient(configuration: configuration)
+            do {
+                return try GitLabClient(configuration: configuration)
+            } catch {
+                return UnavailableTaskClient(source: source, error: error)
+            }
         }
     }
 

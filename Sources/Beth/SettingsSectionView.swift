@@ -16,6 +16,8 @@ struct SettingsServices {
     let focusCoordinator: FocusCoordinator
     let updateStore: UpdateStore
     let tokenRefresher: TokenRefresher
+    let connectionStatus: ConnectionStatus
+    let mcpWidgets: McpWidgetsStore
 }
 
 struct SettingsTabListView: View {
@@ -38,6 +40,17 @@ struct SettingsDetailView: View {
         content
             .navigationTitle(tab.title)
             .id(tab)
+    }
+
+    private var featureSetupFacts: FeatureSetupFacts {
+        var facts = FeatureSetupFacts(services: services.connectionStatus.services)
+        facts.isConnectorEnabled = services.connectorHost.settings.isEnabled
+        facts.isVoiceEnabled = services.settings.voiceEnabled
+        facts.isVoiceControlOn = VoiceControlCoordinator.shared.mode.isOn
+        facts.isFocusActive = services.focusCoordinator.store.isActive
+        facts.isVacationActive = services.focusCoordinator.vacation.store.isActive
+        facts.hasPinnedWidgets = !services.mcpWidgets.widgets.isEmpty
+        return facts
     }
 
     @ViewBuilder
@@ -72,7 +85,7 @@ struct SettingsDetailView: View {
             InsightsSettingsView(
                 settings: services.settings.insights, store: services.insightStore, projectsFolderPath: services.settings.projectsFolderPath)
         case .diagnostics:
-            DiagnosticsSettingsView()
+            DiagnosticsSettingsView(facts: featureSetupFacts)
         }
     }
 }

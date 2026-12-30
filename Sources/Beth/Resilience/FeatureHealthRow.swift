@@ -4,13 +4,14 @@ import SwiftUI
 struct FeatureHealthRow: View {
     let feature: FeatureId
     let health: FeatureHealth
+    let statusText: String
     @Environment(FeatureSupervisor.self) private var supervisor
 
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
                 Text(feature.title)
-                Text(verbatim: ControlCharacterSanitizer.singleLine(health.statusText))
+                Text(verbatim: ControlCharacterSanitizer.singleLine(statusText))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)

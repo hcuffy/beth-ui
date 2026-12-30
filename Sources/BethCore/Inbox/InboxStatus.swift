@@ -41,6 +41,11 @@ public enum InboxStatus: Equatable, Sendable {
         if case .sourcesFailed(let count) = self { count } else { 0 }
     }
 
+    public func noticeLine(isListEmpty: Bool, filter: String) -> String? {
+        let isEmptyViewShown = isListEmpty && filter.trimmingCharacters(in: .whitespaces).isEmpty
+        return isEmptyViewShown ? nil : failureLine
+    }
+
     public var failureLine: String? {
         guard case .sourcesFailed(let count) = self else { return nil }
         return count == 1 ? "1 source failed to load" : "\(count) sources failed to load"
