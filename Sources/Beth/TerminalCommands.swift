@@ -33,7 +33,7 @@ struct TerminalCommands: Commands {
 
     private func closeTabOrWindow() {
         if registry.isTerminalFocused {
-            opener.terminalStore.closeSelectedTab()
+            opener.terminalStore.requestCloseSelectedTab()
         } else {
             NSApplication.shared.keyWindow?.performClose(nil)
         }

@@ -18,6 +18,14 @@ final class TerminalViewRegistry: NSObject, LocalProcessTerminalViewDelegate {
     init(store: TerminalSessionStore, display: DisplayPreferences) {
         self.store = store
         self.display = display
+        super.init()
+        store.isTabBusy = { [weak self] identifier in self?.isRunningProgram(in: identifier) ?? false }
+        store.confirmEndingPrograms = { TerminalCloseConfirmation.confirm($0) }
+    }
+
+    private func isRunningProgram(in identifier: UUID) -> Bool {
+        guard let process = views[identifier]?.process, process.running else { return false }
+        return TerminalForeground(shellProcessId: process.shellPid, terminalDescriptor: process.childfd).isRunningProgram
     }
 
     func update(style: TerminalStyle) {

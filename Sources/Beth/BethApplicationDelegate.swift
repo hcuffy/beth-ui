@@ -5,6 +5,7 @@ import BethCore
 final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     var shutdownServers: (@MainActor () async -> Void)?
     var installPendingUpdate: (@MainActor () -> Void)?
+    var confirmQuit: (@MainActor () -> Bool)?
     private var stabilityTask: Task<Void, Never>?
     private let metricKitReceiver = MetricKitReceiver(recorder: .shared)
 
@@ -17,6 +18,7 @@ final class BethApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if let confirmQuit, !confirmQuit() { return .terminateCancel }
         guard let shutdownServers else { return .terminateNow }
         Task {
             await ServerShutdown().run(shutdownServers)

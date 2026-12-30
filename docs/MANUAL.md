@@ -292,6 +292,10 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 - Show or hide it with ⌘J, or open a tab with ⌘T or the New terminal button.
 - Switch tabs by clicking them or with ⌘⇧] (next) and ⌘⇧[ (previous). Tabs are buttons, so VoiceOver and the keyboard can use them.
 - Close the current tab with ⌘W when the terminal is focused. If the terminal is not focused, ⌘W closes the window as usual.
+- If a program is still running in a tab, closing the tab or quitting Beth asks first. Quitting asks once for all such tabs.
+- The drawer is closed when Beth starts. Hover a tab to see its full title and folder.
+- "Close terminal tab" shows in the command palette only while a tab is open.
+- Help → Beth Help opens this manual.
 - Drag the top edge of the drawer to resize it.
 - In Settings → Workspace, under Terminal, "Terminal appearance" is Follow system, Dark or Light. Follow system uses a light terminal in light mode and a dark one in dark mode. "Terminal font size" is 9 to 24 pt, default 12. Open terminals change at once. Your running commands and scrollback are not touched.
 - From a project, Open terminal here or Open Claude here starts a tab in that folder.

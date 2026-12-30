@@ -40,3 +40,9 @@ public struct PaletteItem: Identifiable, Equatable, Sendable {
         return copy
     }
 }
+
+extension PaletteItem {
+    public func isListed(hasTerminalTabs: Bool) -> Bool {
+        hasTerminalTabs || id != "action:close-tab"
+    }
+}

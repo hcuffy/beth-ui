@@ -162,10 +162,6 @@ struct BethApp: App {
             })
     }
 
-    private var conflictDependencies: ConflictWindowDependencies {
-        ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
-    }
-
     var openMainWindow: @MainActor @Sendable () -> Void {
         { [openWindow] in openWindow(id: "main") }
     }
@@ -238,13 +234,16 @@ struct BethApp: App {
             NavigationCommands(appModel: appModel, connectionStatus: connectionStatus)
             UpdateCommands(store: updateStore, appModel: appModel)
             TerminalCommands(opener: opener, registry: terminalRegistry)
+            HelpCommands()
         }
 
         WindowGroup("Resolve Conflicts", id: "conflicts", for: ConflictWindowRequest.self) { $request in
             if let request {
-                ConflictResolverWindow(request: request, dependencies: conflictDependencies)
+                let dependencies = ConflictWindowDependencies(projectsStore: projectsStore, settings: settings, gitActions: gitActions)
+                ConflictResolverWindow(request: request, dependencies: dependencies)
             }
         }
         .defaultSize(width: 1280, height: 800)
+        .commandsRemoved()
     }
 }

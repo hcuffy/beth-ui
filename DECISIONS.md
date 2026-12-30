@@ -1260,3 +1260,10 @@ Voice control mode, step 5 of 5.
 - `focus-pending.json` holds a SHA-256 digest of the reply text, not the text, so Beth can still recognise its reply in Slack's history.
 - Slack's `Retry-After` is capped at one hour.
 - A conversation list cut off by the page limit is shown as a Slack problem line.
+
+## B129: Terminal drawer, running programs and help
+
+- Terminal drawer visibility is not saved. Tabs do not survive a quit, so a saved "open" drawer came back empty.
+- A tab is busy when the terminal's foreground process group is not the shell's. Closing a busy tab or quitting asks first. Voice already confirms a close, so its card names the running program instead of a second dialog.
+- "Close terminal tab" is hidden only in the command palette list. Voice still finds it and answers that no tab is open.
+- Help opens the manual copied into the app, so it matches the installed version. The GitHub page is the fallback.

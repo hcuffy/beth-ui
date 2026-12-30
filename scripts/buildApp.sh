@@ -47,6 +47,7 @@ mkdir -p "$appBundle/Contents/MacOS" "$appBundle/Contents/Resources" "$appBundle
 
 cp "$binaryDirectory/Beth" "$appBundle/Contents/MacOS/Beth"
 cp "$binaryDirectory/BethCLI" "$appBundle/Contents/Helpers/beth"
+cp docs/MANUAL.md "$appBundle/Contents/Resources/MANUAL.md"
 sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$buildNumber/" -e "s/__RELEASE_LABEL__/$releaseLabel/" -e "s|__UPDATE_PUBLIC_KEY__|$updatePublicKey|" Resources/Info.plist > "$appBundle/Contents/Info.plist"
 if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$appBundle/Contents/Resources/AppIcon.icns"

@@ -55,14 +55,16 @@ struct TerminalTabButton: View {
                     Text(tab.title)
                         .font(.callout)
                         .lineLimit(1)
+                        .truncationMode(.middle)
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .tooltip(tab.tooltip)
             .accessibilityLabel("\(tab.title), \(tab.status?.accessibilityLabel ?? (tab.isProcessAlive ? "shell running" : "process ended"))")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             Button {
-                store.closeTab(id: tab.id)
+                store.requestCloseTab(id: tab.id)
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption2)
