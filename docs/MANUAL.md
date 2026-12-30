@@ -558,7 +558,7 @@ After a run you can:
 
 ### Logging in to a server
 
-Some servers on the network need you to log in. The server then shows "Needs login" and a Log in button. Click it, and a login page opens in a small browser sheet. When you are done, the tools load. The login is kept in the Keychain and renewed by itself. Use Log out to remove it. If you cancel, nothing changes.
+Some servers on the network need you to log in. The server then shows "Needs login" and a Log in button. Click it, and a login page opens in a small browser sheet. When you are done, the tools load. The login is kept in the Keychain and renewed by itself. Use Log out to remove it. If you cancel, nothing changes. If the login page sends an answer back that names a different login server, Beth refuses it and saves nothing.
 
 A server with its own fixed access token does not need this. Some servers cannot be logged in to yet; Beth says so.
 
@@ -642,7 +642,7 @@ Once it is connected, the menu bar and the Time section show the running timer. 
 Beth can let a remote MCP client (an AI assistant or bot that supports custom remote MCP servers) read a short summary of your day. It is off by default. Set it up in Settings → Remote connector.
 
 - Beth only listens on your own Mac. To reach it from the internet, run your own tunnel and paste its public `https` address into Settings. Beth then shows the URL to give the client.
-- In your client, add a custom remote MCP server (Streamable HTTP), paste the URL and send the header `Authorization: Bearer <token>`. The token is shown in Settings. Rotate… makes a new one; the client then needs the new token too.
+- In your client, add a custom remote MCP server (Streamable HTTP), paste the URL and send the header `Authorization: Bearer <token>`. The token is shown in Settings. Rotate… makes a new one; the client then needs the new token too. The Copy button next to the header works as soon as a token exists and always copies the current token.
 - Pick which tools the client may use. "Get agent status" and "List today" only read. Choose "Counts only" or "With titles" for how much they share. Anything the client reads may be kept in its chat history.
 - "Add task" lets the client add a task to a list in Beth. It is off by default. Every time the client uses it, Beth shows a notification with the task, and you click Approve or Reject. No answer within 2 minutes counts as no. If Beth cannot show the notification (for example, notifications are not allowed), the request is refused right away. Added tasks appear in the Inbox under Tasks. Press E to remove one when it is done.
 - Tasks added through the connector show "Remote connector" as their origin, plus the client's name when the client sends one, for example "Remote connector (Example Client)". The name is only shown, never trusted.

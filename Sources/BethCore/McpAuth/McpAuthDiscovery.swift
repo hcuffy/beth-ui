@@ -7,6 +7,7 @@ public struct McpAuthServerInfo: Equatable, Sendable {
     public var tokenEndpoint: URL
     public var registrationEndpoint: URL?
     public var scope: String?
+    public var sendsIssuerParameter = false
 
     public var authorizationHost: String { authorizationEndpoint.host(percentEncoded: false) ?? "" }
 }
@@ -29,6 +30,7 @@ struct McpAuthorizationServerMetadata: Decodable {
     var tokenEndpoint: String?
     var registrationEndpoint: String?
     var codeChallengeMethodsSupported: [String]?
+    var authorizationResponseIssParameterSupported: Bool?
 
     enum CodingKeys: String, CodingKey {
         case issuer
@@ -36,6 +38,7 @@ struct McpAuthorizationServerMetadata: Decodable {
         case tokenEndpoint = "token_endpoint"
         case registrationEndpoint = "registration_endpoint"
         case codeChallengeMethodsSupported = "code_challenge_methods_supported"
+        case authorizationResponseIssParameterSupported = "authorization_response_iss_parameter_supported"
     }
 }
 
@@ -97,7 +100,8 @@ public struct McpAuthDiscovery: Sendable {
             resource: check.resource, issuer: metadata.issuer,
             authorizationEndpoint: try check.policy.validated(authorization, name: "authorization endpoint"),
             tokenEndpoint: try check.policy.validated(token, name: "token endpoint"),
-            registrationEndpoint: registration, scope: check.scope)
+            registrationEndpoint: registration, scope: check.scope,
+            sendsIssuerParameter: metadata.authorizationResponseIssParameterSupported ?? false)
     }
 
     private static func trimmed(_ text: String) -> String {

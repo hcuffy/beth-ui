@@ -75,6 +75,7 @@ public actor McpClient: McpToolClient {
     }
 
     private func run<Value: Sendable>(_ operation: () async throws -> Value) async throws -> Value {
+        try Task.checkCancellation()
         idleTask?.cancel()
         isBusy = true
         defer {
@@ -106,6 +107,10 @@ public actor McpClient: McpToolClient {
             failureCount = 0
             return value
         } catch {
+            if error is CancellationError {
+                await discardSession()
+                throw error
+            }
             if case McpTestError.needsLogin = error {
                 await discardSession()
                 throw error
@@ -150,6 +155,7 @@ public actor McpClient: McpToolClient {
         } catch {
             standardErrorTail = await transport.standardErrorTail()
             await transport.close()
+            if error is CancellationError { throw error }
             if case McpTestError.needsLogin = error { throw error }
             await recordFailure()
             throw error
@@ -172,10 +178,16 @@ public actor McpClient: McpToolClient {
             task.cancel()
             await transport.close()
         }
-        let result = await task.result
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            task.cancel()
+            Task { await transport.close() }
+        }
         didTimeOut.finish()
         watchdog.cancel()
         if didTimeOut.isSet { throw McpTestError.timedOut(seconds: timeout.wholeSeconds) }
+        if case .failure = result { try Task.checkCancellation() }
         return try result.get()
     }
 
