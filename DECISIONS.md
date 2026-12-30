@@ -1274,5 +1274,5 @@ Voice control mode, step 5 of 5.
 ## B130: Login answers, cancelled MCP calls and app-target tests
 
 - The OAuth callback `iss` must equal the discovered issuer, as an exact string (RFC 9207). A missing `iss` is refused only when the server metadata says it sends one. PKCE and `state` do not stop a mix-up between two authorization servers.
-- Cancelling an MCP call closes its connection, like a timeout, because a stdio read cannot be cancelled. It throws `CancellationError`, is not retried and does not count towards the restart backoff.
+- Cancelling an MCP call closes its connection, like a timeout, because a stdio read cannot be cancelled. It throws `CancellationError`, is not retried and does not count towards the restart backoff. The MCP store and widgets treat it as neither success nor failure: a cancelled connect returns to idle, a cancelled run records nothing.
 - `BethTests` tests the app target, for wiring between hosts and views that `BethCore` tests cannot see.

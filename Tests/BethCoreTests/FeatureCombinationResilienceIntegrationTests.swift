@@ -16,8 +16,7 @@ struct FeatureCombinationResilienceIntegrationTests {
         fixture.widgets.start()
         #expect(await eventually { fixture.client.calls.count >= 1 })
         supervisor.pause(.mcpWidgets, reason: .safeMode)
-        sleeper.wake()
-        await settle()
+        fixture.advance(minutes: 6)
         let afterPause = fixture.client.calls.count
         sleeper.wake()
         await settle()
