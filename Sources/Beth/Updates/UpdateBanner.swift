@@ -56,6 +56,7 @@ struct UpdateBanner: View {
     }
 
     private func install() {
+        guard AppRelaunch.confirmEndingPrograms() else { return }
         Task {
             if await store.updateNow() { AppRelaunch.perform() }
         }

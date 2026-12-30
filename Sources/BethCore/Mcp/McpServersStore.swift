@@ -7,7 +7,6 @@ public final class McpServersStore {
     public private(set) var states: [UUID: McpServerState] = [:]
     public private(set) var runningServerIds: Set<UUID> = []
     public private(set) var lastResults: [String: McpRunOutcome] = [:]
-    public private(set) var connectionAttempts: [UUID: Int] = [:]
 
     @ObservationIgnored private let accounts: CustomAccountsStore
     @ObservationIgnored private let dependencies: McpServersDependencies
@@ -96,7 +95,6 @@ public final class McpServersStore {
         states[id] = .connecting
         let attempt = UUID()
         currentAttempts[id] = attempt
-        connectionAttempts[id, default: 0] += 1
         let client = await client(for: id, config: config, endpoint: endpoint)
         guard currentAttempts[id] == attempt else { return }
         do {
@@ -104,7 +102,6 @@ public final class McpServersStore {
             let tools = try await client.listTools()
             guard isCurrent(id, config: config, attempt: attempt) else { return await client.shutdown() }
             states[id] = .connected(summary, tools)
-            connectionAttempts[id] = nil
             supervisor.reportSuccess(for: .mcpServers)
         } catch {
             guard isCurrent(id, config: config, attempt: attempt) else { return await client.shutdown() }
@@ -201,7 +198,6 @@ public final class McpServersStore {
         states[id] = nil
         configs[id] = nil
         currentAttempts[id] = nil
-        connectionAttempts[id] = nil
         if !keepingResults { lastResults = lastResults.filter { !$0.key.hasPrefix(id.uuidString) } }
         if let client = clients.removeValue(forKey: id) { await client.shutdown() }
     }

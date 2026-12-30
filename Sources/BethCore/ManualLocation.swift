@@ -10,4 +10,9 @@ public struct ManualLocation: Equatable, Sendable {
         self.bundled = bundled
         online = URL(string: Self.onlineAddress) ?? URL(filePath: "/")
     }
+
+    public func open(using opener: (URL) -> Bool) {
+        if let bundled, opener(bundled) { return }
+        _ = opener(online)
+    }
 }

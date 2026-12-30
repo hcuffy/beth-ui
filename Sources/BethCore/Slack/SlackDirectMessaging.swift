@@ -13,6 +13,16 @@ public struct SlackDirectChannel: Equatable, Sendable {
     }
 }
 
+public struct SlackDirectChannelList: Equatable, Sendable {
+    public var channels: [SlackDirectChannel]
+    public var isTruncated: Bool
+
+    public init(channels: [SlackDirectChannel], isTruncated: Bool = false) {
+        self.channels = channels
+        self.isTruncated = isTruncated
+    }
+}
+
 public struct SlackDirectMessage: Equatable, Sendable {
     public var ts: String
     public var userId: String?
@@ -53,7 +63,7 @@ public protocol SlackDirectMessaging: Sendable {
     func account() async throws(SlackError) -> SlackAccount
     func firstName(ofUserId userId: String) async -> String?
     func displayName(ofUserId userId: String) async -> String
-    func directChannels() async throws(SlackError) -> [SlackDirectChannel]
+    func directChannelList() async throws(SlackError) -> SlackDirectChannelList
     func messages(in channelId: String, since timestamp: String) async throws(SlackError) -> [SlackDirectMessage]
     func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String
 }
@@ -79,6 +89,12 @@ public struct SlackMentionMessage: Equatable, Sendable {
 
     public var threadRoot: String { threadTs ?? ts }
     public var isFromPerson: Bool { userId != nil && botId == nil && appId == nil && subtype == nil }
+}
+
+extension SlackDirectMessaging {
+    public func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
+        try await directChannelList().channels
+    }
 }
 
 public protocol SlackVacationMessaging: SlackDirectMessaging {

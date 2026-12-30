@@ -4,6 +4,7 @@ struct InsightSkillInfo: Equatable, Sendable {
     var name: String
     var description: String
     var path: String
+    var modifiedAt: Date?
 }
 
 struct InsightCommandFailure: Equatable, Sendable {

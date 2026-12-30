@@ -53,11 +53,12 @@ extension SlackClient: SlackDirectMessaging {
         (try? await displayName(forUserId: userId)) ?? "Unknown"
     }
 
-    public func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
+    public func directChannelList() async throws(SlackError) -> SlackDirectChannelList {
         do {
-            let listed = try await listConversations(types: "im").channels
-            let direct = listed.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
-            return await externalMarked(SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit))
+            let listed = try await listConversations(types: "im")
+            let direct = listed.channels.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
+            let marked = await externalMarked(SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit))
+            return SlackDirectChannelList(channels: marked, isTruncated: listed.isTruncated)
         } catch {
             throw Self.slackError(error)
         }

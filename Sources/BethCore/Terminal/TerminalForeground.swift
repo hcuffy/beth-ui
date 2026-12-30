@@ -1,5 +1,10 @@
 import Darwin
 
+public enum TerminalEnding: Sendable {
+    case closing
+    case quitting
+}
+
 public struct TerminalForeground: Equatable, Sendable {
     public let shellProcessId: pid_t
     public let foregroundGroupId: pid_t

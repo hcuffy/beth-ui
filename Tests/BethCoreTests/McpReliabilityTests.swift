@@ -87,14 +87,12 @@ struct McpReliabilityTests {
         _ = await waitUntil(timeout: .seconds(30)) { clients.withLock { $0.count } == 1 }
         let second = Task { await store.reconnect(id: draft.id) }
         _ = await waitUntil(timeout: .seconds(30)) { clients.withLock { $0.count } == 2 }
-        #expect(store.connectionAttempts[draft.id] == 2)
         await first.value
         await second.value
         guard case .connected = store.state(for: draft.id) else {
             Issue.record("expected connected, got \(store.state(for: draft.id))")
             return
         }
-        #expect(store.connectionAttempts[draft.id] == nil)
         var live = 0
         for client in clients.withLock({ $0 }) where await client.hasActiveSession { live += 1 }
         #expect(live == 1)

@@ -11,6 +11,11 @@ struct McpDiscoverySheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Text("Import MCP servers")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            Divider()
             if let report {
                 McpImportResultView(report: report, tmetricStore: tmetricStore, linkedIds: $linkedIds)
             } else {

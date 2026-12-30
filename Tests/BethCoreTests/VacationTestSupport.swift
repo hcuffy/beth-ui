@@ -56,7 +56,7 @@ final class FakeVacationSlack: SlackVacationMessaging, Sendable {
     func account() async throws(SlackError) -> SlackAccount { try await direct.account() }
     func firstName(ofUserId userId: String) async -> String? { await direct.firstName(ofUserId: userId) }
     func displayName(ofUserId userId: String) async -> String { await direct.displayName(ofUserId: userId) }
-    func directChannels() async throws(SlackError) -> [SlackDirectChannel] { try await direct.directChannels() }
+    func directChannelList() async throws(SlackError) -> SlackDirectChannelList { try await direct.directChannelList() }
     func post(_ message: SlackOutgoingMessage) async throws(SlackError) -> String {
         let delay = storage.withLock { state -> Duration? in
             state.postsStarted += 1

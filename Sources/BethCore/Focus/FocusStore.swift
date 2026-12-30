@@ -28,14 +28,19 @@ struct FocusSendAttempt: Codable, Equatable {
     var textDigest: String
     var incomingTs: String
     var incomingUserId: String
+    var earlierTextDigests: [String]?
     var isFromEarlierLaunch = false
 
     private enum CodingKeys: String, CodingKey {
-        case textDigest, incomingTs, incomingUserId
+        case textDigest, incomingTs, incomingUserId, earlierTextDigests
     }
 
+    var textDigests: [String] { (earlierTextDigests ?? []) + [textDigest] }
+
     static func digest(of text: String) -> String {
-        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        let plain = text.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&amp;", with: "&")
+        return SHA256.hash(data: Data(plain.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
 

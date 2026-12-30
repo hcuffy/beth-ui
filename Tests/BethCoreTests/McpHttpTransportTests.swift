@@ -58,7 +58,7 @@ final class StubProtocol: URLProtocol {
         guard let response = HTTPURLResponse(url: url, statusCode: exchange.status, httpVersion: "HTTP/1.1", headerFields: exchange.headers)
         else { return }
         let box = UncheckedSendableBox(self)
-        let deliver = {
+        let deliver: @Sendable () -> Void = {
             let loader = box.value
             loader.client?.urlProtocol(loader, didReceive: response, cacheStoragePolicy: .notAllowed)
             loader.client?.urlProtocol(loader, didLoad: Data(exchange.body.utf8))

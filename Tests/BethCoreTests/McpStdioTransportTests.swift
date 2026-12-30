@@ -66,7 +66,7 @@ struct McpStdioTransportTests {
         let script = try writeScript("exec 0<&-\ntouch \"$0.closed\"\nsleep 0.2\necho late >&2\n")
         defer { try? FileManager.default.removeItem(atPath: script.directory) }
         let transport = try McpStdioTransport(spec: McpLaunchSpec(command: "/bin/sh", arguments: [script.path], environment: [:]))
-        await waitUntil(timeout: .seconds(30)) { FileManager.default.fileExists(atPath: script.path + ".closed") }
+        #expect(await waitUntil(timeout: .seconds(30)) { FileManager.default.fileExists(atPath: script.path + ".closed") })
         await #expect(throws: McpTestError.closed) { try await transport.send(Data("{}".utf8), expectingResponseTo: 1) }
         #expect(await transport.standardErrorTail() == "late")
         await transport.close()

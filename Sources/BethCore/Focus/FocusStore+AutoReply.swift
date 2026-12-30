@@ -15,6 +15,7 @@ struct FocusReplyRecord {
     var autoReplyTs: String
     var focusStartedAt: Date?
     var attemptedAt: Date
+    var replyDigests: [String] = []
 }
 
 extension FocusStore {
@@ -25,7 +26,9 @@ extension FocusStore {
         let startedAt = session ?? dependencies.now()
         let ownUserId = context.account.userId
         let skippedChannelIds = handledChannelIds.union(pendingEntries.map(\.channelId))
-        let channels = try await client.directChannels().filter { channel in
+        let listed = try await client.directChannelList()
+        if listed.isTruncated { raise(.message(SlackClient.truncatedReplyProblem)) }
+        let channels = listed.channels.filter { channel in
             FocusDirectMessageFilter.isEligible(channel, ownUserId: ownUserId) && !skippedChannelIds.contains(channel.id)
         }
         let due = channelsDueForScan(channels, startedAt: startedAt)
@@ -56,9 +59,10 @@ extension FocusStore {
         let client = sender.client
         let channelId = input.channel.id
         if let attempt = attempts[channelId], let replyTs = adoptedReplyTimestamp(for: attempt, in: input) {
-            let record = FocusReplyRecord(
+            var record = FocusReplyRecord(
                 channelId: channelId, incomingTs: attempt.incomingTs, senderUserId: attempt.incomingUserId, autoReplyTs: replyTs,
                 focusStartedAt: sender.session, attemptedAt: dependencies.now())
+            record.replyDigests = attempt.textDigests
             await register(record, client: client)
             return
         }
@@ -68,9 +72,10 @@ extension FocusStore {
             return
         }
         if let attempt = attempts[channelId], attempt.isFromEarlierLaunch {
-            let record = FocusReplyRecord(
+            var record = FocusReplyRecord(
                 channelId: channelId, incomingTs: attempt.incomingTs, senderUserId: attempt.incomingUserId, autoReplyTs: attempt.incomingTs,
                 focusStartedAt: sender.session, attemptedAt: dependencies.now())
+            record.replyDigests = attempt.textDigests
             await register(record, client: client)
             return
         }
@@ -86,7 +91,8 @@ extension FocusStore {
     private func adoptedReplyTimestamp(for attempt: FocusSendAttempt, in input: FocusScanInput) -> String? {
         let incomingValue = SlackTimestamp.value(attempt.incomingTs)
         return input.messages.first {
-            $0.userId == input.ownUserId && FocusSendAttempt.digest(of: $0.text) == attempt.textDigest && SlackTimestamp.value($0.ts) > incomingValue
+            $0.userId == input.ownUserId && attempt.textDigests.contains(FocusSendAttempt.digest(of: $0.text))
+                && SlackTimestamp.value($0.ts) > incomingValue
         }?.ts
     }
 
@@ -111,8 +117,12 @@ extension FocusStore {
         guard isEnabled, !isYieldingToVacation, !sendsAreBlocked, focusStartedAt == job.focusStartedAt else { return }
         let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
         let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
-        attempts[job.channelId] = FocusSendAttempt(
-            textDigest: FocusSendAttempt.digest(of: text), incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
+        let previous = attempts[job.channelId]
+        var attempt = FocusSendAttempt(
+            textDigest: FocusSendAttempt.digest(of: text), incomingTs: previous?.incomingTs ?? job.incoming.ts,
+            incomingUserId: job.senderUserId)
+        attempt.earlierTextDigests = previous?.textDigests
+        attempts[job.channelId] = attempt
         let attemptedAt = dependencies.now()
         persist()
         guard storageProblem == nil else { return }
@@ -120,21 +130,23 @@ extension FocusStore {
         defer { sendsInFlight.remove(job.channelId) }
         do {
             let replyTs = try await client.post(SlackOutgoingMessage(channelId: job.channelId, text: text))
-            let record = FocusReplyRecord(
+            var record = FocusReplyRecord(
                 channelId: job.channelId, incomingTs: job.incoming.ts, senderUserId: job.senderUserId, autoReplyTs: replyTs,
                 focusStartedAt: job.focusStartedAt, attemptedAt: attemptedAt)
+            record.replyDigests = attempt.textDigests
             await register(record, client: client)
         } catch {
-            handleSendFailure(error, channelId: job.channelId)
+            handleSendFailure(error, channelId: job.channelId, restoring: focusStartedAt == job.focusStartedAt ? previous : nil)
             persist()
         }
     }
 
     private func register(_ record: FocusReplyRecord, client: any SlackDirectMessaging) async {
         let name = String(ControlCharacterSanitizer.singleLine(await client.displayName(ofUserId: record.senderUserId)).prefix(80))
-        let entry = FocusPendingEntry(
+        var entry = FocusPendingEntry(
             channelId: record.channelId, incomingMessageTs: record.incomingTs, senderUserId: record.senderUserId,
             senderDisplayName: name.isEmpty ? "Someone" : name, autoReplyTs: record.autoReplyTs, createdAt: record.attemptedAt)
+        entry.replyDigests = record.replyDigests
         pendingEntries.removeAll { $0.channelId == entry.channelId }
         pendingEntries.append(entry)
         pendingEntries = Array(pendingEntries.suffix(Self.maximumPendingEntries))
@@ -144,23 +156,23 @@ extension FocusStore {
         reconcile()
     }
 
-    private func handleSendFailure(_ error: SlackError, channelId: String) {
+    private func handleSendFailure(_ error: SlackError, channelId: String, restoring previous: FocusSendAttempt?) {
         let retryAt = dependencies.now().addingTimeInterval(Self.failureBackoff)
         switch error {
         case .missingScope:
-            attempts[channelId] = nil
+            attempts[channelId] = previous
             blockSends(.needsSendScope)
         case .unauthorized:
-            attempts[channelId] = nil
+            attempts[channelId] = previous
             record(error)
         case .rateLimited:
-            attempts[channelId] = nil
+            attempts[channelId] = previous
             record(error)
-        case .transport, .http, .decoding:
+        case .transport, .http, .decoding, .remote("fatal_error"), .remote("internal_error"):
             channelBackoff[channelId] = retryAt
             raise(.message(error.message))
         case .missingToken, .remote:
-            attempts[channelId] = nil
+            attempts[channelId] = previous
             channelBackoff[channelId] = retryAt
             raise(.message(error.message))
         }

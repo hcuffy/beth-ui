@@ -1216,7 +1216,7 @@ Voice control mode, step 5 of 5.
 ## B123: CI caps how many tests run at once
 
 - Swift Testing starts every test at once. On the 4 core CI runner, tests that start processes or poll then waited tens of seconds for a turn, and deadlines of 5 to 60 seconds failed at random.
-- CI sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. `swift test --num-workers` only applies to XCTest. The test deadlines stay as they are.
+- CI sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. `swift test --num-workers` only applies to XCTest. One helper socket test waits 60 seconds instead of 5; the other test deadlines stay as they are.
 - The variable is experimental. If a toolchain drops it, the tests still run, without the cap.
 - `InstanceLock.release` unlocks before it closes. A child that is between fork and exec holds a copy of the descriptor, so closing alone could leave the lock held.
 
@@ -1232,7 +1232,7 @@ Voice control mode, step 5 of 5.
 
 - `responseTooLarge` is transient, not permanent. It replaces the old classification: one oversized answer says nothing about the next one, so a retry is allowed.
 - The 1 MiB limit applies to one message (a line, or the data of one server-sent event), not to all traffic of a connection. Unread stdio output is capped at 4 MiB, and notifications at 1 MiB, so a flooding server cannot grow memory without end.
-- A server `ping` is answered on stdio and HTTP. On stdio it is answered even when no request is waiting. All writes to a server go through one serial queue per process, On both, at most 8 replies wait, so a server that floods pings cannot grow that queue or start unlimited requests. A stdio line that cannot be decoded is still passed on, so its request is matched by id.
+- A server `ping` is answered on stdio and HTTP. On stdio it is answered even when no request is waiting. All writes to a server go through one serial queue per process. On both, at most 8 replies wait, so a server that floods pings cannot grow that queue or start unlimited requests. A stdio line that cannot be decoded is still passed on, so its request is matched by id.
 - "Connect" clears the MCP servers fault only when the feature is faulted, so repeated attempts count toward the breaker until a success. The automatic retry after a resume does not clear it.
 - Each connection attempt has its own identity. A newer attempt makes the older one stale, and the older one shuts its client down.
 
@@ -1257,6 +1257,9 @@ Voice control mode, step 5 of 5.
 - An attempt that is still saved at launch has an unknown outcome. Beth never sends it again, even if Slack's history does not show it. A lost reply is better than a duplicate. Vacation Mode counts it as replied. Focus keeps the person under "Waiting for your reply".
 - A refusal that proves nothing was posted removes the saved attempt, so it can be sent later, also after a restart.
 - Within one run, a send with an unclear result is still retried after the backoff when Slack's history does not show it.
+- Slack's `fatal_error` and `internal_error` are unclear results, because Slack may have stored the message. A refusal of a retry keeps the earlier unclear attempt.
+- Focus keeps the digests of every unclear try, on the attempt and on the waiting entry, so a reply that shows up late is not read as the user's answer.
+- Insights calls a skill unused only when its `SKILL.md` has not changed for 30 days, so a new skill is not flagged.
 - `focus-pending.json` holds a SHA-256 digest of the reply text, not the text, so Beth can still recognise its reply in Slack's history.
 - Slack's `Retry-After` is capped at one hour.
 - A conversation list cut off by the page limit is shown as a Slack problem line.

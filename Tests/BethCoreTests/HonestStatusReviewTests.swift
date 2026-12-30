@@ -99,6 +99,12 @@ struct HonestSettingsTests {
         #expect(message?.contains("not secure") == false)
     }
 
+    @Test func aSavedHttpsAddressWithCredentialsSaysWhy() {
+        let message = AppSettings.storedBaseUrlProblem("https://user:test-token@example.com")
+        #expect(message?.contains("must not contain a user name or password") == true)
+        #expect(message?.contains("must start with") == false)
+    }
+
     @Test func returningToTheStoredAddressClearsTheRejection() throws {
         let suiteName = "io.github.hcuffy.beth.tests.honest-\(UUID().uuidString)"
         let settings = AppSettings(userDefaults: try #require(UserDefaults(suiteName: suiteName)))

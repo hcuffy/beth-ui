@@ -81,6 +81,20 @@ struct FocusSendFailureTests {
         #expect(fixture.store.pendingEntries.first?.incomingMessageTs == "1800000050.000100")
     }
 
+    @Test func aLateCopyOfAnEarlierTryIsNotTakenForMyAnswer() async throws {
+        let fixture = try prepared()
+        defer { fixture.cleanUp() }
+        fixture.client.configure { $0.postError = .remote(code: "internal_error") }
+        await fixture.store.poll()
+        let first = try #require(fixture.client.posts.first?.text)
+        fixture.client.configure { $0.postError = nil }
+        fixture.store.retry()
+        #expect(await waitUntil { fixture.store.pendingEntries.count == 1 })
+        fixture.client.add(FocusFixtures.own("1800000065.000100", text: first), to: "D000A")
+        await fixture.store.poll()
+        #expect(fixture.store.pendingEntries.count == 1)
+    }
+
     @Test func aRemovedSlackTokenKeepsThePendingEntriesAndShowsTheStatus() async throws {
         let fixture = try FocusStoreFixture.make()
         defer { fixture.cleanUp() }

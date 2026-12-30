@@ -31,7 +31,9 @@ struct TaskLabelRuleRow: View {
                         Task { _ = await NotificationService.shared.requestAuthorization() }
                     }
                 iconButton("Move up", symbol: "chevron.up") { settings.moveRule(id: rule.id, offset: -1) }
+                    .disabled(settings.labelRules.first?.id == rule.id)
                 iconButton("Move down", symbol: "chevron.down") { settings.moveRule(id: rule.id, offset: 1) }
+                    .disabled(settings.labelRules.last?.id == rule.id)
                 iconButton("Remove label", symbol: "trash") { settings.removeRule(id: rule.id) }
             }
             TextField("Other names, separated by commas", text: $aliasText)

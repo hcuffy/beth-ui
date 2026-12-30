@@ -16,13 +16,16 @@ struct RemoteConnectorTokenRow: View {
                 .lineLimit(2)
             HStack {
                 Button(shownToken == nil ? "Show" : "Hide") { shownToken = shownToken == nil ? host.tokens.current() : nil }
+                    .disabled(!hasToken)
                 Button("Copy") { copy() }
+                    .disabled(!hasToken)
                 Button("Rotate…") { isConfirmingRotate = true }
             }
             if let message {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
         }
+        .onAppear { host.tokenStatus.refresh() }
         .confirmationDialog("Rotate the access token?", isPresented: $isConfirmingRotate) {
             Button("Rotate", role: .destructive) { rotate() }
         } message: {
@@ -30,8 +33,10 @@ struct RemoteConnectorTokenRow: View {
         }
     }
 
+    private var hasToken: Bool { host.tokenStatus.hasToken }
+
     private var maskedText: String {
-        host.tokens.current() == nil ? "A token is created the first time you turn the connector on." : String(repeating: "•", count: 24)
+        hasToken ? String(repeating: "•", count: 24) : "A token is created the first time you turn the connector on."
     }
 
     private func copy() {

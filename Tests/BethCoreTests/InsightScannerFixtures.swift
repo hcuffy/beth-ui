@@ -53,11 +53,12 @@ struct InsightFixtureHome {
         try? FileManager.default.removeItem(atPath: path)
     }
 
-    func addSkill(name: String, description: String = "") throws {
+    func addSkill(name: String, description: String = "", daysOld: Double = 0) throws {
         let directory = path + "/.claude/skills/" + name
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         let text = "---\nname: \(name)\ndescription: \(description)\n---\nBody\n"
         try text.write(toFile: directory + "/SKILL.md", atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: hoursAgo(daysOld * 24)], ofItemAtPath: directory + "/SKILL.md")
     }
 
     func addSession(id: String = UUID().uuidString, lines: [String]) throws {

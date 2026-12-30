@@ -18,7 +18,7 @@ struct VoiceUndoRestoreTests {
         let entry = try #require(entries.first)
         let outcome = probe.runner.run(.done, in: InboxList(entries: entries, selectedId: entry.id))
         #expect(probe.inbox.newIssueIds(in: items).isEmpty)
-        outcome?.undo?()
+        _ = outcome?.undo?()
         #expect(probe.inbox.newIssueIds(in: items) == [issue(2).id])
     }
 
@@ -28,7 +28,7 @@ struct VoiceUndoRestoreTests {
         let entries = InboxBuilder.entries(InboxSources(agents: [], workItems: [], slackItems: [], localTasks: probe.localTasks.tasks))
         let outcome = probe.runner.run(.done, in: InboxList(entries: entries, selectedId: entries.first?.id))
         #expect(probe.localTasks.tasks.isEmpty)
-        outcome?.undo?()
+        _ = outcome?.undo?()
         #expect(probe.localTasks.tasks == [task])
     }
 

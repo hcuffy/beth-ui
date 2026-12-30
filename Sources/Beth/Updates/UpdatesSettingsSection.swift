@@ -56,6 +56,7 @@ struct UpdatesSettingsSection: View {
             NSWorkspace.shared.open(release.pageUrl)
             return
         }
+        guard AppRelaunch.confirmEndingPrograms() else { return }
         Task {
             if await store.updateNow() { AppRelaunch.perform() }
         }

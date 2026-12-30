@@ -86,14 +86,7 @@ struct SlackReplyCrashRestartTests {
         #expect(!saved.contains(fixture.client.posts.first?.text ?? ""))
         fixture.client.configure { $0.onPost = nil }
         fixture.client.hideOwnMessages()
-        let settings = AppSettings(userDefaults: try #require(UserDefaults(suiteName: fixture.suite)))
-        var dependencies = FocusStoreDependencies(
-            makeClient: { [client = fixture.client] in client },
-            storage: FocusPendingStorage(paths: BethSupportPaths(directory: fixture.directory)))
-        dependencies.now = { [clock = fixture.clock] in clock.now }
-        dependencies.timeZone = TimeZone(identifier: "UTC") ?? .current
-        let restarted = FocusStore(settings: settings, dependencies: dependencies)
-        restarted.load()
+        let restarted = try restartedFocus(fixture)
         await restarted.poll()
         #expect(fixture.client.posts.count == 1)
         #expect(restarted.pendingEntries.map(\.channelId) == ["D000A"])
@@ -113,6 +106,98 @@ struct SlackReplyCrashRestartTests {
         let restarted = try fixture.restarted()
         await restarted.store.poll()
         #expect(restarted.client.posts.count == 2)
+    }
+
+    @Test(arguments: ["fatal_error", "internal_error"])
+    func aVacationReplySlackMayHaveTakenIsNotSentAgainAfterARestart(code: String) async throws {
+        let fixture = try VacationStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure {
+            $0.channels = [FocusFixtures.channel()]
+            $0.postError = .remote(code: code)
+        }
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        fixture.client.direct.configure { $0.postError = nil }
+        let restarted = try fixture.restarted()
+        await restarted.store.poll()
+        #expect(restarted.client.posts.count == 1)
+    }
+
+    @Test func aRefusedRetryDoesNotForgetTheUnclearVacationReply() async throws {
+        let fixture = try VacationStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.client.direct.configure {
+            $0.channels = [FocusFixtures.channel()]
+            $0.postError = .transport(message: "timed out")
+        }
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        fixture.client.direct.configure { $0.postError = .remote(code: "channel_not_found") }
+        fixture.clock.advance(by: VacationStore.failureBackoff + 1)
+        await fixture.store.poll()
+        #expect(fixture.client.posts.count == 2)
+        fixture.client.direct.configure { $0.postError = nil }
+        let restarted = try fixture.restarted()
+        await restarted.store.poll()
+        #expect(restarted.client.posts.count == 2)
+    }
+
+    @Test(arguments: [SlackError.transport(message: "timed out"), .remote(code: "fatal_error"), .remote(code: "internal_error")])
+    func anUnclearFocusReplyIsNotSentAgainAndALateCopyKeepsTheReminder(error: SlackError) async throws {
+        let fixture = try FocusStoreFixture.make()
+        defer { fixture.cleanUp() }
+        fixture.client.configure {
+            $0.channels = [FocusFixtures.channel()]
+            $0.postError = error
+        }
+        fixture.store.setEnabled(true)
+        fixture.incoming("1800000050.000100")
+        await fixture.store.poll()
+        let text = try #require(fixture.client.posts.first?.text)
+        fixture.client.configure { $0.postError = nil }
+        let restarted = try restartedFocus(fixture)
+        await restarted.poll()
+        #expect(restarted.pendingEntries.map(\.channelId) == ["D000A"])
+        fixture.client.add(FocusFixtures.own("1800000060.000100", text: text), to: "D000A")
+        await restarted.poll()
+        #expect(fixture.client.posts.count == 1)
+        #expect(restarted.pendingEntries.map(\.channelId) == ["D000A"])
+        fixture.client.add(FocusFixtures.own("1800000070.000100", text: "On my way"), to: "D000A")
+        await restarted.poll()
+        #expect(restarted.pendingEntries.isEmpty)
+    }
+
+    @Test func aTruncatedConversationListIsShownForAutoReplies() async throws {
+        let vacation = try VacationStoreFixture.make()
+        let focus = try FocusStoreFixture.make()
+        defer {
+            vacation.cleanUp()
+            focus.cleanUp()
+        }
+        vacation.client.direct.configure { $0.isListTruncated = true }
+        focus.client.configure { $0.isListTruncated = true }
+        vacation.store.setEnabled(true)
+        focus.store.setEnabled(true)
+        await vacation.store.poll()
+        await focus.store.poll()
+        let line = "Slack has more direct messages than Beth reads. Some people may get no automatic reply."
+        #expect(vacation.store.slackProblem == .message(line))
+        #expect(focus.store.status.line == line)
+    }
+
+    private func restartedFocus(_ fixture: FocusStoreFixture) throws -> FocusStore {
+        let settings = AppSettings(userDefaults: try #require(UserDefaults(suiteName: fixture.suite)))
+        var dependencies = FocusStoreDependencies(
+            makeClient: { [client = fixture.client] in client },
+            storage: FocusPendingStorage(paths: BethSupportPaths(directory: fixture.directory)))
+        dependencies.now = { [clock = fixture.clock] in clock.now }
+        dependencies.timeZone = TimeZone(identifier: "UTC") ?? .current
+        let restarted = FocusStore(settings: settings, dependencies: dependencies)
+        restarted.load()
+        return restarted
     }
 
     @Test func aVacationFileWithoutAttemptsStillLoads() throws {

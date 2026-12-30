@@ -35,7 +35,8 @@ enum InsightSkillSignals {
         }
         if let sessions = input.sessions, !sessions.isEmpty, input.skills != nil {
             let used = Set(invocations.map(\.name))
-            for skill in skills where !used.contains(skill.name.lowercased()) {
+            let isOld = { (skill: InsightSkillInfo) in skill.modifiedAt.map { $0 < input.cutoff(days: 30) } ?? true }
+            for skill in skills where !used.contains(skill.name.lowercased()) && isOld(skill) {
                 let draft = InsightDraft(
                     kind: .removeSkill, key: InsightKeys.make("unused", skill.name.lowercased()), title: "Remove unused skill \(skill.name)",
                     count: 0,

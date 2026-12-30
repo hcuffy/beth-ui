@@ -5,6 +5,7 @@ public final class SlackClient: SlackReading, SlackReadMarking {
     static let pageLimit = 3
     static let retryAfterCeiling = 3600
     static let truncatedListProblem = "Slack has more conversations than Beth reads. Some unread messages may be missing."
+    static let truncatedReplyProblem = "Slack has more direct messages than Beth reads. Some people may get no automatic reply."
     static let infoLimit = 30
     static let groupInfoLimit = 10
     static let groupUnreadProbeLimit = 20

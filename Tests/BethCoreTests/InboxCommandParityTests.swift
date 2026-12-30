@@ -59,7 +59,7 @@ struct InboxCommandParityTests {
         let outcome = probe.runner.run(.done, in: list(ordered[1].id))
         #expect(outcome?.selectedId == ordered[2].id)
         #expect(probe.inbox.visible(entries).count == 2)
-        outcome?.undo?()
+        _ = outcome?.undo?()
         #expect(probe.inbox.visible(entries).count == 3)
     }
 
@@ -67,7 +67,7 @@ struct InboxCommandParityTests {
     func snoozeHidesAndUndoRestores(command: InboxCommand) {
         let outcome = probe.runner.run(command, in: list("a"))
         #expect(probe.inbox.visible(entries).map(\.id) == ["b", "c"])
-        outcome?.undo?()
+        _ = outcome?.undo?()
         #expect(probe.inbox.visible(entries).count == 3)
     }
 

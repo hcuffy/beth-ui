@@ -23,6 +23,7 @@ final class ConnectorHost {
     let log: ConnectorCallLog
     let gate: ConnectorApprovalGate
     let tokens: ConnectorTokenStore
+    let tokenStatus: ConnectorTokenStatus
     private(set) var status = ConnectorStatus.stopped
 
     @ObservationIgnored private let supervisor: FeatureSupervisor
@@ -35,6 +36,7 @@ final class ConnectorHost {
         log = ConnectorCallLog()
         gate = ConnectorApprovalGate(notifier: ConnectorApprovalNotifier())
         tokens = ConnectorTokenStore(secretStore: secretStore)
+        tokenStatus = ConnectorTokenStatus(tokens: tokens)
         supervisor.addResumeHandler(for: .connector) { [weak self] in self?.apply() }
     }
 
@@ -66,7 +68,8 @@ final class ConnectorHost {
     }
 
     func rotateToken() -> String? {
-        try? tokens.rotate()
+        defer { tokenStatus.refresh() }
+        return try? tokens.rotate()
     }
 
     private func launch(data: ConnectorDataSource) {
@@ -76,6 +79,7 @@ final class ConnectorHost {
         } else if let report = supervisor.health(of: .connector).report {
             status = .failed(report.message)
         }
+        tokenStatus.refresh()
     }
 
     private func startServer(data: ConnectorDataSource) throws(ConnectorStartError) -> ConnectorListening {

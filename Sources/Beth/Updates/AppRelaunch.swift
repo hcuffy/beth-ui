@@ -14,6 +14,7 @@ enum AppRelaunch {
     }
 
     static var shutdown: (@MainActor () async -> Void)?
+    static var confirmEndingPrograms: @MainActor () -> Bool = { true }
 
     static func perform(failure: Failure = .afterUpdate) {
         Task {
