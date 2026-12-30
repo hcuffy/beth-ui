@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -23,10 +24,19 @@ struct FocusPollContext: Sendable {
     var ownerName: String?
 }
 
-struct FocusSendAttempt {
-    var text: String
+struct FocusSendAttempt: Codable, Equatable {
+    var textDigest: String
     var incomingTs: String
     var incomingUserId: String
+    var isFromEarlierLaunch = false
+
+    private enum CodingKeys: String, CodingKey {
+        case textDigest, incomingTs, incomingUserId
+    }
+
+    static func digest(of text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
 }
 
 @MainActor
@@ -94,6 +104,11 @@ public final class FocusStore {
         teamId = saved.teamId
         dismissedThrough = saved.dismissedThrough
         handledChannelIds = saved.handledChannelIds
+        attempts = saved.attempts.mapValues { attempt in
+            var interrupted = attempt
+            interrupted.isFromEarlierLaunch = true
+            return interrupted
+        }
     }
 
     public var isEnabled: Bool { settings.focusAutoReplyEnabled }
@@ -134,13 +149,13 @@ public final class FocusStore {
         settings.focusAutoReplyEnabled = enabled
         resetProblems()
         handledChannelIds.removeAll()
+        attempts.removeAll()
         if enabled {
             focusStartedAt = dependencies.now()
             previousTimerState = nil
             Task { await requestTimerRefresh?() }
         } else {
             focusStartedAt = nil
-            attempts.removeAll()
         }
         persist()
         reconcile()
@@ -198,6 +213,7 @@ public final class FocusStore {
         var state = FocusPendingState(focusStartedAt: focusStartedAt, teamId: teamId, entries: pendingEntries)
         state.dismissedThrough = dismissedThrough
         state.handledChannelIds = handledChannelIds
+        state.attempts = attempts
         do {
             try storage.save(state)
         } catch {

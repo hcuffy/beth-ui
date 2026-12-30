@@ -3,6 +3,8 @@ import Foundation
 public final class SlackClient: SlackReading, SlackReadMarking {
     public static let baseUrl = "https://slack.com/api/"
     static let pageLimit = 3
+    static let retryAfterCeiling = 3600
+    static let truncatedListProblem = "Slack has more conversations than Beth reads. Some unread messages may be missing."
     static let infoLimit = 30
     static let groupInfoLimit = 10
     static let groupUnreadProbeLimit = 20
@@ -72,7 +74,8 @@ public final class SlackClient: SlackReading, SlackReadMarking {
 
     static func decode<Payload: Decodable>(_ response: TaskHttpResponse) throws -> Payload {
         if response.status == 429 {
-            throw SlackError.rateLimited(retryAfterSeconds: response.headers["retry-after"].flatMap { Int($0) })
+            let seconds = response.headers["retry-after"].flatMap { Int($0) }
+            throw SlackError.rateLimited(retryAfterSeconds: seconds.map { min($0, retryAfterCeiling) })
         }
         if response.status == 401 { throw SlackError.unauthorized }
         guard (200..<300).contains(response.status) else { throw SlackError.http(status: response.status) }

@@ -122,6 +122,24 @@ struct SlackClientTests {
         await #expect(throws: SlackError.rateLimited(retryAfterSeconds: 7)) { try await client(transport).snapshot() }
     }
 
+    @Test func aHugeRetryAfterIsCappedAtOneHour() async {
+        let transport = FakeSlackTransport { _, _ in SlackFixtures.json("{}", status: 429, headers: ["retry-after": "999999"]) }
+        await #expect(throws: SlackError.rateLimited(retryAfterSeconds: 3600)) { try await client(transport).snapshot() }
+    }
+
+    @Test func aCutOffConversationListIsReported() async throws {
+        let transport = FakeSlackTransport { method, _ in
+            switch method {
+            case "auth.test": SlackFixtures.json(SlackFixtures.auth)
+            case "users.conversations":
+                SlackFixtures.json(#"{"ok":true,"channels":[],"response_metadata":{"next_cursor":"more"}}"#)
+            default: SlackFixtures.json(#"{"ok":true,"messages":{"matches":[]}}"#)
+            }
+        }
+        let snapshot = try await client(transport).snapshot()
+        #expect(snapshot.problems == [SlackClient.truncatedListProblem])
+    }
+
     @Test func otherFailuresMapToRemoteHttpAndDecoding() async {
         let remote = FakeSlackTransport { _, _ in SlackFixtures.json(#"{"ok":false,"error":"fatal_error"}"#) }
         await #expect(throws: SlackError.remote(code: "fatal_error")) { try await client(remote).snapshot() }

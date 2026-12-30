@@ -63,7 +63,15 @@ extension FocusStore {
             return
         }
         guard !hasOwnMessageThisSession(input) else {
+            attempts[channelId] = nil
             markHandled(channelId)
+            return
+        }
+        if let attempt = attempts[channelId], attempt.isFromEarlierLaunch {
+            let record = FocusReplyRecord(
+                channelId: channelId, incomingTs: attempt.incomingTs, senderUserId: attempt.incomingUserId, autoReplyTs: attempt.incomingTs,
+                focusStartedAt: sender.session, attemptedAt: dependencies.now())
+            await register(record, client: client)
             return
         }
         guard let incoming = FocusDirectMessageFilter.triggeringMessage(input), let senderUserId = incoming.userId,
@@ -78,7 +86,7 @@ extension FocusStore {
     private func adoptedReplyTimestamp(for attempt: FocusSendAttempt, in input: FocusScanInput) -> String? {
         let incomingValue = SlackTimestamp.value(attempt.incomingTs)
         return input.messages.first {
-            $0.userId == input.ownUserId && $0.text == attempt.text && SlackTimestamp.value($0.ts) > incomingValue
+            $0.userId == input.ownUserId && FocusSendAttempt.digest(of: $0.text) == attempt.textDigest && SlackTimestamp.value($0.ts) > incomingValue
         }?.ts
     }
 
@@ -101,14 +109,15 @@ extension FocusStore {
 
     private func sendReply(_ job: FocusReplyJob, client: any SlackDirectMessaging) async {
         guard isEnabled, !isYieldingToVacation, !sendsAreBlocked, focusStartedAt == job.focusStartedAt else { return }
+        let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
+        let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
+        attempts[job.channelId] = FocusSendAttempt(
+            textDigest: FocusSendAttempt.digest(of: text), incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
+        let attemptedAt = dependencies.now()
         persist()
         guard storageProblem == nil else { return }
         sendsInFlight.insert(job.channelId)
         defer { sendsInFlight.remove(job.channelId) }
-        let timer = timerProblem == nil ? timerState : FocusTimerState.stopped
-        let text = FocusReplyTemplate.text(for: replyContext(timer: timer, ownerName: job.ownerName))
-        attempts[job.channelId] = FocusSendAttempt(text: text, incomingTs: job.incoming.ts, incomingUserId: job.senderUserId)
-        let attemptedAt = dependencies.now()
         do {
             let replyTs = try await client.post(SlackOutgoingMessage(channelId: job.channelId, text: text))
             let record = FocusReplyRecord(
@@ -117,6 +126,7 @@ extension FocusStore {
             await register(record, client: client)
         } catch {
             handleSendFailure(error, channelId: job.channelId)
+            persist()
         }
     }
 

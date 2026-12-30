@@ -1250,3 +1250,13 @@ Voice control mode, step 5 of 5.
 - A transcript is unreadable when it has damaged lines and no line that parses. It stays listed, so it is not lost silently, but it cannot be resumed.
 - Settings → Diagnostics shows "Off" or "Not set up" instead of "Running" for features with nothing to run. Fault and pause texts are unchanged.
 - A damaged `mcp-widgets.json` is never written to, so no backup copy is needed.
+
+## B128: Slack auto-replies are at most once
+
+- Beth saves the attempt before it posts an auto-reply: `attempted` (keys only) in `vacation.json`, `attempts` in `focus-pending.json`. Both fields are optional, so older files still load and the file version stays 1.
+- An attempt that is still saved at launch has an unknown outcome. Beth never sends it again, even if Slack's history does not show it. A lost reply is better than a duplicate. Vacation Mode counts it as replied. Focus keeps the person under "Waiting for your reply".
+- A refusal that proves nothing was posted removes the saved attempt, so it can be sent later, also after a restart.
+- Within one run, a send with an unclear result is still retried after the backoff when Slack's history does not show it.
+- `focus-pending.json` holds a SHA-256 digest of the reply text, not the text, so Beth can still recognise its reply in Slack's history.
+- Slack's `Retry-After` is capped at one hour.
+- A conversation list cut off by the page limit is shown as a Slack problem line.

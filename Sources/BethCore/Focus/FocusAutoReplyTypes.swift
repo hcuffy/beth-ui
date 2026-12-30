@@ -88,6 +88,7 @@ public struct FocusPendingState: Equatable, Sendable {
     public var entries: [FocusPendingEntry]
     public var dismissedThrough: [String: String] = [:]
     public var handledChannelIds: Set<String> = []
+    var attempts: [String: FocusSendAttempt] = [:]
 
     public init(focusStartedAt: Date? = nil, teamId: String? = nil, entries: [FocusPendingEntry] = []) {
         self.focusStartedAt = focusStartedAt
