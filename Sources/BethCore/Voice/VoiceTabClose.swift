@@ -3,15 +3,20 @@ import Foundation
 public struct VoiceTabClose: Equatable, Sendable {
     public let id: UUID
     public let name: String
+    public let isRunningProgram: Bool
 
     @MainActor
     public init?(store: TerminalSessionStore) {
         guard let tab = store.selectedTab else { return nil }
         id = tab.id
         name = ControlCharacterSanitizer.singleLine(tab.title)
+        isRunningProgram = store.isTabBusy(tab.id)
     }
 
-    public var effect: String { "Close terminal tab \"\(name)\"." }
+    public var effect: String {
+        let close = "Close terminal tab \"\(name)\"."
+        return isRunningProgram ? "\(close) A program is still running in it and will be ended." : close
+    }
 
     @MainActor
     public func close(in store: TerminalSessionStore) -> String? {

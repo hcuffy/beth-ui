@@ -19,7 +19,8 @@ final class PaletteModel {
     init(context: PaletteContext, dismiss: @escaping @MainActor (_ afterwards: (@MainActor () -> Void)?) -> Void) {
         self.context = context
         self.dismiss = dismiss
-        entries = PaletteEntryBuilder(context: context).entries()
+        let hasTerminalTabs = context.opener.terminalStore.hasTabs
+        entries = PaletteEntryBuilder(context: context).entries().filter { $0.item.isListed(hasTerminalTabs: hasTerminalTabs) }
         let seed = context.appModel.paletteSeed
         context.appModel.paletteSeed = nil
         if let seed { query = seed.query } else { updateResults() }

@@ -49,7 +49,7 @@ struct PaletteEntryBuilder {
                     keywords: ["drawer", "console"])
             ) { terminal.toggleDrawer() },
             action(ActionSpec(id: "close-tab", title: "Close terminal tab", shortcut: AppShortcut.closeTerminalTab.keys, keywords: ["shell"])) {
-                terminal.closeSelectedTab()
+                terminal.requestCloseSelectedTab()
             },
         ]
         if let waiting = AttentionOrder.mostUrgent(context.coordinator.sessionsStore.attentionSessions) {

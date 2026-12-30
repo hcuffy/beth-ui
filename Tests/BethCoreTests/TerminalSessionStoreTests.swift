@@ -25,7 +25,7 @@ struct TerminalSessionStoreTests {
         let second = store.openTab(TerminalTabRequest(workingDirectory: "/work/two"))
         store.closeTab(id: second)
         #expect(store.selectedTabId == first)
-        store.closeSelectedTab()
+        store.requestCloseSelectedTab()
         #expect(store.tabs.isEmpty)
         #expect(store.selectedTabId == nil)
         #expect(store.isDrawerVisible == false)

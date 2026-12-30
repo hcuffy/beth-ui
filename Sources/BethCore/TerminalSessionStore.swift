@@ -18,6 +18,8 @@ public struct TerminalTab: Identifiable, Sendable, Equatable {
         self.isProcessAlive = true
     }
 
+    public var tooltip: String { "\(title)\n\(workingDirectory)" }
+
     public static func defaultTitle(for workingDirectory: String) -> String {
         let name = URL(fileURLWithPath: workingDirectory).lastPathComponent
         return name.isEmpty || name == "/" ? "zsh" : name
@@ -44,7 +46,6 @@ public final class TerminalSessionStore {
     public static let maximumTitleLength = 80
 
     private static let drawerHeightKey = "terminalDrawerHeight"
-    private static let drawerVisibleKey = "terminalDrawerVisible"
 
     @ObservationIgnored private let userDefaults: UserDefaults
 
@@ -52,9 +53,10 @@ public final class TerminalSessionStore {
     public var selectedTabId: UUID?
     public var launchErrorMessage: String?
 
-    public var isDrawerVisible: Bool {
-        didSet { userDefaults.set(isDrawerVisible, forKey: Self.drawerVisibleKey) }
-    }
+    public var isDrawerVisible = false
+
+    @ObservationIgnored public var isTabBusy: @MainActor (UUID) -> Bool = { _ in false }
+    @ObservationIgnored public var confirmEndingPrograms: @MainActor ([TerminalTab]) -> Bool = { _ in true }
 
     public var drawerHeight: Double {
         didSet {
@@ -70,7 +72,6 @@ public final class TerminalSessionStore {
         self.userDefaults = userDefaults
         let stored = userDefaults.double(forKey: Self.drawerHeightKey)
         drawerHeight = stored >= Self.minimumDrawerHeight ? stored : Self.defaultDrawerHeight
-        isDrawerVisible = userDefaults.bool(forKey: Self.drawerVisibleKey)
     }
 
     public var selectedTab: TerminalTab? {
@@ -98,10 +99,23 @@ public final class TerminalSessionStore {
         }
     }
 
-    public func closeSelectedTab() {
+    public var hasTabs: Bool { !tabs.isEmpty }
+
+    public func requestCloseTab(id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        if isTabBusy(id), !confirmEndingPrograms([tab]) { return }
+        closeTab(id: id)
+    }
+
+    public func requestCloseSelectedTab() {
         if let selectedTabId {
-            closeTab(id: selectedTabId)
+            requestCloseTab(id: selectedTabId)
         }
+    }
+
+    public func confirmQuit() -> Bool {
+        let busy = tabs.filter { isTabBusy($0.id) }
+        return busy.isEmpty || confirmEndingPrograms(busy)
     }
 
     public func selectAdjacentTab(offset: Int) {
