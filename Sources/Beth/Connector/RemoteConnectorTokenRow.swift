@@ -25,6 +25,7 @@ struct RemoteConnectorTokenRow: View {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
         }
+        .onAppear { host.tokenStatus.refresh() }
         .confirmationDialog("Rotate the access token?", isPresented: $isConfirmingRotate) {
             Button("Rotate", role: .destructive) { rotate() }
         } message: {
@@ -32,7 +33,7 @@ struct RemoteConnectorTokenRow: View {
         }
     }
 
-    private var hasToken: Bool { host.tokens.current() != nil }
+    private var hasToken: Bool { host.tokenStatus.hasToken }
 
     private var maskedText: String {
         hasToken ? String(repeating: "•", count: 24) : "A token is created the first time you turn the connector on."
