@@ -9,6 +9,7 @@ struct FocusPendingDocument: Codable, Equatable {
     var entries: [FocusPendingEntry]
     var dismissedThrough: [String: String]?
     var handledChannelIds: [String]?
+    var attempts: [String: FocusSendAttempt]?
 }
 
 public struct FocusPendingStorage: Sendable {
@@ -31,6 +32,7 @@ public struct FocusPendingStorage: Sendable {
         var state = FocusPendingState(focusStartedAt: document.focusStartedAt, teamId: document.teamId, entries: document.entries)
         state.dismissedThrough = document.dismissedThrough ?? [:]
         state.handledChannelIds = Set(document.handledChannelIds ?? [])
+        state.attempts = document.attempts ?? [:]
         return state
     }
 
@@ -42,7 +44,8 @@ public struct FocusPendingStorage: Sendable {
         let document = FocusPendingDocument(
             version: FocusPendingDocument.currentVersion, focusStartedAt: state.focusStartedAt, teamId: state.teamId,
             entries: state.entries, dismissedThrough: state.dismissedThrough.isEmpty ? nil : state.dismissedThrough,
-            handledChannelIds: state.handledChannelIds.isEmpty ? nil : state.handledChannelIds.sorted())
+            handledChannelIds: state.handledChannelIds.isEmpty ? nil : state.handledChannelIds.sorted(),
+            attempts: state.attempts.isEmpty ? nil : state.attempts)
         let data = try encoder.encode(document)
         let manager = FileManager.default
         if !manager.fileExists(atPath: directory) {

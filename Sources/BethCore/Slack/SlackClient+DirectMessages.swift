@@ -55,7 +55,7 @@ extension SlackClient: SlackDirectMessaging {
 
     public func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
         do {
-            let listed = try await listConversations(types: "im")
+            let listed = try await listConversations(types: "im").channels
             let direct = listed.filter { $0.isMpim != true && $0.id.hasPrefix("D") }
             return await externalMarked(SlackUnreadSelector.mostRecent(direct, limit: Self.infoLimit))
         } catch {

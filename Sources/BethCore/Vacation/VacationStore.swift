@@ -121,7 +121,9 @@ public final class VacationStore {
         }
         guard isEnabled else { return }
         startedAt = saved.startedAt
-        replied = Array(saved.replied.suffix(Self.maximumRepliedEntries))
+        let interrupted = saved.attemptedKeys.subtracting(saved.replied.map(\.key)).sorted()
+        let assumedSent = interrupted.map { VacationRepliedEntry(key: $0, repliedAt: dependencies.now()) }
+        replied = Array((saved.replied + assumedSent).suffix(Self.maximumRepliedEntries))
     }
 
     public func start() {
@@ -197,7 +199,9 @@ public final class VacationStore {
     func persist() {
         guard storageProblem == nil, let storage = dependencies.storage else { return }
         do {
-            try storage.save(VacationState(startedAt: startedAt, replied: replied))
+            var state = VacationState(startedAt: startedAt, replied: replied)
+            state.attemptedKeys = Set(attempts.keys)
+            try storage.save(state)
         } catch {
             storageProblem = StoredFile.autoReplySaveMessage(error, path: storage.path)
         }

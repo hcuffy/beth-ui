@@ -9,19 +9,20 @@ extension VacationStore {
     }
 
     func send(_ reply: VacationReply, poll: VacationPollContext) async {
+        let text = VacationReplyTemplate.text(for: replyContext)
+        let count = (attempts[reply.key]?.count ?? 0) + 1
+        attempts[reply.key] = VacationSendAttempt(text: text, incomingTs: reply.incomingTs, count: count)
         persist()
         guard storageProblem == nil else { return }
         sendsInFlight.insert(reply.key)
         defer { sendsInFlight.remove(reply.key) }
-        let text = VacationReplyTemplate.text(for: replyContext)
-        let count = (attempts[reply.key]?.count ?? 0) + 1
-        attempts[reply.key] = VacationSendAttempt(text: text, incomingTs: reply.incomingTs, count: count)
         do {
             _ = try await poll.client.post(SlackOutgoingMessage(channelId: reply.channelId, text: text, threadTs: reply.threadTs))
             markReplied(reply.key, session: poll.session)
         } catch {
             guard poll.session == sessionId else { return }
             handleSendFailure(error, reply: reply)
+            persist()
         }
     }
 

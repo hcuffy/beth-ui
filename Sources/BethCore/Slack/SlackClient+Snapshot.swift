@@ -4,12 +4,14 @@ extension SlackClient {
     func load() async throws -> SlackSnapshot {
         let auth: SlackAuthWire = try await call("auth.test")
         let account = SlackAccount(userId: auth.userId, teamId: auth.teamId, teamName: auth.team ?? "", url: auth.url ?? "")
-        let channels = try await listConversations(types: "im") + listConversations(types: "mpim")
+        let direct = try await listConversations(types: "im")
+        let groups = try await listConversations(types: "mpim")
+        let channels = direct.channels + groups.channels
         async let conversationPart = unreadConversations(from: channels, account: account)
         async let mentionPart = mentions(account: account)
         let (conversations, conversationProblems) = try await conversationPart
         let (foundMentions, mentionProblems) = try await mentionPart
-        var problems: [String] = []
+        var problems = direct.isTruncated || groups.isTruncated ? [Self.truncatedListProblem] : []
         for problem in conversationProblems + mentionProblems where !problems.contains(problem) { problems.append(problem) }
         return SlackSnapshot(
             account: account,
@@ -18,7 +20,7 @@ extension SlackClient {
             problems: problems)
     }
 
-    func listConversations(types: String) async throws -> [SlackChannelWire] {
+    func listConversations(types: String) async throws -> (channels: [SlackChannelWire], isTruncated: Bool) {
         var channels: [SlackChannelWire] = []
         var cursor: String?
         for _ in 0..<Self.pageLimit {
@@ -29,7 +31,7 @@ extension SlackClient {
             cursor = page.responseMetadata?.nextCursor.flatMap { $0.isEmpty ? nil : $0 }
             if cursor == nil { break }
         }
-        return channels
+        return (channels, cursor != nil)
     }
 
     func unreadConversations(from channels: [SlackChannelWire], account: SlackAccount) async throws -> ([SlackUnreadConversation], [String]) {

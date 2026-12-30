@@ -13,6 +13,7 @@ public struct VacationRepliedEntry: Codable, Equatable, Sendable {
 public struct VacationState: Equatable, Sendable {
     public var startedAt: Date?
     public var replied: [VacationRepliedEntry]
+    public var attemptedKeys: Set<String> = []
 
     public init(startedAt: Date? = nil, replied: [VacationRepliedEntry] = []) {
         self.startedAt = startedAt
