@@ -59,9 +59,9 @@ public struct McpAuthorizationRequest: Sendable {
         let rightBytes = Array(right.utf8)
         var difference = leftBytes.count ^ rightBytes.count
         for index in 0..<max(leftBytes.count, rightBytes.count) {
-            let a = index < leftBytes.count ? leftBytes[index] : 0
-            let b = index < rightBytes.count ? rightBytes[index] : 0
-            difference |= Int(a ^ b)
+            let leftByte = index < leftBytes.count ? leftBytes[index] : 0
+            let rightByte = index < rightBytes.count ? rightBytes[index] : 0
+            difference |= Int(leftByte ^ rightByte)
         }
         return difference == 0
     }

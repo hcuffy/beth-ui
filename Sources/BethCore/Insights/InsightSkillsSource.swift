@@ -37,7 +37,9 @@ struct InsightSkillsSource: InsightSource {
                 let path = directory + "/" + name + "/SKILL.md"
                 guard let data = fileSystem.readFile(at: path), let text = String(data: data, encoding: .utf8) else { continue }
                 let frontmatter = PluginFrontmatter.parse(text)
-                skills.append(InsightSkillInfo(name: frontmatter["name"] ?? name, description: frontmatter["description"] ?? "", path: path))
+                var skill = InsightSkillInfo(name: frontmatter["name"] ?? name, description: frontmatter["description"] ?? "", path: path)
+                skill.modifiedAt = fileSystem.modificationDate(at: path)
+                skills.append(skill)
             }
         }
         return InsightSourceOutput(skills: skills)

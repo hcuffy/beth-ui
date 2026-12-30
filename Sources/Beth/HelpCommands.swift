@@ -6,13 +6,9 @@ struct HelpCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .help) {
             Button("Beth Help") {
-                open(ManualLocation(bundled: Bundle.main.url(forResource: "MANUAL", withExtension: "md")))
+                let manual = ManualLocation(bundled: Bundle.main.url(forResource: "MANUAL", withExtension: "md"))
+                manual.open { NSWorkspace.shared.open($0) }
             }
         }
-    }
-
-    private func open(_ manual: ManualLocation) {
-        if let bundled = manual.bundled, NSWorkspace.shared.open(bundled) { return }
-        NSWorkspace.shared.open(manual.online)
     }
 }

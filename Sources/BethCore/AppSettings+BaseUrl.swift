@@ -32,6 +32,8 @@ extension AppSettings {
             _ = try TaskHttpStatus.validatedBaseUrl(text)
             return nil
         } catch {
+            let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard url?.user == nil, url?.password == nil else { return "The address must not contain a user name or password." }
             return "\(error.message) It must start with https://."
         }
     }

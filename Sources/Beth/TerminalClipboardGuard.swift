@@ -35,10 +35,6 @@ final class TerminalClipboardGuard: TerminalViewDelegate {
         view?.scrolled(source: source, position: position)
     }
 
-    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
-        view?.requestOpenLink(source: source, link: link, params: params)
-    }
-
     func bell(source: TerminalView) {
         view?.bell(source: source)
     }

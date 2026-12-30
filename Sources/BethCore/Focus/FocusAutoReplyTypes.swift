@@ -8,6 +8,7 @@ public struct FocusPendingEntry: Codable, Equatable, Identifiable, Sendable {
     public var autoReplyTs: String
     public var createdAt: Date
     public var lastNudgedAt: Date?
+    var replyDigests: [String]?
 
     public var id: String { "focus:\(channelId)" }
     public var incomingDate: Date { SlackTimestamp.date(incomingMessageTs) }

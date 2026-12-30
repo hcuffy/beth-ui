@@ -16,7 +16,9 @@ struct RemoteConnectorTokenRow: View {
                 .lineLimit(2)
             HStack {
                 Button(shownToken == nil ? "Show" : "Hide") { shownToken = shownToken == nil ? host.tokens.current() : nil }
+                    .disabled(!hasToken)
                 Button("Copy") { copy() }
+                    .disabled(!hasToken)
                 Button("Rotate…") { isConfirmingRotate = true }
             }
             if let message {
@@ -30,8 +32,10 @@ struct RemoteConnectorTokenRow: View {
         }
     }
 
+    private var hasToken: Bool { host.tokens.current() != nil }
+
     private var maskedText: String {
-        host.tokens.current() == nil ? "A token is created the first time you turn the connector on." : String(repeating: "•", count: 24)
+        hasToken ? String(repeating: "•", count: 24) : "A token is created the first time you turn the connector on."
     }
 
     private func copy() {

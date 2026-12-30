@@ -44,15 +44,15 @@ struct McpServerAttemptTests {
         return Fixture(store: store, accounts: accounts, clients: clients, id: draft.id, directory: directory)
     }
 
-    @Test func aRemovedServerKeepsNoAttemptCount() async throws {
+    @Test func aRemovedServerKeepsNoState() async throws {
         let fixture = try makeFixture(failure: .closed)
         defer { try? FileManager.default.removeItem(atPath: fixture.directory) }
         await fixture.store.connect(id: fixture.id)
         await fixture.store.reconnect(id: fixture.id)
-        #expect(fixture.store.connectionAttempts[fixture.id] == 2)
+        #expect(fixture.store.state(for: fixture.id) != .idle)
         try fixture.accounts.setEnabled(false, for: fixture.id)
         await fixture.store.sync()
-        #expect(fixture.store.connectionAttempts[fixture.id] == nil)
+        #expect(fixture.store.state(for: fixture.id) == .idle)
     }
 
     @Test func anOlderAttemptDoesNotReplaceTheNewerClient() async throws {

@@ -8,7 +8,11 @@ public struct AIResolveSummary: Sendable, Equatable {
     public var message: String {
         let list = files.map { "• \($0)" }.joined(separator: "\n")
         return "These files will be sent to Claude through your Claude Code login:\n\(list)\n\n"
-            + "\(chunkCount) conflict(s), \(lineCount) line(s) of code in total."
+            + "\(Self.counted(chunkCount, "conflict")), \(Self.counted(lineCount, "line")) of code in total."
+    }
+
+    private static func counted(_ count: Int, _ noun: String) -> String {
+        "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
 }
 

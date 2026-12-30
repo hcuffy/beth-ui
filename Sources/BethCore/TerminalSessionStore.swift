@@ -56,7 +56,7 @@ public final class TerminalSessionStore {
     public var isDrawerVisible = false
 
     @ObservationIgnored public var isTabBusy: @MainActor (UUID) -> Bool = { _ in false }
-    @ObservationIgnored public var confirmEndingPrograms: @MainActor ([TerminalTab]) -> Bool = { _ in true }
+    @ObservationIgnored public var confirmEndingPrograms: @MainActor ([TerminalTab], TerminalEnding) -> Bool = { _, _ in true }
 
     public var drawerHeight: Double {
         didSet {
@@ -103,7 +103,7 @@ public final class TerminalSessionStore {
 
     public func requestCloseTab(id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
-        if isTabBusy(id), !confirmEndingPrograms([tab]) { return }
+        if isTabBusy(id), !confirmEndingPrograms([tab], .closing) { return }
         closeTab(id: id)
     }
 
@@ -115,7 +115,7 @@ public final class TerminalSessionStore {
 
     public func confirmQuit() -> Bool {
         let busy = tabs.filter { isTabBusy($0.id) }
-        return busy.isEmpty || confirmEndingPrograms(busy)
+        return busy.isEmpty || confirmEndingPrograms(busy, .quitting)
     }
 
     public func selectAdjacentTab(offset: Int) {

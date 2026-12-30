@@ -89,7 +89,9 @@ extension VacationStore {
     private func replyToDirectMessages(_ poll: VacationPollContext) async throws(SlackError) {
         let (client, account) = (poll.client, poll.account)
         let started = startedAt ?? dependencies.now()
-        let channels = try await client.directChannels().filter { channel in
+        let listed = try await client.directChannelList()
+        if listed.isTruncated { raise(.message(SlackClient.truncatedReplyProblem)) }
+        let channels = listed.channels.filter { channel in
             FocusDirectMessageFilter.isEligible(channel, ownUserId: account.userId) && !hasReplied(VacationReplyKey.direct(channel.id))
         }
         let due = FocusChannelPlanner.due(

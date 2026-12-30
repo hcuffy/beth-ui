@@ -193,8 +193,8 @@ final class VoiceCoordinator {
     private func handOver(_ text: String) -> Bool {
         guard let runCommand else { return false }
         session.dismiss()
-        Task {
-            runCommand(text) { [weak self] in
+        Task { [weak self] in
+            runCommand(text) {
                 ActivationPolicy.bringToFront()
                 self?.openMainWindow?()
             }

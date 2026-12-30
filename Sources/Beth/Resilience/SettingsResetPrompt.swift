@@ -4,7 +4,7 @@ import BethCore
 @MainActor
 enum SettingsResetPrompt {
     static func run() {
-        guard let domain = Bundle.main.bundleIdentifier, isConfirmed() else { return }
+        guard let domain = Bundle.main.bundleIdentifier, isConfirmed(), AppRelaunch.confirmEndingPrograms() else { return }
         do {
             try SettingsReset(domain: domain).run()
         } catch {

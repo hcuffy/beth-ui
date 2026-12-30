@@ -41,6 +41,7 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         var directChannelCalls = 0
         var sinceRequests: [String: [String]] = [:]
         var readError: SlackError?
+        var isListTruncated = false
         var scopes: Set<String>?
         var onHistory: (@Sendable () async -> Void)?
         var counter = 0
@@ -85,11 +86,11 @@ final class FakeFocusSlack: SlackDirectMessaging, Sendable {
         storage.withLock { $0.names[userId] ?? "Unknown" }
     }
 
-    func directChannels() async throws(SlackError) -> [SlackDirectChannel] {
+    func directChannelList() async throws(SlackError) -> SlackDirectChannelList {
         try storage.withLock { state throws(SlackError) in
             state.directChannelCalls += 1
             if let error = state.readError { throw error }
-            return state.channels
+            return SlackDirectChannelList(channels: state.channels, isTruncated: state.isListTruncated)
         }
     }
 

@@ -41,7 +41,7 @@ struct AIResolveSafetyTests {
         let summary = try result.get()
         #expect(summary.files == ["src/App.swift"] && summary.chunkCount == 2)
         #expect(summary.lineCount == (2 + 1 + 1 + 1) + (1 + 1 + 1 + 1))
-        #expect(summary.message.contains("src/App.swift") && summary.message.contains("2 conflict(s), 9 line(s)"))
+        #expect(summary.message.contains("src/App.swift") && summary.message.contains("2 conflicts, 9 lines"))
     }
 
     @Test func contextIsCutToTwentyLinesOfTheSameFile() throws {

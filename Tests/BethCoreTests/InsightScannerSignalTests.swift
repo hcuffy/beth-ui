@@ -28,7 +28,7 @@ struct InsightScannerSignalTests {
     @Test func unusedSkillWithSessionsReadGivesRemoveSkill() async throws {
         let home = InsightFixtureHome()
         defer { home.remove() }
-        try home.addSkill(name: "deploy-helper", description: "Deploys things")
+        try home.addSkill(name: "deploy-helper", description: "Deploys things", daysOld: 40)
         try home.addSession(lines: [InsightLine.prompt("Just one ordinary question here", at: home.hoursAgo(2))])
         let result = await scan(home)
         let removals = result.insights.filter { $0.kind == .removeSkill }
@@ -43,6 +43,14 @@ struct InsightScannerSignalTests {
         #expect(await scan(home).insights.isEmpty)
         try home.addSession(lines: [InsightLine.prompt("Another ordinary question here", at: home.hoursAgo(2))])
         #expect(await scan(home, request: makeInsightRequest(sessions: false)).insights.isEmpty)
+    }
+
+    @Test func aSkillCreatedInTheLast30DaysIsNotCalledUnused() async throws {
+        let home = InsightFixtureHome()
+        defer { home.remove() }
+        try home.addSkill(name: "deploy-helper", daysOld: 2)
+        try home.addSession(lines: [InsightLine.prompt("Just one ordinary question here", at: home.hoursAgo(2))])
+        #expect(await scan(home).insights.filter { $0.kind == .removeSkill }.isEmpty)
     }
 
     @Test func usedSkillIsNotRemoved() async throws {

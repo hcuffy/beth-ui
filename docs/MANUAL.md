@@ -292,7 +292,7 @@ The terminal is a drawer at the bottom of the main window. It supports tabs.
 - Show or hide it with ⌘J, or open a tab with ⌘T or the New terminal button.
 - Switch tabs by clicking them or with ⌘⇧] (next) and ⌘⇧[ (previous). Tabs are buttons, so VoiceOver and the keyboard can use them.
 - Close the current tab with ⌘W when the terminal is focused. If the terminal is not focused, ⌘W closes the window as usual.
-- If a program is still running in a tab, closing the tab or quitting Beth asks first. Quitting asks once for all such tabs.
+- If a program is still running in the foreground in a tab, closing the tab or quitting Beth asks first. Quitting asks once for all such tabs. Update and Restart and Reset settings ask in the same way. A job you started with `&` does not count.
 - The drawer is closed when Beth starts. Hover a tab to see its full title and folder.
 - "Close terminal tab" shows in the command palette only while a tab is open.
 - Help → Beth Help opens this manual.
@@ -374,7 +374,7 @@ In Settings → Tasks, under Start task, you can:
 
 The window also checks the repository's git settings as they are now, and keeps Start off if they need your approval. If the repository has no remote, several remotes with none fitting, or an unknown default branch, the Start task window says what is wrong and how to fix it. The Start button stays off only while "Create branch" is on, so a repository without a remote can still just open Claude. Beth does not guess.
 
-GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in Settings → Accounts. The address must start with `https://`. Beth does not save any other address and tells you why. The menu bar panel says "No tasks" when there are none, and shows the error when tasks cannot load.
+GitHub and GitLab can also use a different server if you are not on github.com or gitlab.com. Set the base URL in Settings → Accounts. The address must start with `https://` and must not contain a user name or password. Beth does not save any other address and tells you why. The menu bar panel says "No tasks" when there are none, and shows the error when tasks cannot load.
 
 ## Slack
 
@@ -386,7 +386,7 @@ When you read a message in Slack, it leaves Beth at the next check. When you ope
 
 If Beth cannot read or save `focus-pending.json` or `vacation.json` (damaged, locked, or written by a newer Beth), it sends no automatic replies of that kind and shows why in the menu bar panel and in Settings. Quit Beth, move or repair the file, then open Beth again.
 
-Only one copy of Beth runs at a time. Opening a second copy brings up the first one. When Beth quits, a new copy can start right away.
+Only one copy of Beth runs at a time. Opening a second copy brings up the first one. After Beth has quit, you can open it again at once.
 
 ### Vacation Mode
 
@@ -409,7 +409,7 @@ With a return date, Vacation Mode turns itself off when that day starts, at midn
 
 If Focus auto-reply is on too, Vacation Mode answers and Focus stays quiet, so nobody gets two replies. Focus answers again after Vacation Mode ends, but only to messages that arrive after that. Messages that came during your vacation do not get a Focus reply.
 
-Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. Without `chat:write` it sends nothing and says so in the panel and in Settings. Without `search:read` it still answers one-to-one messages and shows a note that mentions need that scope; the status keeps counting replies. "Check again" tries mentions again after you add the scope. "Check again" does not skip a wait that Beth set after a failed send or a Slack rate limit. After you fix a Slack problem, press "Check again". Safe Mode pauses Vacation Mode, so it sends nothing until you press Resume. The banner and the status then say that it is paused. Beth saves who it answered (chat and thread ids and times, no message text) in `vacation.json` under `~/Library/Application Support/Beth/`, and removes it when Vacation Mode turns off. Beth notes a reply before it sends it. If Beth quits or crashes during a send, it does not send that reply again, so in rare cases that person gets none.
+Vacation Mode needs the Slack user token scopes `chat:write` and `search:read`. Without `chat:write` it sends nothing and says so in the panel and in Settings. Without `search:read` it still answers one-to-one messages and shows a note that mentions need that scope; the status keeps counting replies. "Check again" tries mentions again after you add the scope. "Check again" does not skip a wait that Beth set after a failed send or a Slack rate limit. After you fix a Slack problem, press "Check again". Safe Mode pauses Vacation Mode, so it sends nothing until you press Resume. The banner and the status then say that it is paused. Beth saves who it answered (chat and thread ids and times, no message text) in `vacation.json` under `~/Library/Application Support/Beth/`, and removes it when Vacation Mode turns off. Beth notes a reply before it sends it. If Beth does not learn whether Slack took the reply (for example it quits during the send, or the connection drops) and you then quit or restart Beth, it does not send that reply again, so in rare cases that person gets none. If you have more direct messages than Beth reads (600), Beth says so, because some people may get no automatic reply.
 
 ### Focus auto-reply
 
@@ -419,7 +419,7 @@ You can change the note in Settings → Notifications, under Focus. "Pronoun in 
 
 Settings → Notifications shows a live preview of the exact note. It uses your running TMetric task, or a sample task when no timer runs. "Include task name" is off by default, so the note says only that you are focused. Turn it on to add your running TMetric task name and its start time. It does not answer group messages, channels, bots, Slackbot or Slack Connect chats with people outside your workspace (if Slack cannot say whether someone is from outside, for example without the `users:read` scope, Beth does not answer them), and only answers messages that arrive after you turned Focus on. Beth keeps working with all windows closed while Focus is on.
 
-Each person gets at most one auto-reply per Focus session. Once Beth has answered a chat, or has seen your own message in it, it sends no more auto-replies there until you turn Focus auto-reply off and on again. This also holds after you restart Beth. If Beth quits or crashes during a send, it does not send that reply again, and the person still shows under "Waiting for your reply".
+Each person gets at most one auto-reply per Focus session. Once Beth has answered a chat, or has seen your own message in it, it sends no more auto-replies there until you turn Focus auto-reply off and on again. This also holds after you restart Beth. If Beth does not learn whether Slack took a reply and you then quit or restart Beth, it does not send that reply again, and the person still shows under "Waiting for your reply".
 
 This needs the optional Slack user token scope `chat:write`. When you turn Focus on, Beth checks the scopes of the token. Without `chat:write` it sends nothing and says so in the panel and in Settings. After you add the scope, or fix any other Slack problem, press "Check again" in the panel or in Settings.
 

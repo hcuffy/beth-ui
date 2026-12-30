@@ -33,6 +33,7 @@ enum FocusReplyCheck {
         let incomingValue = SlackTimestamp.value(entry.incomingMessageTs)
         return messages.contains { message in
             message.userId == ownUserId && message.ts != entry.autoReplyTs && SlackTimestamp.value(message.ts) > incomingValue
+                && entry.replyDigests?.contains(FocusSendAttempt.digest(of: message.text)) != true
         }
     }
 }

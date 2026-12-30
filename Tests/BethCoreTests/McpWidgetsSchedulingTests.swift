@@ -67,7 +67,7 @@ struct McpWidgetsSchedulingTests {
             await MainActor.run {
                 var unapproved = second
                 unapproved.scheduledRunApproval = nil
-                try? store.update(unapproved)
+                #expect(throws: Never.self) { try store.update(unapproved) }
             }
         }
         await store.refreshDueWidgets()

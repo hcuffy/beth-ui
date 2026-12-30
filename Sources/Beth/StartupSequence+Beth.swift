@@ -4,6 +4,7 @@ import SwiftUI
 extension BethApp {
     func startUp() async {
         applicationDelegate.confirmQuit = { [terminalStore] in terminalStore.confirmQuit() }
+        AppRelaunch.confirmEndingPrograms = { [terminalStore] in terminalStore.confirmQuit() }
         applicationDelegate.shutdownServers = { [mcpStore, mcpWidgets, helperHost, connectorHost] in
             mcpWidgets.stop()
             helperHost.stop()
