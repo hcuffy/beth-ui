@@ -48,7 +48,8 @@ public struct McpOAuthFlow: Sendable {
             endpoint: info.authorizationEndpoint, clientId: client.clientId, pkce: try McpPkce.generate(),
             state: try McpAuthorizationRequest.makeState(), resource: info.resource, scope: info.scope)
         let callback = try await present(authorization.url)
-        let code = try McpAuthorizationRequest.code(fromCallback: callback, expectedState: authorization.state)
+        let issuer = info.issuer.map { McpExpectedIssuer(value: $0, isRequired: info.sendsIssuerParameter) }
+        let code = try McpAuthorizationRequest.code(fromCallback: callback, expectedState: authorization.state, issuer: issuer)
         let grant = McpTokenGrant(
             kind: .authorizationCode(code: code, verifier: authorization.pkce.verifier), endpoint: info.tokenEndpoint,
             clientId: client.clientId, clientSecret: client.clientSecret, resource: info.resource)

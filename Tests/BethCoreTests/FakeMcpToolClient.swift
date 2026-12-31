@@ -40,6 +40,7 @@ final class FakeMcpToolClient: McpToolClient, Sendable {
     func connect() async throws -> McpServerSummary {
         if let hook = state.withLock({ $0.onConnect }) { await hook() }
         state.withLock { $0.connects += 1 }
+        try Task.checkCancellation()
         if let failure { throw failure }
         return McpServerSummary(serverName: "fake", serverVersion: "1", toolCount: tools.count, toolNames: tools.map(\.name))
     }

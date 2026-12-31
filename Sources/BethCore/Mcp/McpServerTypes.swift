@@ -30,6 +30,7 @@ public enum McpRunOutcome: Equatable, Sendable {
     case finished(McpToolResult)
     case failed(String)
     case busy
+    case cancelled
 }
 
 public struct McpServersDependencies: Sendable {

@@ -19,7 +19,7 @@ struct McpResultView: View {
         switch outcome {
         case .finished(let result): finished(result)
         case .failed(let message): failure(message)
-        case .busy: EmptyView()
+        case .busy, .cancelled: EmptyView()
         }
     }
 

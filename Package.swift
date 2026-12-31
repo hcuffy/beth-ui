@@ -22,5 +22,6 @@ let package = Package(
         ),
         .executableTarget(name: "BethCLI", dependencies: ["BethCore"]),
         .testTarget(name: "BethCoreTests", dependencies: ["BethCore"]),
+        .testTarget(name: "BethTests", dependencies: ["Beth", "BethCore"]),
     ]
 )

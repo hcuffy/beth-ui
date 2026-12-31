@@ -38,7 +38,7 @@ extension McpWidgetsStore {
             guard let last = lastAttempts[widget.id] else { return true }
             return now.timeIntervalSince(last) >= widget.refreshInterval
         }
-        for widget in due { await run(id: widget.id, isScheduled: true) }
+        for widget in due where !Task.isCancelled { await run(id: widget.id, isScheduled: true) }
     }
 
     public func refresh(id: UUID) async {
@@ -52,7 +52,12 @@ extension McpWidgetsStore {
             states[id] = .serverMissing
             return
         }
-        guard await prepareServer(for: widget) else { return }
+        let isReady = await prepareServer(for: widget)
+        guard !Task.isCancelled else {
+            lastAttempts[id] = nil
+            return
+        }
+        guard isReady else { return }
         if fullTexts[id] == nil { states[id] = .loading }
         guard let authorization = authorization(for: widget, isScheduled: isScheduled) else {
             if states[id] == .loading { states[id] = nil }
@@ -63,6 +68,9 @@ extension McpWidgetsStore {
         guard let current = self.widget(id: id), current.sameRequest(as: widget) else { return }
         switch outcome {
         case .busy: lastAttempts[id] = nil
+        case .cancelled:
+            lastAttempts[id] = nil
+            if states[id] == .loading { states[id] = nil }
         case .failed(let message): states[id] = .failed(message: message)
         case .finished(let result): apply(result, to: current)
         }
@@ -88,6 +96,7 @@ extension McpWidgetsStore {
             await servers.connect(id: serverId)
         default: break
         }
+        guard !Task.isCancelled else { return false }
         switch servers.state(for: serverId) {
         case .needsConfirmation:
             states[id] = .needsConfirmation

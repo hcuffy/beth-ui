@@ -1,5 +1,15 @@
 import Foundation
 
+public struct McpExpectedIssuer: Sendable {
+    public var value: String
+    public var isRequired: Bool
+
+    public init(value: String, isRequired: Bool) {
+        self.value = value
+        self.isRequired = isRequired
+    }
+}
+
 public struct McpAuthorizationRequest: Sendable {
     public var endpoint: URL
     public var clientId: String
@@ -39,13 +49,21 @@ public struct McpAuthorizationRequest: Sendable {
         return components.url ?? endpoint
     }
 
-    public static func code(fromCallback url: URL, expectedState: String) throws(McpAuthError) -> String {
+    public static func code(
+        fromCallback url: URL, expectedState: String, issuer: McpExpectedIssuer? = nil
+    ) throws(McpAuthError) -> String {
         guard url.scheme?.lowercased() == McpOAuthConstants.callbackScheme, url.host(percentEncoded: false)?.lowercased() == "oauth",
             url.path == "/callback"
         else { throw .invalidCallback("unexpected address") }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let state = value("state"), constantTimeEquals(state, expectedState) else { throw .stateMismatch }
+        if let issuer {
+            let received = value("iss")
+            guard received == issuer.value || (received == nil && !issuer.isRequired) else {
+                throw .invalidCallback("it does not come from the expected login server")
+            }
+        }
         if let error = value("error") {
             let detail = value("error_description").map { McpAuthText.singleLine($0) } ?? ""
             throw .authorizationDenied(detail.isEmpty ? McpAuthText.singleLine(error) : detail)

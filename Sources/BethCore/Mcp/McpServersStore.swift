@@ -105,6 +105,10 @@ public final class McpServersStore {
             supervisor.reportSuccess(for: .mcpServers)
         } catch {
             guard isCurrent(id, config: config, attempt: attempt) else { return await client.shutdown() }
+            if error is CancellationError {
+                states[id] = .idle
+                return
+            }
             if case McpTestError.needsLogin(let challenge) = error {
                 states[id] = .needsLogin(challenge)
                 return
@@ -158,6 +162,8 @@ public final class McpServersStore {
         do {
             let call = McpToolCall(name: request.toolName, arguments: request.arguments, isSafeToRetry: isReadOnly(request))
             outcome = .finished(try await client.call(call))
+        } catch is CancellationError {
+            return .cancelled
         } catch {
             if case McpTestError.needsLogin(let challenge) = error { states[id] = .needsLogin(challenge) }
             outcome = .failed(Self.message(for: error))
@@ -213,7 +219,6 @@ public final class McpServersStore {
 
     private static func message(for error: any Error) -> String {
         if let known = error as? McpTestError { return known.message }
-        if error is CancellationError { return McpTestError.closed.message }
         return error.localizedDescription
     }
 }
