@@ -107,9 +107,9 @@ One-time setup by the maintainer:
 
 1. `swift scripts/updateSigning.swift generate` prints a public and a private key. Keep the private key out of the repository and out of chat.
 2. Put the public key into `Resources/UpdatePublicKey.txt` and commit it.
-3. Add the private key as the secret `UPDATE_SIGNING_KEY` in the `release` environment. The release workflow then signs every disk image after notarization, checks the signature against the public key and attaches `Beth-<version>.dmg.sig`.
+3. Add the private key as the repository secret `UPDATE_SIGNING_KEY`, or as a secret of the `release` environment. The release workflow then signs every disk image after notarization, checks the signature against the public key and attaches `Beth-<version>.dmg.sig`.
 
-A `v<version>` tag fails without `UPDATE_SIGNING_KEY`; beta tags and dry runs may go without. Without the public key a build can check for updates but opens the release page instead of installing. Releases without a `.sig` file behave the same way. Losing the private key means installed apps cannot trust new releases: ship the new public key in a release that people install by hand.
+Every release tag, beta included, fails without `UPDATE_SIGNING_KEY`; only dry runs may go without. With a repository secret, CI on `main` also checks that the private key matches the committed public key. Without the public key a build can check for updates but opens the release page instead of installing. Releases without a `.sig` file behave the same way. Losing the private key means installed apps cannot trust new releases: ship the new public key in a release that people install by hand.
 
 ## Uninstall
 

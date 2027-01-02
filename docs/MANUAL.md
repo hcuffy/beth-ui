@@ -701,6 +701,8 @@ Releases that are not signed by Apple (all betas for now) are a new app for macO
 
 Beth installs an update only when the download matches the signature that came with the release. Just before it replaces itself, Beth checks again that the new app did not change. If the signature is missing or wrong, or the app inside is not Beth, nothing is installed and Beth says why.
 
+Betas up to 0.1.0-beta.8 cannot install updates by themselves. Install the next version by hand once. After that, Beth can update itself.
+
 Beth cannot replace itself when it runs from a folder it cannot write to, or straight from the disk image. Move it to Applications first. A build without an update key, and a development run, show the release page instead of installing.
 
 ## Diagnostics and crash reports

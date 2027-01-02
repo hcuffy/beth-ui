@@ -1276,3 +1276,9 @@ Voice control mode, step 5 of 5.
 - The OAuth callback `iss` must equal the discovered issuer, as an exact string (RFC 9207). A missing `iss` is refused only when the server metadata says it sends one. PKCE and `state` do not stop a mix-up between two authorization servers.
 - Cancelling an MCP call closes its connection, like a timeout, because a stdio read cannot be cancelled. It throws `CancellationError`, is not retried and does not count towards the restart backoff. The MCP store and widgets treat it as neither success nor failure: a cancelled connect returns to idle, a cancelled run records nothing.
 - `BethTests` tests the app target, for wiring between hosts and views that `BethCore` tests cannot see.
+
+## B131: Every release carries an update signature
+
+- `Resources/UpdatePublicKey.txt` holds the publisher's public key, so every build can install updates. A test fails when the key is missing or is not 32 bytes.
+- Every release tag, beta included, fails without `UPDATE_SIGNING_KEY`, before anything is built, and always attaches the `.sig` file. A release without it (as `0.1.0-beta.8` was) cannot be installed by Beth. This replaces the beta exception. Developer ID signing and notarization rules do not change.
+- The check that the private key matches the public key runs in CI only on pushes to `main`. A pull request could change the signing script and read the key. The release workflow checks the signature again before it publishes.

@@ -17,6 +17,7 @@ jobs:
     runs-on: macos-26-intel
     env:
       SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 8
+      HAS_UPDATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +25,15 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: swift --version
+      - name: Check that the update signing key matches the public key
+        if: github.event_name == 'push' && env.HAS_UPDATE_KEY == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          checkedFile="$RUNNER_TEMP/update-key-check"
+          printf 'update key check' > "$checkedFile"
+          swift scripts/updateSigning.swift sign "$checkedFile"
+          swift scripts/updateSigning.swift verify "$checkedFile" "$(tr -d '[:space:]' < Resources/UpdatePublicKey.txt)"
       - name: Lint
         run: make lint
       - name: Build
