@@ -44,7 +44,7 @@ public final class UpdateSettings {
         let stored = userDefaults.string(forKey: Self.channelKey).flatMap(UpdateChannel.init)
         channel = stored ?? (currentVersion?.isPrerelease == true ? .beta : .stable)
         checksAutomatically = userDefaults.object(forKey: Self.checksKey) as? Bool ?? true
-        installsAutomatically = userDefaults.object(forKey: Self.installsKey) as? Bool ?? false
+        installsAutomatically = userDefaults.object(forKey: Self.installsKey) as? Bool ?? true
         lastCheckDate = userDefaults.object(forKey: Self.lastCheckKey) as? Date
         skippedVersion = userDefaults.string(forKey: Self.skippedKey)
         notifiedVersion = userDefaults.string(forKey: Self.notifiedKey)
