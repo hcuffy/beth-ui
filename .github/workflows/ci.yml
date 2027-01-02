@@ -26,7 +26,10 @@ jobs:
       - name: Toolchain
         run: swift --version
       - name: Check that the update signing key matches the public key
-        if: github.event_name == 'push' && env.HAS_UPDATE_KEY == 'true'
+        if: >-
+          env.HAS_UPDATE_KEY == 'true' && (github.event_name == 'push' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'))
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |

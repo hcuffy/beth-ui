@@ -12,10 +12,10 @@ struct UpdateSettingsTests {
         return userDefaults
     }
 
-    @Test func defaultsCheckAutomaticallyButDoNotInstall() throws {
+    @Test func defaultsCheckAndInstallAutomatically() throws {
         let settings = UpdateSettings(userDefaults: try makeDefaults(), currentVersion: AppVersion("0.1.0"))
         #expect(settings.checksAutomatically)
-        #expect(!settings.installsAutomatically)
+        #expect(settings.installsAutomatically)
         #expect(settings.channel == .stable)
         #expect(settings.lastCheckDate == nil)
         #expect(settings.skippedVersion == nil)
@@ -34,18 +34,35 @@ struct UpdateSettingsTests {
         #expect(second.channel == .stable)
     }
 
+    @Test func anUpgradeWithoutAStoredInstallChoiceInstallsAutomatically() throws {
+        let defaults = try makeDefaults()
+        let older = UpdateSettings(userDefaults: defaults, currentVersion: nil)
+        older.checksAutomatically = false
+        older.channel = .beta
+        let upgraded = UpdateSettings(userDefaults: defaults, currentVersion: nil)
+        #expect(upgraded.installsAutomatically)
+        #expect(!upgraded.checksAutomatically)
+        #expect(upgraded.channel == .beta)
+    }
+
+    @Test func aStoredChoiceNotToInstallIsKept() throws {
+        let defaults = try makeDefaults()
+        UpdateSettings(userDefaults: defaults, currentVersion: nil).installsAutomatically = false
+        #expect(!UpdateSettings(userDefaults: defaults, currentVersion: nil).installsAutomatically)
+    }
+
     @Test func valuesPersist() throws {
         let defaults = try makeDefaults()
         let settings = UpdateSettings(userDefaults: defaults, currentVersion: nil)
         settings.checksAutomatically = false
-        settings.installsAutomatically = true
+        settings.installsAutomatically = false
         settings.skippedVersion = "v0.2.0"
         settings.notifiedVersion = "v0.2.0"
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         settings.lastCheckDate = date
         let reloaded = UpdateSettings(userDefaults: defaults, currentVersion: nil)
         #expect(!reloaded.checksAutomatically)
-        #expect(reloaded.installsAutomatically)
+        #expect(!reloaded.installsAutomatically)
         #expect(reloaded.skippedVersion == "v0.2.0")
         #expect(reloaded.notifiedVersion == "v0.2.0")
         #expect(reloaded.lastCheckDate == date)

@@ -902,7 +902,7 @@ How it works:
 - Asset names and URLs are fixed: `Beth-<version>.dmg` and `Beth-<version>.dmg.sig` under `https://github.com/<repository>/releases/download/<tag>/`. Anything else is ignored. Requests and redirects may only go to the GitHub hosts in `UpdateHostPolicy` over HTTPS; downloads stop at 300 MB; the release list is read from `api.github.com` only.
 - Install: verify the signature, mount the image read-only with `hdiutil` (through `CommandRunner`, argument arrays), copy `Beth.app` with `ditto`, run `codesign --verify --strict --deep`, check bundle identifier and release label, detach. Then move the running app to `Application Support/Beth/updates/previous` and the new app into its place; if the second move fails the old app moves back. A move keeps the running process valid. No shell and no new process type are needed. A target in a read-only folder or in App Translocation is refused with a message.
 - Relaunch: shut down the servers, finish the run marker, start a new instance with `NSWorkspace.openApplication`, exit. With "Download and install updates automatically" the verified app waits in the staging folder and is moved in during `applicationWillTerminate`. Staging is cleared at every start.
-- Defaults: checking is on and installing is off. A check sends no personal data (only the address and `Beth-Updater/<version>` as User-Agent), unlike the content that B-decisions keep behind a confirmation. Installing replaces the app, so the user opts in. The notification for a new version is sent once per version and honors quiet hours.
+- Defaults (installing is on since B132): checking is on and installing is off. A check sends no personal data (only the address and `Beth-Updater/<version>` as User-Agent), unlike the content that B-decisions keep behind a confirmation. Installing replaces the app, so the user opts in. The notification for a new version is sent once per version and honors quiet hours.
 - Not done: delta updates, rollback in the UI (the previous app stays in `updates/previous`), checks on a schedule while Beth is closed, and release notes inside the banner. The signing key cannot be rotated from inside an old build.
 
 ## B95: Resilience core types
@@ -1281,4 +1281,12 @@ Voice control mode, step 5 of 5.
 
 - `Resources/UpdatePublicKey.txt` holds the publisher's public key, so every build can install updates. A test fails when the key is missing or is not 32 bytes.
 - Every release tag, beta included, fails without `UPDATE_SIGNING_KEY`, before anything is built, and always attaches the `.sig` file. A release without it (as `0.1.0-beta.8` was) cannot be installed by Beth. This replaces the beta exception. Developer ID signing and notarization rules do not change.
-- The check that the private key matches the public key runs in CI only on pushes to `main`. A pull request could change the signing script and read the key. The release workflow checks the signature again before it publishes.
+- The check that the private key matches the public key runs in CI on pushes to `main` and on pull requests from this repository, so a mismatch shows before merge. Forks and Dependabot are skipped, and `pull_request_target` is never used. A pull request can change the signing script and read the key, but anyone with write access can already run a workflow on a branch, so a limit to `main` adds no real protection. The release workflow checks the signature again before it publishes.
+
+## B132: Updates install automatically by default
+
+The owner wants updates to be automatic for everyone. This replaces the opt-in default of B94.
+
+- "Download and install updates automatically" is on when no choice is stored, also after an upgrade from a version where it was off and never touched. A stored choice is kept.
+- With automatic checks turned off, nothing is downloaded by itself. A build without a public key installs nothing.
+- The signature and code signature checks do not change.

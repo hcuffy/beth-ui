@@ -120,7 +120,6 @@ struct UpdateStoreTests {
     @Test func automaticInstallStagesInTheBackgroundAndInstallsOnQuit() async throws {
         let harness = try UpdateStoreHarness.make()
         defer { harness.cleanUp() }
-        harness.settings.installsAutomatically = true
         await harness.store.checkForUpdates(isManual: false)
         guard case .ready = harness.store.state else {
             Issue.record("expected ready, got \(harness.store.state)")
@@ -131,12 +130,25 @@ struct UpdateStoreTests {
         #expect(harness.installedMarker == "new")
     }
 
-    @Test func quitDoesNotInstallAnUpdateTheUserNeverStaged() async throws {
+    @Test func quitDoesNotInstallWhenAutomaticInstallIsTurnedOff() async throws {
         let harness = try UpdateStoreHarness.make()
         defer { harness.cleanUp() }
+        harness.settings.installsAutomatically = false
         await harness.store.checkForUpdates(isManual: false)
         harness.store.installPendingUpdateOnQuit()
         #expect(harness.installedMarker == "old")
+    }
+
+    @Test func aBuildWithoutAPublicKeyDoesNotInstallByDefault() async throws {
+        var options = UpdateStoreHarness.Options()
+        options.hasPublicKey = false
+        let harness = try UpdateStoreHarness.make(options)
+        defer { harness.cleanUp() }
+        await harness.store.checkForUpdates(isManual: false)
+        harness.store.installPendingUpdateOnQuit()
+        #expect(harness.settings.installsAutomatically)
+        #expect(harness.installedMarker == "old")
+        #expect(harness.network.log.urls.allSatisfy { !$0.lastPathComponent.hasSuffix(".dmg") })
     }
 
     @Test func switchingToStableDropsAStagedBeta() async throws {
